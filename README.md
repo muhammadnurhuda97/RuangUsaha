@@ -2,273 +2,130 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Platform eCommerce, booking layanan teknisi ke lokasi, dan operasional toko yang ringan dan terintegrasi dengan notifikasi WhatsApp, invoice PDF, serta manajemen pesanan.
+**RuangUsaha** adalah platform eCommerce, booking layanan teknisi ke lokasi, dan operasional toko berbasis web yang ringan, cepat, dan dirancang untuk berjalan hemat sumber daya (cocok untuk single-node VPS / Docker).
+
+---
+
+## Lintas Bisnis (Fleksibel untuk Berbagai Sektor Usaha)
+
+RuangUsaha tidak terikat pada satu jenis usaha tertentu. Seluruh identitas, alur transaksi, hingga template komunikasi dapat disesuaikan langsung dari **Panel Admin** (`/admin/settings`), sehingga cocok digunakan untuk berbagai bidang bisnis, antara lain:
+
+- **Toko Retail & Grosir**: Elektronik, komputer, perlengkapan kantor, aksesoris, bahan bangunan, fashion, dan produk UMKM lainnya (mendukung harga eceran maupun grosiran).
+- **Usaha Jasa & Teknisi ke Lokasi**: Servis mesin, AC, elektronik rumah tangga, bengkel panggilan, perawatan alat, hingga layanan home-service dengan jadwal kunjungan per jam.
+- **Kuliner / F&B & Produk Lokal**: Pengiriman lokal berbasis jarak (Kurir Toko + titik koordinat peta) maupun opsi *Ambil di Outlet / Toko*.
+- **Hybrid (Jual Produk + Layanan Servis)**: Satu platform terpadu untuk penjualan sparepart/unit sekaligus pemesanan teknisi.
+
+---
+
+## Fitur Utama
+
+### Storefront & Checkout
+- **Katalog Produk & Varian**: Kategori, pencarian, pengurutan, varian produk, gambar galeri, serta dukungan **Flash Sale**.
+- **Keranjang & Checkout Responsif**: Optimal di mobile, tablet, laptop, hingga desktop.
+- **Pengiriman Fleksibel**:
+  - **Kurir Toko Berbasis Jarak (GPS / Pin Peta)** dengan perhitungan ongkir otomatis per kilometer.
+  - **Ekspedisi Nasional** via RajaOngkir (Komerce API v1) + metode pengiriman custom.
+  - **Ambil di Outlet / Toko** lengkap dengan tautan Google Maps lokasi toko.
+- **Metode & Skema Pembayaran**:
+  - Pembayaran online (**Xendit**: Virtual Account, QRIS, E-Wallet).
+  - **Transfer Bank Manual** dengan unggah bukti transfer & verifikasi admin langsung di detail pesanan.
+  - **Tunai / COD**.
+  - Dukungan **Bayar Penuh** maupun **Bayar DP (Uang Muka)** pada produk yang diizinkan.
+
+### Booking Layanan Teknisi (Service ke Lokasi)
+- **Kalender & Slot Ketersediaan Real-time**: Menampilkan jadwal kosong sesuai jam operasional toko dan blokir jadwal teknisi.
+- **Validasi Bentrok 1 Jam**: Mencegah pemesanan bertabrakan dalam rentang 60 menit per sesi.
+- **Deteksi GPS & Pin Peta**: Pelanggan dapat menandai lokasi kunjungan langsung di peta.
+- **Pembatalan Mandiri**: Pelanggan maupun admin dapat membatalkan booking dengan notifikasi otomatis ke kedua belah pihak.
+
+### Notifikasi WhatsApp Gateway & Email
+- **Integrasi WhatsApp Gateway** dengan dukungan QR login dan pengujian kirim pesan.
+- **Template Pesan Kustom** di `/admin/settings/whatsapp/templates` untuk:
+  - Order baru, pembayaran diterima, status dikirim (lengkap dengan alamat & tautan Google Maps untuk kurir/petugas).
+  - Booking service baru, pengingat admin **H-1 jam** sebelum kunjungan, pembaruan status teknisi, serta pembatalan booking (pelanggan & admin).
+- **Email SMTP (Nodemailer)** untuk notifikasi pesanan dan reset password.
+
+### Invoice, Cetak Struk, & Dashboard Admin
+- **Invoice Web & Unduh PDF** untuk pesanan produk maupun layanan service.
+- **Cetak Struk Thermal** (Bluetooth / Web Serial).
+- **Dashboard Pendapatan Akurat**: Hanya menghitung transaksi berstatus selesai/dibayar (tidak memasukkan transaksi pending, belum dibayar, atau dibatalkan), dilengkapi **filter pilihan bulan** (bulan ini, bulan lalu, maupun riwayat bulan sebelumnya).
+- **Manajemen Lengkap**: Produk, pesanan, layanan service, pelanggan, akun bank, pajak, multi-mata uang, SEO, serta bantuan generator deskripsi/SEO AI (OpenAI-compatible API).
+
+---
 
 ## Tech Stack
 
-| Layer | Technology |
+| Layer | Teknologi |
 |---|---|
 | Backend | NestJS + Fastify |
 | ORM | Drizzle ORM (SQL-first) |
 | Database | PostgreSQL 15 |
-| Frontend | EJS (server-side rendering) |
-| Auth | JWT (httpOnly cookie) |
-| Payment | Xendit + Manual Bank Transfer |
-| Shipping | RajaOngkir (Komerce API v1) + Custom Methods |
-| Email | Nodemailer (SMTP) |
-| Storage | Local filesystem or S3-compatible |
-| AI | OpenAI-compatible API |
-| Styling | Custom CSS (Indigo design system, Inter font) |
+| Frontend | EJS (Server-Side Rendering) + Custom CSS |
+| Auth | JWT (`httpOnly` cookie) + CSRF Double Submit Cookie |
+| PDF & Dokumen | PDFKit |
+| Pembayaran | Xendit + Transfer Manual + Tunai |
+| Pengiriman | Kurir Toko (Haversine/GPS) + RajaOngkir + Custom |
+| Notifikasi | WhatsApp Gateway + Nodemailer (SMTP) |
+| Storage | Local filesystem atau S3-compatible |
 
-## Features
-
-- Product catalog with variants, images, SEO meta
-- Guest & logged-in checkout with saved address support
-- Xendit online payment + manual bank transfer with proof upload & review flow
-- Shipping cost calculation via RajaOngkir (8 couriers) + configurable custom shipping methods
-- Customer dashboard (order history, address management)
-- Admin panel (products CRUD, orders, payment confirmations, full settings)
-- Revenue dashboard (daily / weekly / monthly / yearly + breakdown by status)
-- Multi-currency (IDR / USD) with manual exchange rates
-- Configurable tax rates (multiple rates, togglable)
-- AI content generation (product description, SEO meta) — client-side via OpenAI-compatible API
-- Bilingual UI (Bahasa Indonesia / English) with cookie-persisted switcher
-- Email notifications (order created, payment confirmed, shipped, cancelled, password reset)
-- CSRF protection (Double Submit Cookie)
-- First-run setup wizard with optional `SETUP_SECRET` lock
+---
 
 ## Quick Start
 
-### Prerequisites
-
+### Prasyarat
 - Node.js 20+
-- PostgreSQL 15+ (or use Docker)
+- PostgreSQL 15+ (atau gunakan Docker)
 
-### Development (without Docker)
+### Menjalankan Tanpa Docker
 
 ```bash
 # Install dependencies
 npm install
 
-# Generate migrations (if schema changed)
-npm run db:generate
+# Salin konfigurasi environment
+cp .env.example .env
 
-# Apply migrations
+# Terapkan migrasi database
 npm run db:migrate
 
-# Build
+# Build aplikasi
 npm run build
 
-# Run
-node dist/main.js
+# Jalankan mode produksi
+npm run start:prod
 ```
 
-App runs at `http://localhost:3000`. First visit will redirect to `/setup`.
+Aplikasi berjalan secara default di `http://localhost:4000`. Kunjungan pertama akan diarahkan ke `/setup`.
 
-### Docker
+### Menjalankan Dengan Docker
 
 ```bash
 docker compose up -d
 ```
 
-This starts both the app (port 3000) and PostgreSQL with tuned low-memory settings (`shared_buffers=128MB`, `work_mem=4MB`, `max_connections=20`).
+Perintah ini menjalankan container aplikasi (port `4000`) dan PostgreSQL 15 dengan konfigurasi hemat memori.
 
-### Database Migration
-
-```bash
-# Generate migration from schema changes
-npm run db:generate
-
-# Apply migration to database
-npm run db:migrate
-```
-
-## Project Structure
-
-```
-src/
-├── common/           # Shared helpers (auth cookie, CSRF, i18n, view helpers)
-├── controllers/      # HTTP route handlers
-│   ├── admin.controller.ts
-│   ├── admin-orders.controller.ts
-│   ├── admin-products.controller.ts
-│   ├── admin-settings.controller.ts
-│   ├── admin-settings-bank.controller.ts
-│   ├── admin-settings-shipping.controller.ts
-│   ├── admin-settings-tax.controller.ts
-│   ├── auth.controller.ts
-│   ├── cart.controller.ts
-│   ├── checkout.controller.ts
-│   ├── dashboard.controller.ts
-│   ├── health.controller.ts
-│   ├── payment.controller.ts
-│   ├── setup.controller.ts
-│   ├── storefront.controller.ts
-│   └── xendit-webhook.controller.ts
-├── services/         # Business logic
-│   ├── address.service.ts
-│   ├── auth.service.ts
-│   ├── email.service.ts
-│   ├── order.service.ts
-│   ├── payment-confirmation.service.ts
-│   ├── product.service.ts
-│   ├── revenue.service.ts
-│   ├── session.service.ts
-│   ├── settings.service.ts
-│   ├── setup.service.ts
-│   ├── shipping.service.ts
-│   ├── upload.service.ts
-│   └── xendit.service.ts
-├── db/
-│   ├── index.ts      # Drizzle + pg pool
-│   ├── schema.ts     # All table definitions
-│   └── migrations/   # Generated SQL
-├── mail/templates/   # EJS email templates (9 templates)
-├── locales/
-│   ├── id/           # Bahasa Indonesia translations
-│   └── en/           # English translations
-├── views/            # EJS templates
-│   ├── admin/        # Admin panel pages + partials
-│   ├── auth/         # Login, register, password reset
-│   ├── dashboard/    # Customer dashboard
-│   ├── partials/     # Shared: head, header, footer
-│   ├── setup/        # First-run wizard
-│   └── storefront/   # Home, product, cart, checkout
-├── public/css/       # Stylesheets
-├── app.module.ts
-├── config.ts
-└── main.ts
-```
+---
 
 ## Environment Variables
 
-| Variable | Required | Default | Description |
+| Variabel | Wajib | Default | Keterangan |
 |---|---|---|---|
-| `DATABASE_URL` | Yes | `postgres://app:app@localhost:5432/app` | PostgreSQL connection string |
-| `JWT_SECRET` | Yes | `opencode-secret` | Secret for JWT signing (change in production) |
-| `PORT` | No | `3000` | Server port |
-| `STORAGE_TYPE` | No | `local` | `local` or `s3` |
-| `SETUP_SECRET` | No | _(empty)_ | Lock `/setup` page with a secret |
-| `S3_ENDPOINT` | No | — | S3-compatible endpoint |
-| `S3_BUCKET` | No | — | S3 bucket name |
-| `S3_ACCESS_KEY` | No | — | S3 access key |
-| `S3_SECRET_KEY` | No | — | S3 secret key |
+| `DATABASE_URL` | Ya | `postgres://app:app@localhost:5432/app` | Connection string PostgreSQL |
+| `JWT_SECRET` | Ya | — | Secret untuk signing JWT (wajib diganti di produksi) |
+| `PORT` | Tidak | `4000` | Port server HTTP |
+| `APP_URL` | Tidak | `http://localhost:4000` | URL publik aplikasi (untuk link invoice & callback) |
+| `STORAGE_TYPE` | Tidak | `local` | `local` atau `s3` |
+| `SETUP_SECRET` | Tidak | _(kosong)_ | Kunci halaman `/setup` saat deployment awal |
+| `S3_ENDPOINT` | Tidak | — | Endpoint S3-compatible |
+| `S3_BUCKET` | Tidak | — | Nama bucket S3 |
+| `S3_ACCESS_KEY` | Tidak | — | Access key S3 |
+| `S3_SECRET_KEY` | Tidak | — | Secret key S3 |
 
-Most runtime config (SMTP, Xendit, RajaOngkir, AI, store info) is configured at `/admin/settings` after setup.
+Konfigurasi lanjutan (identitas toko, rekening bank, RajaOngkir, Xendit, SMTP, WhatsApp Gateway, dan API AI) diatur melalui **Panel Admin** (`/admin/settings`) setelah setup awal.
 
-## Database Schema
+---
 
-14 tables, 5 enums. See `src/db/schema.ts` for full definitions.
+## Lisensi
 
-| Table | Purpose |
-|---|---|
-| `users` | Customer & seller accounts |
-| `password_reset_tokens` | Password reset flow |
-| `sessions` | Server-side sessions (cart data) |
-| `customer_addresses` | Saved shipping addresses |
-| `products` | Product catalog |
-| `product_images` | Product image gallery |
-| `product_variants` | Size/color variants with price override |
-| `orders` | Order records with JSON items snapshot |
-| `payment_confirmations` | Manual transfer proof uploads |
-| `bank_accounts` | Seller bank accounts for manual transfer |
-| `tax_rates` | Configurable tax rates |
-| `currencies` | Multi-currency with exchange rates |
-| `shipping_methods` | Custom shipping methods (flat rate, free shipping, etc) |
-| `settings` | Key-value store for all config |
-
-### Enums
-
-- `user_role` — customer, seller
-- `order_status` — pending, waiting_confirmation, paid, processing, shipped, completed, cancelled, expired
-- `payment_method` — xendit, manual_transfer
-- `confirmation_status` — pending, approved, rejected
-- `tax_apply_to` — subtotal, subtotal_shipping
-
-## Routes Overview
-
-### Storefront
-- `GET /` — Home / product listing (search, pagination, sort)
-- `GET /product/:slug` — Product detail
-- `GET /cart` / `POST /cart/add` / `POST /cart/update` / `POST /cart/remove`
-- `GET /checkout` / `POST /checkout/submit`
-- `GET /checkout/success/:id` — Order confirmation + payment instructions
-- `GET /payment/confirm/:id` / `POST /payment/confirm/:id` — Manual transfer proof upload
-
-### Auth
-- `GET/POST /auth/login`
-- `GET/POST /auth/register`
-- `GET/POST /auth/forgot-password`
-- `GET/POST /auth/reset-password/:token`
-- `GET /auth/logout`
-
-### Customer Dashboard
-- `GET /dashboard` — Overview
-- `GET /dashboard/orders` — Order history
-- `GET /dashboard/orders/:id` — Order detail
-- `GET /dashboard/addresses` — Address CRUD
-
-### Admin
-- `GET /admin` — Dashboard (revenue stats, recent orders)
-- `GET /admin/revenue?period=` — Revenue breakdown JSON
-- `GET /admin/products` + CRUD (with image & variant management)
-- `GET /admin/orders` + status/tracking updates
-- `GET /admin/payments/confirmations` + approve/reject
-- `GET /admin/settings` (store info, API keys, SMTP, payment, couriers, currency, tax, SEO, AI)
-- `GET /admin/settings/bank-accounts` + CRUD
-- `GET /admin/settings/taxes` + CRUD
-- `GET /admin/settings/currencies` + toggle/rate
-- `GET /admin/settings/shipping-methods` + CRUD
-
-### System
-- `GET /health` — Health check
-- `GET /setup` — First-run wizard
-- `POST /xendit/webhook` — Xendit payment callback
-
-## Production Checklist
-
-Before deploying:
-
-- [ ] Set `JWT_SECRET` to a strong random value
-- [ ] Set `SETUP_SECRET` if you want to lock the `/setup` page
-- [ ] After setup, configure at `/admin/settings`:
-  - SMTP (required for password reset & order emails)
-  - Xendit API key + **callback token** (required for webhook security)
-  - RajaOngkir API key + origin city (if using RajaOngkir shipping)
-  - AI endpoint (if using AI content generation)
-- [ ] Configure bank accounts at `/admin/settings/bank-accounts` (if using manual transfer)
-- [ ] Configure shipping mode at `/admin/settings` (`custom`, `rajaongkir`, or `both`)
-- [ ] Add S3 env vars if using S3 storage instead of local uploads
-
-> **Security note**: The Xendit webhook refuses all requests until `xendit_callback_token` is set in settings — this prevents unauthenticated order status tampering.
-
-## Design Principles
-
-> Simplicity is not fewer features. Simplicity is fewer decisions at runtime.
-
-- Max 2 containers (app + db)
-- No Redis, no background workers, no microservices
-- Server-side rendering only, minimal client JS
-- Target: <800MB RAM, 10–30 concurrent users
-
-## Contributing
-
-Contributions welcome! Lihat [CONTRIBUTING.md](CONTRIBUTING.md) untuk panduan lengkap.
-
-## Sponsors
-
-Thanks to the sponsors supporting OpenUMKM development:
-
-<p align="center">
-  <a href="https://boc.co.id" target="_blank">
-    <img src="docs/assets/boc.png" alt="BOC" width="200">
-  </a>
-</p>
-
-[BOC](https://boc.co.id) — provides the domain and VPS for OpenUMKM infrastructure.
-
-Interested in becoming a sponsor? Reach out via our [Telegram Group](https://t.me/openumkm).
-
-## License
-
-[MIT License](LICENSE) — free to use, modify, and distribute.
+[MIT License](LICENSE) — bebas digunakan, dimodifikasi, dan didistribusikan.

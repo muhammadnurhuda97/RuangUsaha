@@ -24,9 +24,31 @@ npm-debug.log*
 # Kiro
 .kiro/
 
-# Test coverage
+# Test coverage & TDD files
 coverage/
+src/test/
+test/
+tests/
+__tests__/
+*.test.ts
+*.spec.ts
+vitest.config.ts
 
-# opencode AI config
+# Legacy docs & AI/temp folders
+docs/
+CONTRIBUTING.md
+ROADMAP.md
+.codegraph/
+.claude/
+.gemini/
+.cursor/
 .opencode/
 opencode.json
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig
+*.cache
+*.sqlite
+*.sqlite3
