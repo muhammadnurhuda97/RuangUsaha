@@ -1,3 +1,5 @@
+name: kasirniaga
+
 services:
   app:
     build: .

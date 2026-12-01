@@ -1,7 +1,7 @@
 {
-  "name": "nn-ecommerce",
+  "name": "kasirniaga",
   "version": "1.0.0",
-  "description": "Lightweight eCommerce Engine",
+  "description": "KasirNiaga — Platform eCommerce, Booking Service, & Operasional Toko",
   "private": true,
   "scripts": {
     "build": "nest build",
