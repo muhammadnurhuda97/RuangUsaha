@@ -56,6 +56,8 @@ body.sf-body .header-logo {
   color: var(--sf-ink);
   font-weight: 600;
   letter-spacing: -0.015em;
+  min-width: 0;
+  max-width: 240px;
 }
 
 body.sf-body .header-logo-icon {
@@ -63,6 +65,14 @@ body.sf-body .header-logo-icon {
   color: #FFFFFF;
   border-radius: 10px;
   font-weight: 600;
+  flex-shrink: 0;
+}
+
+body.sf-body .header-logo > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 body.sf-body .header-nav-link {
@@ -1072,6 +1082,10 @@ body.sf-body .footer-heading {
 }
 
 @media (max-width: 767px) {
+  body.sf-body .header-logo {
+    max-width: 170px;
+  }
+
   .sf-main,
   body.sf-body .cart-page,
   body.sf-body .checkout-page,

@@ -295,6 +295,7 @@ html[data-admin-theme="dark"] {
   bottom: 0;
   z-index: 200;
   overflow-y: auto;
+  overflow-x: hidden;
   transition: transform 320ms var(--adm-ease-ios);
 }
 
@@ -302,6 +303,9 @@ html[data-admin-theme="dark"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
   padding: 0 0.5rem;
   margin-bottom: 1.25rem;
 }
@@ -311,6 +315,10 @@ html[data-admin-theme="dark"] {
   display: flex;
   align-items: center;
   gap: 0.625rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.2;
@@ -342,6 +350,9 @@ html[data-admin-theme="dark"] {
 }
 
 .admin-logo-text {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
   color: var(--adm-ink);
   white-space: nowrap;
   overflow: hidden;
@@ -350,10 +361,15 @@ html[data-admin-theme="dark"] {
 
 .dashboard-sidebar-logo span {
   color: var(--adm-ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .admin-sidebar-close {
   display: none;
+  flex-shrink: 0;
   width: 44px;
   height: 44px;
   align-items: center;
@@ -457,6 +473,14 @@ html[data-admin-theme="dark"] {
   cursor: pointer;
   transition: background 150ms var(--adm-ease-out), color 150ms var(--adm-ease-out);
   position: relative;
+}
+
+.admin-nav-item > span,
+.sidebar-nav-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .admin-nav-item:hover,
@@ -2317,6 +2341,9 @@ html[data-admin-theme="dark"] .status-shipped {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     font-size: 0.9375rem;
     font-weight: 700;
     color: var(--adm-ink);
