@@ -1,7 +1,7 @@
 {
-  "name": "kasirniaga",
+  "name": "ruangusaha",
   "version": "1.0.0",
-  "description": "KasirNiaga — Platform eCommerce, Booking Service, & Operasional Toko",
+  "description": "RuangUsaha — Platform eCommerce, Booking Service, & Operasional Toko",
   "private": true,
   "scripts": {
     "build": "nest build",
