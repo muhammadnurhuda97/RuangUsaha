@@ -23,7 +23,7 @@ export interface ParsedProductRow {
 /** Build downloadable XLSX template for bulk product import */
 export async function buildProductTemplateWorkbook(): Promise<Buffer> {
   const workbook = createWorkbook();
-  workbook.creator = 'OpenUMKM';
+  workbook.creator = 'RuangUsaha';
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet('Produk', {

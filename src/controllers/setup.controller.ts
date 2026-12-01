@@ -24,7 +24,7 @@ export class SetupController {
     }
 
     return res.view('setup/index.ejs', {
-      pageTitle: 'Setup Store — OpenUMKM',
+      pageTitle: 'Setup Store — RuangUsaha',
       error: null,
     });
   }
@@ -39,21 +39,21 @@ export class SetupController {
     // Validate required fields
     if (!body.storeName || !body.email || !body.password) {
       return res.view('setup/index.ejs', {
-        pageTitle: 'Setup Store — OpenUMKM',
+        pageTitle: 'Setup Store — RuangUsaha',
         error: 'Store name, admin email, and password are required.',
       });
     }
 
     if (body.password.length < 8) {
       return res.view('setup/index.ejs', {
-        pageTitle: 'Setup Store — OpenUMKM',
+        pageTitle: 'Setup Store — RuangUsaha',
         error: 'Password must be at least 8 characters.',
       });
     }
 
     if (body.password !== body.confirmPassword) {
       return res.view('setup/index.ejs', {
-        pageTitle: 'Setup Store — OpenUMKM',
+        pageTitle: 'Setup Store — RuangUsaha',
         error: 'Passwords do not match.',
       });
     }
@@ -81,7 +81,7 @@ export class SetupController {
 
     if ('error' in result) {
       return res.view('setup/index.ejs', {
-        pageTitle: 'Setup Store — OpenUMKM',
+        pageTitle: 'Setup Store — RuangUsaha',
         error: result.error,
       });
     }

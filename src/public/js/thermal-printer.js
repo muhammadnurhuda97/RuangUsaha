@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
 
-  var STORAGE_PAPER_KEY = 'openumkm_receipt_paper';
+  var STORAGE_PAPER_KEY = 'ruangusaha_receipt_paper';
   var BLE_OPTIONAL_SERVICES = [
     '000018f0-0000-1000-8000-00805f9b34fb',
     '0000ff00-0000-1000-8000-00805f9b34fb',
@@ -151,7 +151,7 @@
     var store = (data && data.store) || {};
     var isService = data && data.type === 'service';
     var isDpOrder = Boolean(data && Number(data.dpAmount || 0) > 0 && (data.isDp || isService));
-    var storeName = sanitizeAscii(store.name || 'OpenUMKM');
+    var storeName = sanitizeAscii(store.name || 'RuangUsaha');
     var storeAddress = sanitizeAscii(store.address || '');
     var storePhone = sanitizeAscii(store.phone || '');
 
@@ -1006,7 +1006,7 @@
     initModalEvents();
   }
 
-  global.OpenUMKMPrinter = {
+  global.RuangUsahaPrinter = {
     openModal: openModal,
     closeModal: closeModal,
     buildPreviewText: buildPreviewText,

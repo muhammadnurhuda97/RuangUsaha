@@ -91,7 +91,7 @@ export class AdminServicesController {
     const tabCounts = typeof this.serviceOrderService.countByType === 'function'
       ? await this.serviceOrderService.countByType()
       : { outlet: 0, booking: 0 };
-    const storeName = (await this.settingsService.get('store_name')) || 'OpenUMKM';
+    const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
     const baseUrl = this.getBaseUrl(req);
 
     return res.view('admin/services.ejs', {
@@ -237,7 +237,7 @@ export class AdminServicesController {
     let waSent = false;
     if (this.waGatewayService) {
       try {
-        const storeName = (await this.settingsService.get('store_name')) || 'OpenUMKM';
+        const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
         const waRes = await this.waGatewayService.notifyServiceCreated?.(created, { storeName });
         waSent = Boolean(waRes?.ok);
       } catch (err) {
@@ -523,7 +523,7 @@ export class AdminServicesController {
 
     if (updated && status !== existing.status && this.waGatewayService) {
       try {
-        const storeName = (await this.settingsService.get('store_name')) || 'OpenUMKM';
+        const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
         await this.waGatewayService.notifyServiceStatusChanged?.(updated, status, {
           storeName,
           baseUrl: this.getBaseUrl(req),
@@ -558,7 +558,7 @@ export class AdminServicesController {
       const updated = await this.serviceOrderService.updateStatus(id, body.status);
       if (updated && this.waGatewayService) {
         try {
-          const storeName = (await this.settingsService.get('store_name')) || 'OpenUMKM';
+          const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
           await this.waGatewayService.notifyServiceStatusChanged?.(updated, body.status, {
             storeName,
             baseUrl: this.getBaseUrl(req),

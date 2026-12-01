@@ -120,7 +120,7 @@ export class DashboardController {
         shippingAddress: addr,
       },
       storeInfo: {
-        name: settingsMap.store_name || 'OpenUMKM',
+        name: settingsMap.store_name || 'RuangUsaha',
         phone: settingsMap.store_phone || settingsMap.whatsapp_number || '',
         address: settingsMap.store_address || settingsMap.pickup_store_address || '',
       },
@@ -232,7 +232,7 @@ export class DashboardController {
     await this.serviceOrderService!.updateStatus(id, 'cancelled');
 
     if (this.waGatewayService && typeof this.waGatewayService.notifyServiceCancelled === 'function') {
-      const storeName = (await this.settingsService?.get?.('store_name')) || 'OpenUMKM';
+      const storeName = (await this.settingsService?.get?.('store_name')) || 'RuangUsaha';
       this.waGatewayService.notifyServiceCancelled(service, {
         storeName,
         cancelledBy: 'Pelanggan',

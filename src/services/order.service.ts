@@ -177,7 +177,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
       this.waGatewayService?.cancelManualTransferReminder?.(order.id);
       if (this.waGatewayService) {
         try {
-          const storeName = (await this.settingsService?.get('store_name')) || 'OpenUMKM';
+          const storeName = (await this.settingsService?.get('store_name')) || 'RuangUsaha';
           await this.waGatewayService.notifyOrderStatusChanged?.(updated || order, 'expired', { storeName });
         } catch (err) {
           console.warn('[order-expiry] WA notification failed:', err);
@@ -198,12 +198,12 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     if (!Array.isArray(overdue) || overdue.length === 0) return 0;
 
-    let storeName = 'OpenUMKM';
+    let storeName = 'RuangUsaha';
     if (this.waGatewayService && typeof this.settingsService?.get === 'function') {
       try {
-        storeName = (await this.settingsService.get('store_name')) || 'OpenUMKM';
+        storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
       } catch {
-        storeName = 'OpenUMKM';
+        storeName = 'RuangUsaha';
       }
     }
 

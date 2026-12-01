@@ -191,7 +191,7 @@ export class StorefrontController {
 
     return res.view('storefront/home.ejs', {
       pageTitle: seoTitle || storeName || 'Store',
-      storeName: storeName || 'OpenUMKM',
+      storeName: storeName || 'RuangUsaha',
       homeBannerImage: homeBannerImage || null,
       homeBannerTitle: homeBannerTitle || '',
       homeBannerCtaText: homeBannerCtaText || '',
@@ -253,7 +253,7 @@ export class StorefrontController {
       .filter(Boolean)
       .slice(0, 4);
 
-    const storeName = s.store_name || 'OpenUMKM';
+    const storeName = s.store_name || 'RuangUsaha';
 
     return res.view('storefront/about.ejs', {
       pageTitle: `Tentang Kami | ${storeName}`,
@@ -363,7 +363,7 @@ export class StorefrontController {
       'store_open_time', 'store_close_time', 'store_lat', 'store_lng',
       SERVICE_BLOCKED_SCHEDULE_KEY,
     ]);
-    const storeName = s.store_name || 'OpenUMKM';
+    const storeName = s.store_name || 'RuangUsaha';
     const operatingOpenTime = /^\d{2}:\d{2}$/.test(s.store_open_time || '') ? String(s.store_open_time) : '09:00';
     const operatingCloseTime = /^\d{2}:\d{2}$/.test(s.store_close_time || '') ? String(s.store_close_time) : '16:00';
     const serviceTimeSlots = this.buildServiceTimeSlots(operatingOpenTime, operatingCloseTime);
@@ -484,7 +484,7 @@ export class StorefrontController {
 
     if (this.waGatewayService && typeof this.waGatewayService.notifyServiceBookingCreated === 'function') {
       this.waGatewayService.notifyServiceBookingCreated(created, {
-        storeName: s.store_name || 'OpenUMKM',
+        storeName: s.store_name || 'RuangUsaha',
       }).catch((err) => {
         console.warn('[service-booking] Failed to send WA booking notification:', err);
       });
@@ -522,7 +522,7 @@ export class StorefrontController {
     await this.serviceOrderService.updateStatus(service.id, 'cancelled');
 
     if (this.waGatewayService && typeof this.waGatewayService.notifyServiceCancelled === 'function') {
-      const storeName = (await this.settingsService?.get?.('store_name')) || 'OpenUMKM';
+      const storeName = (await this.settingsService?.get?.('store_name')) || 'RuangUsaha';
       this.waGatewayService.notifyServiceCancelled(service, {
         storeName,
         cancelledBy: 'Pelanggan',
@@ -607,7 +607,7 @@ export class StorefrontController {
 
     return res.view('storefront/products.ejs', {
       pageTitle: `${titlePrefix} | ${brand}`,
-      storeName: storeName || 'OpenUMKM',
+      storeName: storeName || 'RuangUsaha',
       products: productsWithImages,
       categories,
       isGroupedView,
@@ -721,7 +721,7 @@ export class StorefrontController {
 
     return res.view('storefront/product-detail.ejs', {
       pageTitle: `${product.metaTitle || product.name} | ${storeName || 'Store'}`,
-      storeName: storeName || 'OpenUMKM',
+      storeName: storeName || 'RuangUsaha',
       product: {
         ...product,
         images: sortedImages.map((i) => i.url),

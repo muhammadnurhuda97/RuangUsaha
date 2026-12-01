@@ -3,7 +3,7 @@
   const userNameVal = typeof userName !== 'undefined' ? userName : 'Customer';
   const avatarVal = typeof userAvatar !== 'undefined' ? userAvatar : '';
   const activePage = typeof dashboardPage !== 'undefined' ? dashboardPage : '';
-  const brandName = typeof storeName !== 'undefined' && storeName ? storeName : 'OpenUMKM';
+  const brandName = typeof storeName !== 'undefined' && storeName ? storeName : 'RuangUsaha';
   const brandInitial = (brandName.trim()[0] || 'O').toUpperCase();
 %>
 <header class="admin-global-topbar">
@@ -225,7 +225,7 @@
       var next = current === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-admin-theme', next);
       try {
-        localStorage.setItem('openumkm_admin_theme', next);
+        localStorage.setItem('ruangusaha_admin_theme', next);
       } catch (e) {}
       syncThemeLabels(next);
     });

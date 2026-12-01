@@ -82,7 +82,7 @@ export class AdminOrdersController {
       error: q.error || null,
       success: q.success || null,
       storeInfo: {
-        name: settingsMap.store_name || 'OpenUMKM',
+        name: settingsMap.store_name || 'RuangUsaha',
         phone: settingsMap.store_phone || settingsMap.whatsapp_number || '',
         address: settingsMap.store_address || settingsMap.pickup_store_address || '',
       },
@@ -144,7 +144,7 @@ export class AdminOrdersController {
 
       if (this.waGatewayService && ['waiting_confirmation', 'paid', 'processing', 'shipped', 'completed', 'cancelled'].includes(status)) {
         try {
-          const storeName = (await this.settingsService?.get('store_name')) || 'OpenUMKM';
+          const storeName = (await this.settingsService?.get('store_name')) || 'RuangUsaha';
           await this.waGatewayService.notifyOrderStatusChanged?.(order, status, {
             storeName,
             baseUrl: this.getBaseUrl(req),
@@ -176,7 +176,7 @@ export class AdminOrdersController {
 
       if (this.waGatewayService) {
         try {
-          const storeName = (await this.settingsService?.get('store_name')) || 'OpenUMKM';
+          const storeName = (await this.settingsService?.get('store_name')) || 'RuangUsaha';
           await this.waGatewayService.notifyOrderStatusChanged?.(order, 'shipped', {
             storeName,
             baseUrl: this.getBaseUrl(req),
@@ -226,7 +226,7 @@ export class AdminOrdersController {
 
         if (this.waGatewayService) {
           try {
-            const storeName = (await this.settingsService?.get('store_name')) || 'OpenUMKM';
+            const storeName = (await this.settingsService?.get('store_name')) || 'RuangUsaha';
             await this.waGatewayService.notifyOrderPaymentConfirmed?.(order, {
               storeName,
               baseUrl: this.getBaseUrl(req),
@@ -265,7 +265,7 @@ export class AdminOrdersController {
 
       if (this.waGatewayService) {
         try {
-          const storeName = (await this.settingsService?.get('store_name')) || 'OpenUMKM';
+          const storeName = (await this.settingsService?.get('store_name')) || 'RuangUsaha';
           await this.waGatewayService.notifyOrderPaymentRejected?.(order, reason || 'Rejected', {
             storeName,
             baseUrl: this.getBaseUrl(req),

@@ -67,7 +67,7 @@ export async function calculateRoadDistance(
     const url = `https://router.project-osrm.org/route/v1/driving/${origin.lng},${origin.lat};${dest.lng},${dest.lat}?overview=false`;
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'OpenUMKM/1.0' },
+      headers: { 'User-Agent': 'RuangUsaha/1.0' },
     });
     if (res.ok) {
       const data = (await res.json()) as any;
@@ -153,7 +153,7 @@ export async function reverseGeocodeNominatim(lat: number, lng: number): Promise
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&addressdetails=1&accept-language=id`;
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'OpenUMKM/1.0 (storefront-checkout)' },
+      headers: { 'User-Agent': 'RuangUsaha/1.0 (storefront-checkout)' },
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -180,7 +180,7 @@ export async function searchGeocodeNominatim(query: string): Promise<GeoAddressR
     const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&addressdetails=1&limit=5&accept-language=id&q=${encodeURIComponent(q)}`;
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'OpenUMKM/1.0 (storefront-checkout)' },
+      headers: { 'User-Agent': 'RuangUsaha/1.0 (storefront-checkout)' },
     });
     if (!res.ok) return [];
     const data = (await res.json()) as any[];

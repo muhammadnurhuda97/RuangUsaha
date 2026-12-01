@@ -181,7 +181,7 @@ async function bootstrap() {
     // Fetch store name, address, and Google Maps link (cached, TTL 5s).
     if (cachedStoreName === null || nowMs - storeNameFetchedAt > SETTINGS_TTL) {
       const storeMeta = await settingsService.getMany(['store_name', 'store_address', 'store_maps_url']);
-      cachedStoreName = storeMeta.store_name || 'OpenUMKM';
+      cachedStoreName = storeMeta.store_name || 'RuangUsaha';
       cachedStoreAddress = storeMeta.store_address || '';
       cachedStoreMapsUrl = storeMeta.store_maps_url || '';
       storeNameFetchedAt = nowMs;

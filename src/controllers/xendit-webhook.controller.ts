@@ -65,7 +65,7 @@ export class XenditWebhookController {
           );
           if (this.waGatewayService) {
             try {
-              const storeName = (await this.settingsService.get('store_name')) || 'OpenUMKM';
+              const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
               await this.waGatewayService.notifyOrderPaymentConfirmed?.(order, { storeName, baseUrl });
             } catch (err) {
               console.warn('[xendit-webhook] Failed to send WA paid notification:', err);
@@ -78,7 +78,7 @@ export class XenditWebhookController {
         await this.orderService.updateStatus(order.id, 'expired');
         if (this.waGatewayService) {
           try {
-            const storeName = (await this.settingsService.get('store_name')) || 'OpenUMKM';
+            const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
             await this.waGatewayService.notifyOrderStatusChanged?.(order, 'expired', { storeName });
           } catch (err) {
             console.warn('[xendit-webhook] Failed to send WA expired notification:', err);

@@ -109,7 +109,7 @@ export class InvoicePdfService {
     // Top accent bar
     doc.rect(0, 0, pageWidth, 8).fill('#0f172a');
 
-    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(18).text(storeInfo.name || 'OpenUMKM', leftX, 34, { width: 270 });
+    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(18).text(storeInfo.name || 'RuangUsaha', leftX, 34, { width: 270 });
     let leftY = doc.y + 4;
     doc.font('Helvetica').fontSize(9.5).fillColor('#475569');
     if (storeInfo.address) {
@@ -366,7 +366,7 @@ export class InvoicePdfService {
 
     y += 18;
     doc.font('Helvetica').fontSize(9).fillColor('#64748b')
-      .text(`Terima kasih telah berbelanja di ${storeInfo.name || 'OpenUMKM'}.`, 40, y, { width: pageWidth - 80, align: 'center' });
+      .text(`Terima kasih telah berbelanja di ${storeInfo.name || 'RuangUsaha'}.`, 40, y, { width: pageWidth - 80, align: 'center' });
 
     doc.end();
     return bufferPromise;
@@ -483,7 +483,7 @@ export class InvoicePdfService {
     }
 
     doc.font('Helvetica').fontSize(9).fillColor('#64748b')
-      .text(`Terima kasih telah menggunakan layanan ${storeInfo.name || 'OpenUMKM'}.`, 40, y, { width: pageWidth - 80, align: 'center' });
+      .text(`Terima kasih telah menggunakan layanan ${storeInfo.name || 'RuangUsaha'}.`, 40, y, { width: pageWidth - 80, align: 'center' });
 
     doc.end();
     return bufferPromise;

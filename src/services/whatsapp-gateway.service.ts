@@ -657,7 +657,7 @@ export class WhatsappGatewayService {
       return { ok: false, skipped: true, message: 'WA Gateway nonaktif atau belum dikonfigurasi.' };
     }
 
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const { phone: customerPhone, name: customerName } = await this.resolveCustomerContact(order);
     const paymentMethod = String(order?.paymentMethod || '');
     const orderShippingCost = Math.max(0, Number(order?.shippingCost || 0));
@@ -832,7 +832,7 @@ export class WhatsappGatewayService {
         const { phone: customerPhone, name: customerName } = await this.resolveCustomerContact(latest);
         if (!customerPhone) return;
 
-        const storeName = opts?.storeName || 'OpenUMKM';
+        const storeName = opts?.storeName || 'RuangUsaha';
         const isManualDp = Boolean(latest?.isDp && Number(latest?.dpAmount || 0) > 0);
         const manualSummary = this.buildOrderInvoiceSummaryLines(latest, isManualDp ? 'Total Tagihan' : 'Total Transfer');
         const banks = opts?.bankAccounts || [];
@@ -902,7 +902,7 @@ export class WhatsappGatewayService {
       return { ok: false, skipped: true, message: 'Nomor HP pelanggan kosong.' };
     }
 
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const invoicePdfUrl = this.buildOrderInvoicePdfUrl(order, opts?.baseUrl);
     const dpLines = this.buildDpSummaryLines(order);
     const customConfirmedTpl = await this.getCustomTemplate('wa_tpl_order_payment_confirmed');
@@ -951,7 +951,7 @@ export class WhatsappGatewayService {
       return { ok: false, skipped: true, message: 'Nomor HP pelanggan kosong.' };
     }
 
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const confirmUrl = opts?.baseUrl && order?.id ? `${opts.baseUrl.replace(/\/+$/, '')}/payment/confirm/${order.id}` : '';
     const customRejectedTpl = await this.getCustomTemplate('wa_tpl_order_payment_rejected');
     if (customRejectedTpl) {
@@ -994,7 +994,7 @@ export class WhatsappGatewayService {
       return { ok: false, skipped: true, message: 'Nomor HP pelanggan kosong.' };
     }
 
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const invoicePdfUrl = this.buildOrderInvoicePdfUrl(order, opts?.baseUrl);
     const dpLines = this.buildDpSummaryLines(order);
     const customProofTpl = await this.getCustomTemplate('wa_tpl_order_payment_proof_received');
@@ -1031,7 +1031,7 @@ export class WhatsappGatewayService {
     proof: { senderBank: string; senderName: string; amount: number },
     opts?: { storeName?: string },
   ): Promise<void> {
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const customAdminProofTpl = await this.getCustomTemplate('wa_tpl_admin_payment_proof');
     const adminMsg = customAdminProofTpl
       ? renderWaTemplateString(customAdminProofTpl, {
@@ -1077,7 +1077,7 @@ export class WhatsappGatewayService {
       return { ok: false, skipped: true, message: 'Nomor HP pelanggan kosong.' };
     }
 
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const orderNumber = order?.orderNumber || '';
 
     const lines: string[] = [`Halo *${customerName}*,`, ''];
@@ -1146,7 +1146,7 @@ export class WhatsappGatewayService {
     order: any,
     opts?: { storeName?: string; baseUrl?: string },
   ): Promise<void> {
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const orderNumber = String(order?.orderNumber || '').trim();
     const { phone: customerPhone, name: customerName } = await this.resolveCustomerContact(order);
     const { courierLabel, shippingAddress, mapsUrl } = this.buildOrderDeliveryMeta(order);
@@ -1200,7 +1200,7 @@ export class WhatsappGatewayService {
       return { ok: false, skipped: true, message: 'Nomor HP pelanggan kosong.' };
     }
 
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const customerName = String(service?.customerName || 'Pelanggan').trim() || 'Pelanggan';
     const scheduledDate = String(service?.scheduledDate || '-').trim() || '-';
     const scheduledTime = String(service?.scheduledTime || '-').trim() || '-';
@@ -1257,7 +1257,7 @@ export class WhatsappGatewayService {
       return { ok: false, skipped: true, message: 'Nomor HP pelanggan kosong.' };
     }
 
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const customerName = String(service?.customerName || 'Pelanggan').trim() || 'Pelanggan';
     const dpLines = this.buildDpSummaryLines(service);
     const customServiceCreatedTpl = await this.getCustomTemplate('wa_tpl_service_created');
@@ -1310,7 +1310,7 @@ export class WhatsappGatewayService {
       return { ok: false, skipped: true, message: 'Nomor HP pelanggan kosong.' };
     }
 
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const customerName = String(service?.customerName || 'Pelanggan').trim() || 'Pelanggan';
     const inv = service?.invoiceNumber || '';
 
@@ -1396,7 +1396,7 @@ export class WhatsappGatewayService {
       return { ok: false, skipped: true, message: 'Nomor admin belum diatur.' };
     }
 
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const inv = String(service?.invoiceNumber || '').trim();
     const customerName = String(service?.customerName || 'Pelanggan').trim() || 'Pelanggan';
     const customerPhone = String(service?.customerPhone || '-').trim() || '-';
@@ -1482,7 +1482,7 @@ export class WhatsappGatewayService {
       return { ok: false, skipped: true, message: 'Nomor admin belum diatur.' };
     }
 
-    const storeName = opts?.storeName || 'OpenUMKM';
+    const storeName = opts?.storeName || 'RuangUsaha';
     const inv = String(service?.invoiceNumber || '').trim();
     const customerName = String(service?.customerName || 'Pelanggan').trim() || 'Pelanggan';
     const customerPhone = String(service?.customerPhone || '-').trim();

@@ -342,7 +342,7 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
   buildWhatsAppInvoiceUrl(
     service: typeof serviceOrders.$inferSelect,
     invoiceUrl: string,
-    storeName = 'OpenUMKM',
+    storeName = 'RuangUsaha',
   ): string {
     const cleanPhone = this.normalizePhone(service.customerPhone);
     const formatRp = (n: number) => 'Rp ' + new Intl.NumberFormat('id-ID').format(n || 0);
@@ -495,8 +495,8 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
     if (!candidates.length) return 0;
 
     const storeName = this.settingsService
-      ? ((await this.settingsService.get('store_name')) || 'OpenUMKM')
-      : 'OpenUMKM';
+      ? ((await this.settingsService.get('store_name')) || 'RuangUsaha')
+      : 'RuangUsaha';
 
     let sentCount = 0;
     for (const svc of candidates) {

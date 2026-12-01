@@ -38,7 +38,7 @@ export class ServiceInvoiceController {
       'store_address',
       'pickup_store_address',
     ]);
-    const storeName = settingsMap.store_name || 'OpenUMKM';
+    const storeName = settingsMap.store_name || 'RuangUsaha';
 
     const invoiceUrl = `${resolveBaseUrl(req)}/${service.invoiceNumber}`;
     const waCustomerUrl = this.serviceOrderService.buildWhatsAppInvoiceUrl(service, invoiceUrl, storeName);

@@ -5,7 +5,7 @@ function formatRp(amount) {
 }
 var s = typeof service !== 'undefined' ? service : {};
 var items = Array.isArray(s.items) ? s.items : [];
-var st = typeof storeInfo !== 'undefined' ? storeInfo : { name: 'OpenUMKM', phone: '', whatsappNumber: '', address: '' };
+var st = typeof storeInfo !== 'undefined' ? storeInfo : { name: 'RuangUsaha', phone: '', whatsappNumber: '', address: '' };
 var showAdminBar = (typeof isAdmin !== 'undefined' && isAdmin) || (typeof autoOpenWa !== 'undefined' && autoOpenWa);
 var statusLabels = {
   pending: 'Menunggu',
@@ -297,7 +297,7 @@ var adminViewing = typeof isAdmin !== 'undefined' && isAdmin;
     remainingAmount: s.remainingAmount != null ? Number(s.remainingAmount) : Math.max(0, Number(s.total || 0) - Number(s.dpAmount || 0)),
     discountSaveUrl: '/api/admin/services/' + encodeURIComponent(s.id || '') + '/discount',
     pdfUrl: '/invoice/service/' + encodeURIComponent(s.invoiceNumber || '') + '/pdf',
-    store: { name: st.name || 'OpenUMKM', phone: st.phone || '', address: st.address || '' }
+    store: { name: st.name || 'RuangUsaha', phone: st.phone || '', address: st.address || '' }
   };
 %>
 <script type="application/json" id="receiptPayloadData"><%- JSON.stringify(svcReceiptPayload).replace(/</g, '\\u003c') %></script>
@@ -306,8 +306,8 @@ var adminViewing = typeof isAdmin !== 'undefined' && isAdmin;
 document.querySelectorAll('[data-open-receipt-modal]').forEach(function(btn) {
   btn.addEventListener('click', function() {
     var el = document.getElementById('receiptPayloadData');
-    if (el && window.OpenUMKMPrinter) {
-      window.OpenUMKMPrinter.openModal(JSON.parse(el.textContent));
+    if (el && window.RuangUsahaPrinter) {
+      window.RuangUsahaPrinter.openModal(JSON.parse(el.textContent));
     }
   });
 });

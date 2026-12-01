@@ -373,7 +373,7 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
   </main>
 </div>
 <%
-  var stAdmin = typeof storeInfo !== 'undefined' ? storeInfo : { name: 'OpenUMKM', phone: '', address: '' };
+  var stAdmin = typeof storeInfo !== 'undefined' ? storeInfo : { name: 'RuangUsaha', phone: '', address: '' };
   var adminReceiptPayload = {
     type: 'order',
     number: o.orderNumber || o.id || '',
@@ -409,7 +409,7 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
     remainingAmount: Number(o.remainingAmount || 0),
     discountSaveUrl: '/api/admin/orders/' + encodeURIComponent(o.id || '') + '/discount',
     pdfUrl: '/invoice/order/' + encodeURIComponent(o.id || '') + '/pdf',
-    store: { name: stAdmin.name || 'OpenUMKM', phone: stAdmin.phone || '', address: stAdmin.address || '' }
+    store: { name: stAdmin.name || 'RuangUsaha', phone: stAdmin.phone || '', address: stAdmin.address || '' }
   };
 %>
 <% if (isDpUnsettled) { %>
@@ -461,8 +461,8 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
 document.querySelectorAll('[data-open-receipt-modal]').forEach(function(btn) {
   btn.addEventListener('click', function() {
     var el = document.getElementById('receiptPayloadData');
-    if (el && window.OpenUMKMPrinter) {
-      window.OpenUMKMPrinter.openModal(JSON.parse(el.textContent));
+    if (el && window.RuangUsahaPrinter) {
+      window.RuangUsahaPrinter.openModal(JSON.parse(el.textContent));
     }
   });
 });

@@ -565,7 +565,7 @@ export class CheckoutController {
     // Kirim notifikasi WA Gateway otomatis saat checkout berhasil (non-blocking)
     if (this.waGatewayService) {
       try {
-        const storeName = (await this.settingsService.get('store_name')) || 'OpenUMKM';
+        const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
         const baseUrl = resolveBaseUrl(req);
 
         await this.waGatewayService.notifyOrderCreated?.(order, {
@@ -660,7 +660,7 @@ export class CheckoutController {
         createdAt: order.createdAt,
       },
       storeInfo: {
-        name: settingsMap.store_name || 'OpenUMKM',
+        name: settingsMap.store_name || 'RuangUsaha',
         phone: settingsMap.store_phone || settingsMap.whatsapp_number || '',
         address: settingsMap.store_address || settingsMap.pickup_store_address || '',
       },

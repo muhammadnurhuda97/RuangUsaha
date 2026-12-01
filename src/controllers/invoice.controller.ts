@@ -28,7 +28,7 @@ export class InvoiceController {
       ])
       : {};
     return {
-      name: settingsMap.store_name || 'OpenUMKM',
+      name: settingsMap.store_name || 'RuangUsaha',
       phone: settingsMap.store_phone || settingsMap.whatsapp_number || '',
       whatsappNumber: settingsMap.whatsapp_number || '',
       address: settingsMap.store_address || settingsMap.pickup_store_address || '',

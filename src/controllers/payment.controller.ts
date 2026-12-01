@@ -147,7 +147,7 @@ export class PaymentController {
 
     if (this.waGatewayService) {
       try {
-        const storeName = (await this.settingsService.get('store_name')) || 'OpenUMKM';
+        const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
         await this.waGatewayService.notifyOrderPaymentProofReceived?.(order, {
           storeName,
           baseUrl: resolveBaseUrl(req),
