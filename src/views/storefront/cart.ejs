@@ -1,0 +1,370 @@
+<%
+function formatRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount);
+}
+var items = (typeof cartItems !== 'undefined' && Array.isArray(cartItems)) ? cartItems : [];
+var hasItems = items.length > 0;
+var hasOutOfStock = items.some(function(i) { return i.outOfStock; });
+var loggedIn = typeof isLoggedIn !== 'undefined' ? isLoggedIn : false;
+var isWholesaler = typeof isWholesaleCustomer !== 'undefined' ? isWholesaleCustomer : false;
+%>
+<!DOCTYPE html>
+<html lang="<%= typeof currentLang !== 'undefined' ? currentLang : 'en' %>">
+<%- include('../partials/head.ejs', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : t('storefront.cart') }) %>
+<body class="sf-body">
+<%- include('../partials/header.ejs', { isLoggedIn: loggedIn, isAdmin: false, cartCount, currentPage: 'cart' }) %>
+
+<main class="cart-page">
+  <div class="container">
+    <nav class="sf-stepper" aria-label="Tahapan belanja">
+      <div class="sf-step active" aria-current="step">
+        <span class="sf-step-num">1</span>
+        <span>Keranjang</span>
+      </div>
+      <div class="sf-step-sep" aria-hidden="true"></div>
+      <div class="sf-step">
+        <span class="sf-step-num">2</span>
+        <span>Pengiriman &amp; Pembayaran</span>
+      </div>
+      <div class="sf-step-sep" aria-hidden="true"></div>
+      <div class="sf-step">
+        <span class="sf-step-num">3</span>
+        <span>Konfirmasi</span>
+      </div>
+    </nav>
+
+    <h1 class="mb-8" style="font-size:clamp(1.75rem,3vw,2.25rem);letter-spacing:-0.025em;"><%= t('storefront.shopping_cart', 'Keranjang Belanja') %></h1>
+
+    <% if (!loggedIn) { %>
+    <div class="alert alert-info mb-8">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <span><%= t('storefront.signin_save_cart', 'Sign in to save your cart.') %> <a href="/auth/login" style="color:var(--color-primary);font-weight:600"><%= t('storefront.login') %></a></span>
+    </div>
+    <% } %>
+
+    <% if (hasItems) { %>
+    <div class="grid">
+      <div class="col-8 md:col-6">
+        <div class="cart-table-card">
+        <table class="cart-table">
+          <thead>
+            <tr>
+              <th><%= t('admin.product', 'Product') %></th>
+              <th><%= t('storefront.price') %></th>
+              <th><%= t('storefront.quantity') %></th>
+              <th><%= t('storefront.cart_subtotal') %></th>
+              <th><span class="sr-only"><%= t('admin.actions') %></span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% items.forEach(function(item) { %>
+            <tr
+              class="js-cart-row"
+              data-product-id="<%= item.productId %>"
+              data-variant-id="<%= item.variantId || '' %>"
+              data-base-price="<%= item.basePrice != null ? item.basePrice : item.price %>"
+              data-flash-price="<%= item.flashSalePrice != null ? item.flashSalePrice : '' %>"
+              data-wholesale-price="<%= item.wholesalePrice != null ? item.wholesalePrice : '' %>"
+              data-wholesale-min="<%= item.wholesaleMinQty || 1 %>"
+              data-is-wholesale="<%= isWholesaler ? '1' : '0' %>"
+              data-stock="<%= item.stock || 0 %>"
+              <%= item.outOfStock ? ' style="opacity:0.6"' : '' %>
+            >
+              <td data-label="<%= t('admin.product', 'Product') %>">
+                <div class="product-cell">
+                  <div class="product-thumb">
+                    <img src="<%= item.image %>" alt="<%= item.name %>" loading="lazy">
+                  </div>
+                  <div>
+                    <p class="product-name"><a href="/product/<%= item.slug || '#' %>"><%= item.name %></a></p>
+                    <% if (item.variant) { %>
+                    <p class="product-variant"><%= item.variant %></p>
+                    <% } %>
+                    <% if (item.isFlashSaleApplied) { %>
+                    <p style="font-size:12px;color:#dc2626;font-weight:600;margin-top:2px;">
+                      ⚡ <%= item.flashSaleEvent || 'Flash Sale' %> (-<%= item.flashSaleDiscountPercent %>%)
+                    </p>
+                    <% } %>
+                    <% if (isWholesaler && item.wholesalePrice != null) { %>
+                    <p class="js-wholesale-note" style="font-size:12px;color:<%= item.isWholesaleApplied ? 'var(--sf-accent, #16a34a)' : 'var(--color-text-muted)' %>;margin-top:2px;">
+                      <% if (item.isWholesaleApplied) { %>
+                        Harga grosir aktif (min. <%= item.wholesaleMinQty %> pcs)
+                      <% } else { %>
+                        Beli min. <%= item.wholesaleMinQty %> pcs untuk harga grosir (<%= formatRp(item.wholesalePrice) %>)
+                      <% } %>
+                    </p>
+                    <% } %>
+                    <% if (item.outOfStock) { %>
+                    <p style="color:var(--sf-danger);font-size:13px;font-weight:600;"><%= t('storefront.out_of_stock') %>: <%= t('storefront.remove_to_continue', 'Hapus untuk melanjutkan') %></p>
+                    <% } else if (item.stockChanged) { %>
+                    <p style="color:var(--color-warning,#f59e0b);font-size:13px;"><%= t('storefront.cart_stock_warning') %>: <%= item.stock %> <%= t('storefront.available', 'available') %></p>
+                    <% } %>
+                  </div>
+                </div>
+              </td>
+              <td data-label="<%= t('storefront.price') %>" class="price-col js-unit-price">
+                <% var origCartPrice = item.originalPrice != null ? item.originalPrice : (item.basePrice != null ? item.basePrice : item.price); %>
+                <% if (origCartPrice > item.price) { %>
+                  <div style="<%= item.isFlashSaleApplied ? 'color:#dc2626;font-weight:600;' : 'font-weight:600;' %>"><%= formatRp(item.price) %></div>
+                  <div style="font-size:12px;color:var(--color-text-muted);text-decoration:line-through;"><%= formatRp(origCartPrice) %></div>
+                <% } else { %>
+                  <%= formatRp(item.price) %>
+                <% } %>
+              </td>
+              <td data-label="<%= t('storefront.quantity') %>">
+                <form action="/cart/update" method="post" class="flex items-center js-qty-form">
+                  <input type="hidden" name="productId" value="<%= item.productId %>">
+                  <input type="hidden" name="variantId" value="<%= item.variantId || '' %>">
+                  <div class="qty-selector">
+                    <button type="button" class="qty-btn js-qty-dec" aria-label="-">-</button>
+                    <input type="number" name="qty" class="qty-input js-qty-input" value="<%= item.qty %>" min="1" readonly>
+                    <button type="button" class="qty-btn js-qty-inc" aria-label="+">+</button>
+                  </div>
+                </form>
+              </td>
+              <td data-label="<%= t('storefront.cart_subtotal') %>" class="subtotal-col js-item-subtotal"><%= formatRp(item.price * item.qty) %></td>
+              <td>
+                <form action="/cart/remove" method="post" class="js-remove-form">
+                  <input type="hidden" name="productId" value="<%= item.productId %>">
+                  <input type="hidden" name="variantId" value="<%= item.variantId || '' %>">
+                  <button type="submit" class="remove-btn btn-icon btn-sm js-remove-btn" aria-label="<%= t('storefront.cart_remove') %>">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </button>
+                </form>
+              </td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+        </div>
+
+        <div class="mt-6">
+          <a href="/products" class="btn btn-ghost">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <%= t('storefront.cart_continue') %>
+          </a>
+        </div>
+      </div>
+
+      <div class="col-4 md:col-6">
+        <aside class="cart-summary">
+          <h3><%= t('storefront.checkout_summary') %></h3>
+          <div class="cart-summary-row">
+            <span><%= t('storefront.cart_subtotal') %></span>
+            <span class="font-semibold" id="cartSubtotal"><%= formatRp(typeof subtotal !== 'undefined' ? subtotal : 0) %></span>
+          </div>
+          <div class="cart-summary-row">
+            <span><%= t('storefront.checkout_shipping_cost') %></span>
+            <span class="text-muted"><%= t('storefront.calculated_checkout', 'Calculated at checkout') %></span>
+          </div>
+          <div class="cart-summary-row total">
+            <span><%= t('storefront.checkout_total') %></span>
+            <span id="cartTotal"><%= formatRp(typeof subtotal !== 'undefined' ? subtotal : 0) %></span>
+          </div>
+          <% if (hasOutOfStock) { %>
+          <div class="alert alert-warning mt-4" style="background:#fef3c7;color:#92400e;padding:var(--space-3);border-radius:var(--radius-md);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span><%= t('storefront.oos_warning', 'Some items are out of stock. Remove them before checking out.') %></span>
+          </div>
+          <% } else { %>
+          <a href="/checkout" class="btn btn-primary btn-lg">
+            <%= t('storefront.cart_checkout') %>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </a>
+          <% } %>
+        </aside>
+      </div>
+    </div>
+    <% } else { %>
+    <div class="cart-empty">
+      <div class="empty-state-icon">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+      </div>
+      <h3><%= t('storefront.cart_empty') %></h3>
+      <p><%= t('storefront.cart_empty_hint', 'Temukan produk pilihan di katalog kami.') %></p>
+      <a href="/products" class="btn btn-primary btn-lg"><%= t('storefront.start_shopping', 'Mulai Belanja') %></a>
+    </div>
+    <% } %>
+  </div>
+</main>
+
+<%- include('../partials/footer.ejs') %>
+<script>
+(function() {
+  function fmtRp(n) {
+    return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(n || 0));
+  }
+  function getCsrf() {
+    var m = document.cookie.match(/(^| )_csrf=([^;]+)/);
+    return m ? decodeURIComponent(m[2]) : '';
+  }
+  function updateHeaderBadge(count) {
+    document.querySelectorAll('.sf-cart-badge, .cart-badge').forEach(function(el) {
+      el.textContent = String(count);
+      el.style.display = count > 0 ? '' : 'none';
+    });
+  }
+  function recalcTotalsFromDom() {
+    var subtotal = 0;
+    var count = 0;
+    document.querySelectorAll('.js-cart-row').forEach(function(row) {
+      var qtyEl = row.querySelector('.js-qty-input');
+      var qty = parseInt(qtyEl ? qtyEl.value : '0', 10) || 0;
+      var unit = computeUnitPrice(row, qty);
+      subtotal += unit * qty;
+      count += qty;
+    });
+    var subEl = document.getElementById('cartSubtotal');
+    var totEl = document.getElementById('cartTotal');
+    if (subEl) subEl.textContent = fmtRp(subtotal);
+    if (totEl) totEl.textContent = fmtRp(subtotal);
+    updateHeaderBadge(count);
+  }
+  function computeUnitPrice(row, qty) {
+    var basePrice = parseInt(row.getAttribute('data-base-price') || '0', 10) || 0;
+    var best = basePrice;
+    var flashRaw = row.getAttribute('data-flash-price');
+    if (flashRaw !== '' && flashRaw !== null) {
+      var flashPrice = parseInt(flashRaw, 10);
+      if (!isNaN(flashPrice) && flashPrice >= 0 && flashPrice < best) {
+        best = flashPrice;
+      }
+    }
+    var isWholesale = row.getAttribute('data-is-wholesale') === '1';
+    var wRaw = row.getAttribute('data-wholesale-price');
+    var wMin = parseInt(row.getAttribute('data-wholesale-min') || '1', 10) || 1;
+    if (isWholesale && wRaw !== '' && wRaw !== null) {
+      var wPrice = parseInt(wRaw, 10);
+      if (!isNaN(wPrice) && wPrice >= 0 && qty >= wMin && wPrice < best) {
+        best = wPrice;
+      }
+    }
+    return best;
+  }
+  function applyRowUI(row, qty, unitPrice) {
+    var qtyEl = row.querySelector('.js-qty-input');
+    if (qtyEl) qtyEl.value = String(qty);
+    var priceEl = row.querySelector('.js-unit-price');
+    var basePrice = parseInt(row.getAttribute('data-base-price') || '0', 10) || 0;
+    var flashRaw = row.getAttribute('data-flash-price');
+    var flashPrice = (flashRaw !== '' && flashRaw !== null) ? parseInt(flashRaw, 10) : NaN;
+    if (priceEl) {
+      if (basePrice > unitPrice) {
+        var isFlash = !isNaN(flashPrice) && unitPrice === flashPrice;
+        priceEl.innerHTML = '<div style="' + (isFlash ? 'color:#dc2626;' : '') + 'font-weight:600;">' + fmtRp(unitPrice) + '</div>' +
+          '<div style="font-size:12px;color:var(--color-text-muted);text-decoration:line-through;">' + fmtRp(basePrice) + '</div>';
+      } else {
+        priceEl.textContent = fmtRp(unitPrice);
+      }
+    }
+    var subEl = row.querySelector('.js-item-subtotal');
+    if (subEl) subEl.textContent = fmtRp(unitPrice * qty);
+
+    var noteEl = row.querySelector('.js-wholesale-note');
+    if (noteEl) {
+      var wRaw = row.getAttribute('data-wholesale-price');
+      var wMin = parseInt(row.getAttribute('data-wholesale-min') || '1', 10) || 1;
+      var wPrice = parseInt(wRaw || '0', 10);
+      var applied = qty >= wMin && unitPrice === wPrice;
+      noteEl.style.color = applied ? 'var(--sf-accent, #16a34a)' : 'var(--color-text-muted)';
+      noteEl.textContent = applied
+        ? 'Harga grosir aktif (min. ' + wMin + ' pcs)'
+        : 'Beli min. ' + wMin + ' pcs untuk harga grosir (' + fmtRp(wPrice) + ')';
+    }
+  }
+
+  document.querySelectorAll('.js-cart-row').forEach(function(row) {
+    var productId = row.getAttribute('data-product-id') || '';
+    var variantId = row.getAttribute('data-variant-id') || '';
+    var maxStock = parseInt(row.getAttribute('data-stock') || '0', 10) || 0;
+    var qtyInput = row.querySelector('.js-qty-input');
+    var decBtn = row.querySelector('.js-qty-dec');
+    var incBtn = row.querySelector('.js-qty-inc');
+    var removeForm = row.querySelector('.js-remove-form');
+
+    function syncQty(nextQty) {
+      var clamped = Math.max(1, nextQty);
+      if (maxStock > 0) clamped = Math.min(clamped, maxStock);
+      var localUnit = computeUnitPrice(row, clamped);
+      applyRowUI(row, clamped, localUnit);
+      recalcTotalsFromDom();
+
+      var params = new URLSearchParams();
+      params.set('productId', productId);
+      if (variantId) params.set('variantId', variantId);
+      params.set('qty', String(clamped));
+      params.set('_csrf', getCsrf());
+
+      fetch('/cart/update', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Requested-With': 'XMLHttpRequest',
+          'Accept': 'application/json'
+        },
+        body: params.toString()
+      }).then(function(r) { return r.ok ? r.json() : null; }).then(function(data) {
+        if (!data || !data.ok) return;
+        applyRowUI(row, data.qty, data.unitPrice);
+        var subEl = document.getElementById('cartSubtotal');
+        var totEl = document.getElementById('cartTotal');
+        if (subEl) subEl.textContent = fmtRp(data.subtotal);
+        if (totEl) totEl.textContent = fmtRp(data.subtotal);
+        updateHeaderBadge(data.cartCount);
+      }).catch(function() {});
+    }
+
+    if (decBtn && qtyInput) {
+      decBtn.addEventListener('click', function() {
+        var cur = parseInt(qtyInput.value || '1', 10) || 1;
+        if (cur <= 1) return;
+        syncQty(cur - 1);
+      });
+    }
+    if (incBtn && qtyInput) {
+      incBtn.addEventListener('click', function() {
+        var cur = parseInt(qtyInput.value || '1', 10) || 1;
+        syncQty(cur + 1);
+      });
+    }
+    if (removeForm) {
+      removeForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        var params = new URLSearchParams();
+        params.set('productId', productId);
+        if (variantId) params.set('variantId', variantId);
+        params.set('_csrf', getCsrf());
+
+        fetch('/cart/remove', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+          },
+          body: params.toString()
+        }).then(function(r) { return r.ok ? r.json() : null; }).then(function(data) {
+          if (!data || !data.ok) {
+            window.location.reload();
+            return;
+          }
+          row.remove();
+          if (document.querySelectorAll('.js-cart-row').length === 0) {
+            window.location.reload();
+            return;
+          }
+          var subEl = document.getElementById('cartSubtotal');
+          var totEl = document.getElementById('cartTotal');
+          if (subEl) subEl.textContent = fmtRp(data.subtotal);
+          if (totEl) totEl.textContent = fmtRp(data.subtotal);
+          updateHeaderBadge(data.cartCount);
+        }).catch(function() {
+          window.location.reload();
+        });
+      });
+    }
+  });
+})();
+</script>
+</body>
+</html>

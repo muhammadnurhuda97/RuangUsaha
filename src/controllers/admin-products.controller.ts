@@ -1,0 +1,494 @@
+import { Controller, Get, Post, Param, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { AuthService } from '../services/auth.service';
+import { ProductService } from '../services/product.service';
+import { UploadService } from '../services/upload.service';
+import { SettingsService } from '../services/settings.service';
+import { requireAdmin } from '../common/auth.helper';
+import { buildProductTemplateWorkbook, parseProductXlsxBuffer } from '../common/product-xlsx.helper';
+
+@Controller('/admin/products')
+export class AdminProductsController {
+  constructor(
+    private readonly authService: AuthService,
+    private readonly productService: ProductService,
+    private readonly uploadService: UploadService,
+    private readonly settingsService: SettingsService,
+  ) {}
+
+  private async guardAdmin(req: FastifyRequest, res: FastifyReply) {
+    return requireAdmin(req, res, this.authService);
+  }
+
+  /**
+   * Load AI config for direct browser-side calls from the product form.
+   * API key is returned to the admin's own browser (same-origin, admin-only
+   * page) and used client-side; that's the simplest way to avoid CSRF
+   * round-trips through our own server.
+   */
+  private async getAiConfig() {
+    const s = await this.settingsService.getMany([
+      'ai_enabled', 'ai_base_url', 'ai_api_key', 'ai_model', 'default_language',
+    ]);
+    const enabled = s.ai_enabled === 'true' || s.ai_enabled === '1';
+    return {
+      enabled,
+      baseUrl: enabled ? (s.ai_base_url || '').replace(/\/+$/, '') : '',
+      apiKey: enabled ? (s.ai_api_key || '') : '',
+      model: enabled ? (s.ai_model || '') : '',
+      lang: s.default_language || 'en',
+    };
+  }
+
+  private async getAllCategoryNames(): Promise<string[]> {
+    const raw = typeof this.settingsService.get === 'function'
+      ? await this.settingsService.get('product_categories')
+      : null;
+    let saved: string[] = [];
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) saved = parsed.map((v) => String(v || '').trim()).filter(Boolean);
+      } catch { /* ignore invalid JSON */ }
+    }
+
+    const dbCats = typeof this.productService.getCategories === 'function'
+      ? (await this.productService.getCategories(false)).map((c) => c.name)
+      : [];
+
+    const map = new Map<string, string>();
+    for (const item of [...saved, ...dbCats]) {
+      const clean = (item || '').trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (!map.has(key)) map.set(key, clean);
+    }
+
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'id'));
+  }
+
+  private async saveCategoryName(name: string): Promise<string[]> {
+    const clean = (name || '').trim();
+    const list = await this.getAllCategoryNames();
+    if (!clean) return list;
+
+    const exists = list.some((c) => c.toLowerCase() === clean.toLowerCase());
+    if (!exists) {
+      list.push(clean);
+      list.sort((a, b) => a.localeCompare(b, 'id'));
+      if (typeof this.settingsService.set === 'function') {
+        await this.settingsService.set('product_categories', JSON.stringify(list));
+      }
+    }
+    return list;
+  }
+
+  @Get()
+  async productList(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const q = (req.query as any).q || '';
+    const category = String((req.query as any).category || '').trim();
+    const page = parseInt((req.query as any).page || '1', 10);
+    const imported = (req.query as any).imported;
+    const skipped = (req.query as any).skipped;
+    const importError = (req.query as any).importError || '';
+    const user = await this.authService.getUserById(auth.sub);
+    const result = await this.productService.list({
+      search: q || undefined,
+      category: category || undefined,
+      page,
+    });
+    const categories = await this.getAllCategoryNames();
+
+    // Load primary image for each product
+    const productsWithImages = await Promise.all(
+      result.products.map(async (p) => {
+        const images = await this.productService.getImages(p.id);
+        const primary = images.find((i) => i.isPrimary) || images[0];
+        return { ...p, image: primary?.url || null };
+      }),
+    );
+
+    return res.view('admin/products.ejs', {
+      pageTitle: 'Products — Admin',
+      userName: user?.name || 'Admin',
+      adminPage: 'products',
+      products: productsWithImages,
+      categories,
+      activeCategory: category,
+      search: q,
+      page: result.page,
+      pages: result.pages,
+      total: typeof result.total === 'number' ? result.total : productsWithImages.length,
+      imported: imported !== undefined ? parseInt(imported, 10) : null,
+      skipped: skipped !== undefined ? parseInt(skipped, 10) : 0,
+      importError,
+    });
+  }
+
+  @Get('/import/template')
+  async downloadImportTemplate(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const buffer = await buildProductTemplateWorkbook();
+    res.header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.header('Content-Disposition', 'attachment; filename="template-import-produk.xlsx"');
+    return res.send(buffer);
+  }
+
+  @Post('/import')
+  async importProducts(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    let fileBuffer: Buffer | null = null;
+    const parts = (req as any).parts();
+    for await (const part of parts) {
+      if (part.type === 'file' && part.fieldname === 'file') {
+        const buf = await part.toBuffer();
+        if (buf && buf.length > 0) fileBuffer = buf;
+      }
+    }
+
+    if (!fileBuffer) {
+      return res.redirect('/admin/products?importError=' + encodeURIComponent('Pilih file XLSX terlebih dahulu.'), 302);
+    }
+
+    let parsed: Awaited<ReturnType<typeof parseProductXlsxBuffer>>;
+    try {
+      parsed = await parseProductXlsxBuffer(fileBuffer);
+    } catch {
+      return res.redirect('/admin/products?importError=' + encodeURIComponent('File XLSX tidak valid atau rusak.'), 302);
+    }
+
+    if (parsed.rows.length === 0) {
+      const msg = parsed.errors[0] || 'Tidak ada baris produk yang valid untuk diimpor.';
+      return res.redirect('/admin/products?importError=' + encodeURIComponent(msg), 302);
+    }
+
+    let importedCount = 0;
+    const suffixBase = Date.now().toString(36).slice(-4);
+    for (let i = 0; i < parsed.rows.length; i++) {
+      const row = parsed.rows[i];
+      const baseSlug = this.productService.generateSlug(row.name) || `produk-${i + 1}`;
+      let slug = baseSlug;
+      if (typeof this.productService.getBySlug === 'function') {
+        const existing = await this.productService.getBySlug(slug);
+        if (existing) slug = `${baseSlug}-${suffixBase}-${i + 1}`;
+      }
+
+      await this.productService.create({
+        name: row.name,
+        slug,
+        sku: row.sku,
+        category: row.category,
+        rack: row.rack,
+        description: row.description,
+        price: row.price,
+        wholesalePrice: row.wholesalePrice,
+        wholesaleMinQty: row.wholesaleMinQty,
+        weight: row.weight,
+        stock: row.stock,
+        minOrder: row.minOrder,
+        isActive: row.isActive,
+      });
+
+      if (row.category) {
+        await this.saveCategoryName(row.category);
+      }
+      importedCount++;
+    }
+
+    return res.redirect(`/admin/products?imported=${importedCount}&skipped=${parsed.errors.length}`, 302);
+  }
+
+  @Get('/new')
+  async newProductForm(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+    const user = await this.authService.getUserById(auth.sub);
+
+    return res.view('admin/product-form.ejs', {
+      pageTitle: 'New Product — Admin',
+      userName: user?.name || 'Admin',
+      adminPage: 'products',
+      product: null,
+      categories: await this.getAllCategoryNames(),
+      error: null,
+      aiConfig: await this.getAiConfig(),
+    });
+  }
+
+  @Post('/categories')
+  async addCategory(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const name = String((req.body as any)?.name || '').trim();
+    if (!name) {
+      return res.status(400).send({ ok: false, error: 'Nama kategori wajib diisi.' });
+    }
+
+    const categories = await this.saveCategoryName(name);
+    const matched = categories.find((c) => c.toLowerCase() === name.toLowerCase()) || name;
+    return res.send({ ok: true, name: matched, categories });
+  }
+
+  @Post()
+  async createProduct(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    // Parse multipart form
+    const parts = (req as any).parts();
+    const fields: Record<string, string> = {};
+    const imageUrls: string[] = [];
+    let ogImageUrl: string | null = null;
+
+    for await (const part of parts) {
+      if (part.type === 'file' && part.fieldname === 'images') {
+        const buffer = await part.toBuffer();
+        if (buffer && buffer.length > 0) {
+          const url = await this.uploadService.uploadBuffer(buffer, 'products', part.mimetype || 'image/jpeg');
+          if (url) imageUrls.push(url);
+        }
+      } else if (part.type === 'file' && part.fieldname === 'ogImage') {
+        const buffer = await part.toBuffer();
+        if (buffer && buffer.length > 0) {
+          ogImageUrl = await this.uploadService.uploadBuffer(buffer, 'og', part.mimetype || 'image/jpeg');
+        }
+      } else if (part.type === 'field') {
+        fields[part.fieldname] = part.value;
+      }
+    }
+
+    const slug = fields.slug || this.productService.generateSlug(fields.name || '');
+
+    if (!fields.name || !fields.price || !fields.weight) {
+      const user = await this.authService.getUserById(auth.sub);
+      return res.view('admin/product-form.ejs', {
+        pageTitle: 'New Product — Admin',
+        userName: user?.name || 'Admin',
+        adminPage: 'products',
+        product: null,
+        categories: await this.getAllCategoryNames(),
+        error: 'Name, price, and weight are required.',
+        aiConfig: await this.getAiConfig(),
+      });
+    }
+
+    const resolvedCategory = (fields.category === '__new__' ? (fields.newCategory || '') : (fields.category || '')).trim() || null;
+    const parsedWholesalePrice = fields.wholesalePrice ? parseInt(fields.wholesalePrice, 10) : NaN;
+    const parsedWholesaleMinQty = fields.wholesaleMinQty ? parseInt(fields.wholesaleMinQty, 10) : NaN;
+
+    const product = await this.productService.create({
+      name: fields.name,
+      slug,
+      sku: fields.sku || null,
+      category: resolvedCategory,
+      rack: fields.rack || null,
+      description: fields.description || null,
+      price: parseInt(fields.price, 10),
+      wholesalePrice: !Number.isNaN(parsedWholesalePrice) && parsedWholesalePrice >= 0 ? parsedWholesalePrice : null,
+      wholesaleMinQty: !Number.isNaN(parsedWholesaleMinQty) && parsedWholesaleMinQty >= 1 ? parsedWholesaleMinQty : null,
+      weight: parseInt(fields.weight, 10),
+      stock: parseInt(fields.stock || '0', 10),
+      minOrder: parseInt(fields.minOrder || '1', 10),
+      metaTitle: fields.metaTitle || null,
+      metaDescription: fields.metaDescription || null,
+      ogImage: ogImageUrl,
+      allowDp: fields.allowDp === '1',
+      isBestseller: fields.isBestseller === '1',
+      customShippingEnabled: fields.customShippingEnabled === '1',
+      customShippingPrice: Math.max(0, parseInt(fields.customShippingPrice || '0', 10) || 0),
+      isActive: fields.isActive === '1',
+    });
+
+    if (resolvedCategory) {
+      await this.saveCategoryName(resolvedCategory);
+    }
+
+    // Save images
+    for (let i = 0; i < imageUrls.length; i++) {
+      await this.productService.addImage(product.id, imageUrls[i], i === 0);
+    }
+
+    return res.redirect('/admin/products', 302);
+  }
+
+  @Get('/:id/edit')
+  async editProductForm(@Param('id') id: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const user = await this.authService.getUserById(auth.sub);
+    const product = await this.productService.getById(id);
+    if (!product) return res.status(404).send('Product not found');
+
+    return res.view('admin/product-form.ejs', {
+      pageTitle: `Edit ${product.name} — Admin`,
+      userName: user?.name || 'Admin',
+      adminPage: 'products',
+      product,
+      categories: await this.getAllCategoryNames(),
+      error: null,
+      aiConfig: await this.getAiConfig(),
+    });
+  }
+
+  @Post('/:id')
+  async updateProduct(@Param('id') id: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    // Parse multipart form
+    const parts = (req as any).parts();
+    const fields: Record<string, string> = {};
+    const imageUrls: string[] = [];
+    let ogImageUrl: string | null = null;
+
+    for await (const part of parts) {
+      if (part.type === 'file' && part.fieldname === 'images') {
+        const buffer = await part.toBuffer();
+        if (buffer && buffer.length > 0) {
+          const url = await this.uploadService.uploadBuffer(buffer, 'products', part.mimetype || 'image/jpeg');
+          if (url) imageUrls.push(url);
+        }
+      } else if (part.type === 'file' && part.fieldname === 'ogImage') {
+        const buffer = await part.toBuffer();
+        if (buffer && buffer.length > 0) {
+          ogImageUrl = await this.uploadService.uploadBuffer(buffer, 'og', part.mimetype || 'image/jpeg');
+        }
+      } else if (part.type === 'field') {
+        fields[part.fieldname] = part.value;
+      }
+    }
+
+    const resolvedCategory = (fields.category === '__new__' ? (fields.newCategory || '') : (fields.category || '')).trim() || null;
+    const parsedWholesalePrice = fields.wholesalePrice ? parseInt(fields.wholesalePrice, 10) : NaN;
+    const parsedWholesaleMinQty = fields.wholesaleMinQty ? parseInt(fields.wholesaleMinQty, 10) : NaN;
+
+    const updateData: any = {
+      name: fields.name,
+      slug: fields.slug || undefined,
+      sku: fields.sku || null,
+      category: resolvedCategory,
+      rack: fields.rack || null,
+      description: fields.description || null,
+      price: parseInt(fields.price, 10),
+      wholesalePrice: !Number.isNaN(parsedWholesalePrice) && parsedWholesalePrice >= 0 ? parsedWholesalePrice : null,
+      wholesaleMinQty: !Number.isNaN(parsedWholesaleMinQty) && parsedWholesaleMinQty >= 1 ? parsedWholesaleMinQty : null,
+      weight: parseInt(fields.weight, 10),
+      stock: parseInt(fields.stock || '0', 10),
+      minOrder: parseInt(fields.minOrder || '1', 10),
+      metaTitle: fields.metaTitle || null,
+      metaDescription: fields.metaDescription || null,
+      allowDp: fields.allowDp === '1',
+      isBestseller: fields.isBestseller === '1',
+      customShippingEnabled: fields.customShippingEnabled === '1',
+      customShippingPrice: Math.max(0, parseInt(fields.customShippingPrice || '0', 10) || 0),
+      isActive: fields.isActive === '1',
+    };
+    if (ogImageUrl) updateData.ogImage = ogImageUrl;
+
+    await this.productService.update(id, updateData);
+    if (resolvedCategory) {
+      await this.saveCategoryName(resolvedCategory);
+    }
+
+    // Add new images if uploaded (set first as primary if product has no primary yet)
+    if (imageUrls.length > 0) {
+      const existingImages = typeof this.productService.getImages === 'function'
+        ? await this.productService.getImages(id)
+        : undefined;
+      const hasPrimary = Array.isArray(existingImages)
+        ? existingImages.some((img) => img.isPrimary)
+        : true;
+      for (let i = 0; i < imageUrls.length; i++) {
+        await this.productService.addImage(id, imageUrls[i], !hasPrimary && i === 0);
+      }
+    }
+
+    return res.redirect('/admin/products', 302);
+  }
+
+  @Post('/:id/delete')
+  async deleteProduct(@Param('id') id: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    await this.productService.delete(id);
+    return res.redirect('/admin/products', 302);
+  }
+
+  /* ── Image Management ────────────────────────── */
+
+  @Post('/:id/images/:imageId/delete')
+  async deleteImage(
+    @Param('id') id: string,
+    @Param('imageId') imageId: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) res: FastifyReply,
+  ) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const img = await this.productService.deleteImage(imageId);
+    if (img) this.uploadService.deleteFile(img.url);
+
+    return res.redirect(`/admin/products/${id}/edit`, 302);
+  }
+
+  @Post('/:id/images/:imageId/primary')
+  async setPrimaryImage(
+    @Param('id') id: string,
+    @Param('imageId') imageId: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) res: FastifyReply,
+  ) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    await this.productService.setPrimaryImage(id, imageId);
+    return res.redirect(`/admin/products/${id}/edit`, 302);
+  }
+
+  /* ── Variant Management ──────────────────────── */
+
+  @Post('/:id/variants')
+  async addVariant(@Param('id') id: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const body = req.body as Record<string, string>;
+    if (body.name) {
+      await this.productService.addVariant(id, {
+        name: body.name,
+        size: body.size || undefined,
+        color: body.color || undefined,
+        price: body.price ? parseInt(body.price, 10) : undefined,
+        weight: body.weight ? parseInt(body.weight, 10) : undefined,
+        stock: parseInt(body.stock || '0', 10),
+      });
+    }
+
+    return res.redirect(`/admin/products/${id}/edit`, 302);
+  }
+
+  @Post('/:id/variants/:variantId/delete')
+  async deleteVariant(
+    @Param('id') id: string,
+    @Param('variantId') variantId: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) res: FastifyReply,
+  ) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    await this.productService.deleteVariant(variantId);
+    return res.redirect(`/admin/products/${id}/edit`, 302);
+  }
+}

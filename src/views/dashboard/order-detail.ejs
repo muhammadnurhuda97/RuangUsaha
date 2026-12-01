@@ -1,0 +1,261 @@
+<% const userNameVal = typeof userName !== 'undefined' ? userName : 'Customer'; %>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : t('dashboard.order_detail') }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: userNameVal, dashboardPage: 'orders' }) %>
+
+  <main class="dashboard-main">
+    <div class="dashboard-header" style="flex-wrap:wrap;gap:12px;">
+      <div class="flex items-center gap-3">
+        <h2><%= t('admin.order', 'Order') %> #<%= order.orderNumber || order.id %></h2>
+        <span class="status <%= 'status-' + ((order.status || '').toLowerCase()) %>"><%= t('admin.' + (order.status || 'pending'), order.status || 'Pending') %></span>
+        <% if (order.isDp && Number(order.dpAmount || 0) > 0) { %>
+        <span class="status" style="background:#dbeafe;color:#1d4ed8;">DP</span>
+        <% } %>
+      </div>
+      <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+        <a href="/invoice/order/<%= order.id %>/pdf" class="btn btn-secondary btn-sm">Download PDF</a>
+        <a href="/dashboard/orders" style="color: var(--color-primary); font: var(--font-label-sm); font-weight: 600; margin-left: 6px;">&larr; <%= t('dashboard.back_to_orders', 'Back to Orders') %></a>
+      </div>
+    </div>
+
+    <% if (typeof cancelled !== 'undefined' && cancelled) { %>
+    <div style="background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:12px 16px;border-radius:10px;margin-bottom:var(--space-4);font-size:14px;">
+      Pesanan berhasil dibatalkan dan stok produk telah dikembalikan.
+    </div>
+    <% } %>
+    <% if (typeof cancelError !== 'undefined' && cancelError) { %>
+    <div style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 16px;border-radius:10px;margin-bottom:var(--space-4);font-size:14px;">
+      Pesanan tidak dapat dibatalkan karena status pesanan sudah diproses.
+    </div>
+    <% } %>
+
+    <%
+      var payLabel = order.paymentMethod === 'whatsapp' || order.paymentMethod === 'cash'
+        ? 'Tunai'
+        : (order.paymentMethod === 'manual_transfer' ? 'Transfer Bank' : (order.paymentMethod === 'xendit' ? 'Virtual Account / Pembayaran Online' : (order.paymentMethod || '—')));
+      var courierLabel = order.courier === 'pickup' ? 'Ambil di Toko / Outlet' : (order.courierService ? ((order.courier ? order.courier + ' - ' : '') + order.courierService) : (order.courier || '—'));
+    %>
+
+    <div class="grid" style="margin-bottom: var(--space-6);">
+      <div class="col-6" style="background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: var(--space-6);">
+        <h4 style="margin-bottom: var(--space-4);"><%= t('admin.order_info', 'Order Information') %></h4>
+        <div class="flex flex-col gap-2">
+          <div class="flex justify-between" style="font: var(--font-body-md);">
+            <span style="color: var(--color-text-muted);"><%= t('dashboard.date') %></span>
+            <span><%= order.createdAt ? new Date(order.createdAt).toLocaleDateString(currentLang === 'id' ? 'id-ID' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '—' %></span>
+          </div>
+          <div class="flex justify-between" style="font: var(--font-body-md);">
+            <span style="color: var(--color-text-muted);"><%= t('dashboard.payment_method') %></span>
+            <span><%= payLabel %></span>
+          </div>
+          <div class="flex justify-between" style="font: var(--font-body-md);">
+            <span style="color: var(--color-text-muted);"><%= t('dashboard.courier') %></span>
+            <span><%= courierLabel %></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-table-wrap" style="margin-bottom: var(--space-6);">
+      <div class="dashboard-table-header">
+        <h3><%= t('admin.items', 'Items') %></h3>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th><%= t('admin.product', 'Product') %></th>
+            <th><%= t('admin.variant', 'Variant') %></th>
+            <th><%= t('admin.qty', 'Qty') %></th>
+            <th><%= t('admin.product_price') %></th>
+            <th><%= t('admin.subtotal', 'Subtotal') %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <%
+            var dashTotalDiscount = 0;
+            if (order.items && order.items.length > 0) {
+            order.items.forEach(function(item) {
+              var dQty = Number(item.qty || item.quantity || 1);
+              var dPrice = Number(item.price || 0);
+              var dOrig = Number(item.originalPrice || 0);
+              var dHasDiscount = dOrig > dPrice;
+              if (dHasDiscount) dashTotalDiscount += (dOrig - dPrice) * dQty;
+          %>
+          <tr>
+            <td>
+              <div class="flex items-center gap-3">
+                <% if (item.image) { %>
+                <img src="<%= item.image %>" alt="<%= item.name %>" style="width: 48px; height: 48px; border-radius: var(--radius-md); object-fit: cover;">
+                <% } else { %>
+                <div style="width: 48px; height: 48px; border-radius: var(--radius-md); background: var(--color-gray-100); display: flex; align-items: center; justify-content: center; color: var(--color-text-muted);">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                </div>
+                <% } %>
+                <div>
+                  <span><%= item.name %></span>
+                  <% if (dHasDiscount) { %>
+                  <div style="margin-top:2px;">
+                    <span style="display:inline-block;font-size:11px;font-weight:700;color:#b91c1c;background:#fee2e2;padding:1px 6px;border-radius:999px;">
+                      <%= item.isFlashSale ? ('Flash Sale' + (item.discountPercent ? ' -' + item.discountPercent + '%' : '')) : 'Diskon' %>
+                    </span>
+                  </div>
+                  <% } %>
+                </div>
+              </div>
+            </td>
+            <td><%= item.variant || '—' %></td>
+            <td><%= dQty %></td>
+            <td>
+              <% if (dHasDiscount) { %>
+              <div style="font-size:12px;color:var(--color-text-muted);text-decoration:line-through;">Rp <%= dOrig.toLocaleString('id-ID') %></div>
+              <% } %>
+              <span>Rp <%= dPrice.toLocaleString('id-ID') %></span>
+            </td>
+            <td class="amount">Rp <%= item.subtotal ? item.subtotal.toLocaleString('id-ID') : (dPrice * dQty).toLocaleString('id-ID') %></td>
+          </tr>
+          <% });
+          } else { %>
+          <tr>
+            <td colspan="5" style="text-align: center; color: var(--color-text-muted); padding: var(--space-8);"><%= t('dashboard.no_items', 'No items found.') %></td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid" style="margin-bottom: var(--space-6);">
+      <div class="col-6">
+        <div style="background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: var(--space-6);">
+          <h4 style="margin-bottom: var(--space-4);"><%= t('dashboard.order_totals', 'Order Totals') %></h4>
+          <div class="flex flex-col gap-2">
+            <% if (typeof dashTotalDiscount !== 'undefined' && dashTotalDiscount > 0) { %>
+            <div class="flex justify-between" style="font: var(--font-body-md); color: #15803d; font-weight: 600;">
+              <span>Diskon / Flash Sale</span>
+              <span>-Rp <%= dashTotalDiscount.toLocaleString('id-ID') %></span>
+            </div>
+            <% } %>
+            <div class="flex justify-between" style="font: var(--font-body-md);">
+              <span style="color: var(--color-text-muted);"><%= t('dashboard.subtotal') %></span>
+              <span>Rp <%= order.subtotal ? order.subtotal.toLocaleString('id-ID') : (order.total || 0).toLocaleString('id-ID') %></span>
+            </div>
+            <div class="flex justify-between" style="font: var(--font-body-md);">
+              <span style="color: var(--color-text-muted);"><%= t('dashboard.shipping') %></span>
+              <span>Rp <%= order.shippingCost ? order.shippingCost.toLocaleString('id-ID') : '0' %></span>
+            </div>
+            <div class="flex justify-between" style="font: var(--font-body-md);">
+              <span style="color: var(--color-text-muted);"><%= t('dashboard.tax') %></span>
+              <span>Rp <%= order.tax ? order.tax.toLocaleString('id-ID') : '0' %></span>
+            </div>
+            <% if (Number(order.discountAmount || 0) > 0) { %>
+            <div class="flex justify-between" style="font: var(--font-body-md); color: #15803d; font-weight: 600;">
+              <span>Diskon Tambahan</span>
+              <span>-Rp <%= Number(order.discountAmount).toLocaleString('id-ID') %></span>
+            </div>
+            <% } %>
+            <div style="border-top: 1px solid var(--color-border-light); padding-top: var(--space-3);" class="flex justify-between">
+              <strong><%= t('dashboard.grand_total') %></strong>
+              <strong style="font-size: 18px; color: var(--color-primary);">Rp <%= order.total ? order.total.toLocaleString('id-ID') : '0' %></strong>
+            </div>
+            <% if (order.isDp && Number(order.dpAmount || 0) > 0) {
+                 var dashShipCost = Math.max(0, Number(order.shippingCost || 0));
+                 var dashProductNet = Math.max(0, Number(order.total || 0) - dashShipCost);
+                 var dashDpAmt = Math.max(0, Number(order.dpAmount || 0));
+                 var dashDpSettled = Boolean(order.dpSettled);
+                 var dashSettlementAmt = dashDpSettled ? Math.max(0, dashProductNet - dashDpAmt) : 0;
+                 var dashRemainAmt = dashDpSettled ? 0 : Math.max(0, dashProductNet - dashDpAmt);
+            %>
+            <% if (dashDpSettled) { %>
+            <div class="flex justify-between" style="font: var(--font-body-md); color: #1d4ed8; font-weight: 600;">
+              <span>DP Awal</span>
+              <span>Rp <%= dashDpAmt.toLocaleString('id-ID') %></span>
+            </div>
+            <div class="flex justify-between" style="font: var(--font-body-md); color: #15803d; font-weight: 600;">
+              <span>Pelunasan (Lunas)</span>
+              <span>Rp <%= dashSettlementAmt.toLocaleString('id-ID') %></span>
+            </div>
+            <div class="flex justify-between" style="font: var(--font-body-md); color: #15803d; font-weight: 700;">
+              <span>Sisa / Kurang</span>
+              <span>Rp 0 (LUNAS)</span>
+            </div>
+            <% } else { %>
+            <div class="flex justify-between" style="font: var(--font-body-md); color: #1d4ed8; font-weight: 600;">
+              <span>Nominal DP (Uang Muka)</span>
+              <span>Rp <%= dashDpAmt.toLocaleString('id-ID') %></span>
+            </div>
+            <div class="flex justify-between" style="font: var(--font-body-md); color: #b45309; font-weight: 600;">
+              <span>Sisa Pelunasan</span>
+              <span>Rp <%= dashRemainAmt.toLocaleString('id-ID') %></span>
+            </div>
+            <% } %>
+            <% } %>
+          </div>
+        </div>
+      </div>
+      <div class="col-6">
+        <% if (order.shippingAddress) { %>
+        <div style="background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: var(--space-6); margin-bottom: var(--space-6);">
+          <h4 style="margin-bottom: var(--space-3);"><%= t('dashboard.shipping_address') %></h4>
+          <div style="font: var(--font-body-md); color: var(--color-text-secondary);">
+            <p style="font-weight: 600; color: var(--color-text); margin-bottom: var(--space-1);">
+              <%= order.shippingAddress.recipientName || order.shippingAddress.name || order.shippingAddress.label || '—' %>
+            </p>
+            <p style="margin-bottom: var(--space-1);"><%= order.shippingAddress.phone || '' %></p>
+            <p><%= order.shippingAddress.addressLine || order.shippingAddress.address || '' %></p>
+            <p><%= order.shippingAddress.city || '' %><%= order.shippingAddress.province ? ', ' + order.shippingAddress.province : '' %><%= order.shippingAddress.postalCode ? ' ' + order.shippingAddress.postalCode : '' %></p>
+          </div>
+        </div>
+        <% } %>
+
+        <% if (order.trackingNumber) { %>
+        <div style="background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: var(--space-6);">
+          <h4 style="margin-bottom: var(--space-3);"><%= t('dashboard.tracking_info', 'Tracking Information') %></h4>
+          <div style="font: var(--font-body-md);">
+            <div class="flex justify-between" style="margin-bottom: var(--space-2);">
+              <span style="color: var(--color-text-muted);"><%= t('dashboard.tracking_number') %></span>
+              <span style="font-weight: 600;"><%= order.trackingNumber %></span>
+            </div>
+            <% if (order.trackingUrl) { %>
+            <a href="<%= order.trackingUrl %>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="margin-top: var(--space-2);"><%= t('dashboard.track_package', 'Track Package') %></a>
+            <% } %>
+          </div>
+        </div>
+        <% } %>
+      </div>
+    </div>
+
+    <% if ((order.paymentMethod === 'manual_transfer' || order.paymentMethod === 'Manual Transfer') && (order.status === 'pending' || order.status === 'waiting_confirmation')) { %>
+    <div style="background: var(--color-warning-bg); border: 1px solid #FDE68A; border-radius: var(--radius-lg); padding: var(--space-6); margin-bottom: var(--space-6);">
+      <div class="flex items-center justify-between">
+        <div>
+          <h4 style="margin-bottom: var(--space-1);"><%= t('dashboard.payment_confirmation', 'Payment Confirmation') %></h4>
+          <p style="color: var(--color-text-secondary); margin-bottom: 0;"><%= t('dashboard.payment_confirm_hint', 'Your payment is pending. Confirm your payment to process this order.') %></p>
+        </div>
+        <a href="/payment/confirm/<%= order.id %>" class="btn btn-primary"><%= t('dashboard.confirm_payment', 'Confirm Payment') %></a>
+      </div>
+    </div>
+    <% } %>
+
+    <% if (order.status === 'pending' || order.status === 'waiting_confirmation') { %>
+    <div style="background: var(--color-surface); border: 1px solid #fecaca; border-radius: var(--radius-lg); padding: var(--space-6); margin-bottom: var(--space-6);">
+      <div class="flex items-center justify-between" style="gap:16px;flex-wrap:wrap;">
+        <div>
+          <h4 style="margin-bottom: var(--space-1); color: #b91c1c;">Batalkan Pesanan</h4>
+          <p style="color: var(--color-text-secondary); margin-bottom: 0;">Pesanan yang masih menunggu pembayaran atau konfirmasi dapat dibatalkan.</p>
+        </div>
+        <form method="post" action="/dashboard/orders/<%= order.id %>/cancel" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan pesanan ini?');">
+          <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+          <button type="submit" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer;">Batalkan Pesanan</button>
+        </form>
+      </div>
+    </div>
+    <% } %>
+
+    <a href="/dashboard/orders" style="display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-secondary); font: var(--font-label-sm); margin-top: var(--space-4);">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      <%= t('dashboard.back_to_orders', 'Back to Orders') %>
+    </a>
+  </main>
+</div>
+</body>
+</html>

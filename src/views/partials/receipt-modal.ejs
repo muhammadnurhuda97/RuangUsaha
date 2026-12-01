@@ -1,0 +1,442 @@
+<%# Reusable Thermal Receipt Print Modal (58mm / 80mm, BLE, RawBT, Serial, Browser) %>
+<style>
+.receipt-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.receipt-modal-backdrop.open {
+  display: flex;
+}
+.receipt-modal-dialog {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.receipt-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.receipt-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.receipt-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.receipt-modal-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.receipt-paper-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.receipt-paper-pills {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 4px;
+}
+.receipt-paper-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.receipt-paper-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+.receipt-preview-box {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  padding: 12px;
+  overflow-x: auto;
+  max-height: 220px;
+}
+.receipt-preview-box pre {
+  margin: 0 auto;
+  width: fit-content;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: #0f172a;
+  white-space: pre;
+}
+.receipt-ble-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-size: 12.5px;
+  color: #1e40af;
+}
+.receipt-status {
+  display: none;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.receipt-status-info {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+.receipt-status-success {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+.receipt-status-error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+.receipt-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.receipt-method-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.receipt-method-btn:hover:not(:disabled) {
+  border-color: var(--color-primary, #2563eb);
+  background: #f8fafc;
+}
+.receipt-method-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.receipt-method-btn.primary {
+  border-color: var(--color-primary, #2563eb);
+  background: #eff6ff;
+}
+.receipt-method-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.receipt-method-sub {
+  font-size: 11.5px;
+  color: #64748b;
+}
+.receipt-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.receipt-cash-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.receipt-cash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.receipt-cash-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.receipt-cash-hint {
+  font-size: 11.5px;
+  color: #64748b;
+}
+.receipt-cash-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.receipt-cash-input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 600;
+}
+.receipt-cash-input:focus {
+  outline: none;
+  border-color: var(--color-primary, #2563eb);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+.receipt-cash-clear {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.receipt-cash-clear:hover {
+  background: #f1f5f9;
+}
+.receipt-cash-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.receipt-cash-chip {
+  min-height: 34px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.receipt-cash-chip:hover {
+  border-color: var(--color-primary, #2563eb);
+  color: var(--color-primary, #2563eb);
+}
+.receipt-cash-chip.active {
+  background: var(--color-primary, #2563eb);
+  border-color: var(--color-primary, #2563eb);
+  color: #ffffff;
+}
+.receipt-change-pill {
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.receipt-change-pill.muted {
+  background: #f1f5f9;
+  color: #475569;
+}
+.receipt-change-pill.ok {
+  background: #dcfce7;
+  color: #166534;
+}
+.receipt-change-pill.warn {
+  background: #fee2e2;
+  color: #991b1b;
+}
+@media (max-width: 600px) {
+  .receipt-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .receipt-modal-dialog {
+    max-width: 100%;
+    max-height: 94dvh;
+    border-radius: 18px 18px 0 0;
+    border-bottom: none;
+  }
+  .receipt-modal-header {
+    padding: 13px 16px;
+  }
+  .receipt-modal-body {
+    padding: 12px 14px;
+    gap: 11px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .receipt-preview-box {
+    max-height: 170px;
+    padding: 10px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .receipt-preview-box pre {
+    font-size: 11px;
+  }
+  .receipt-method-btn {
+    min-height: 48px;
+    padding: 10px 12px;
+  }
+  .receipt-modal-footer {
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 420px) {
+  .receipt-actions-grid {
+    grid-template-columns: 1fr;
+  }
+  .receipt-modal-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .receipt-modal-footer > a,
+  .receipt-modal-footer > button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+</style>
+
+<div id="receiptPrintModal" class="receipt-modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="receiptModalHeading">
+  <div class="receipt-modal-dialog">
+    <div class="receipt-modal-header">
+      <h3 id="receiptModalHeading" class="receipt-modal-title">Cetak Struk Thermal</h3>
+      <button type="button" class="receipt-modal-close" data-receipt-close aria-label="Tutup">&times;</button>
+    </div>
+
+    <div class="receipt-modal-body">
+      <div class="receipt-paper-bar">
+        <span style="font-size: 13px; font-weight: 600; color: #475569;">Ukuran Kertas</span>
+        <div class="receipt-paper-pills">
+          <button type="button" class="receipt-paper-btn active" data-paper-mm="58">58mm (Mini)</button>
+          <button type="button" class="receipt-paper-btn" data-paper-mm="80">80mm (Kasir)</button>
+        </div>
+      </div>
+
+      <div id="receiptBleConnectedBar" class="receipt-ble-bar">
+        <span>Terhubung: <strong id="receiptBleDeviceName">Printer Bluetooth</strong></span>
+        <button type="button" id="receiptBleDisconnectBtn" style="border:none;background:transparent;color:#1d4ed8;font-weight:600;cursor:pointer;text-decoration:underline;font-size:12px;">Putuskan</button>
+      </div>
+
+      <div class="receipt-cash-box">
+        <div class="receipt-cash-head">
+          <label for="receiptCashInput" class="receipt-cash-label">Uang Diterima (Rp)</label>
+          <span class="receipt-cash-hint">Kosongkan jika transfer / non-tunai</span>
+        </div>
+        <div class="receipt-cash-input-wrap">
+          <input type="number" id="receiptCashInput" class="receipt-cash-input" min="0" step="500" inputmode="numeric" placeholder="Masukkan nominal uang (cth. 50000)">
+          <button type="button" id="receiptCashClearBtn" class="receipt-cash-clear">Reset</button>
+        </div>
+        <div id="receiptCashPresets" class="receipt-cash-presets"></div>
+
+        <div style="border-top: 1px dashed #cbd5e1; padding-top: 9px; margin-top: 2px; display: flex; flex-direction: column; gap: 7px;">
+          <div class="receipt-cash-head">
+            <label for="receiptDiscountInput" class="receipt-cash-label">Diskon Tambahan</label>
+            <div class="receipt-paper-pills" style="padding: 2px;">
+              <button type="button" class="receipt-paper-btn active" data-discount-mode="rp" style="padding: 4px 9px; font-size: 12px;">Rp</button>
+              <button type="button" class="receipt-paper-btn" data-discount-mode="pct" style="padding: 4px 9px; font-size: 12px;">%</button>
+            </div>
+          </div>
+          <div class="receipt-cash-input-wrap" style="flex-wrap: wrap;">
+            <input type="number" id="receiptDiscountInput" class="receipt-cash-input" min="0" step="500" inputmode="numeric" placeholder="Nominal diskon (cth. 5000)">
+            <button type="button" id="receiptDiscountSaveBtn" class="receipt-cash-clear" style="background: #eff6ff; border-color: #93c5fd; color: #1d4ed8;">Simpan</button>
+            <button type="button" id="receiptDiscountClearBtn" class="receipt-cash-clear">Reset</button>
+          </div>
+        </div>
+
+        <div id="receiptChangeInfo" class="receipt-change-pill muted"></div>
+      </div>
+
+      <div class="receipt-preview-box">
+        <pre id="receiptPreviewText"></pre>
+      </div>
+
+      <div id="receiptPrinterStatus" class="receipt-status"></div>
+
+      <div class="receipt-actions-grid">
+        <button type="button" id="receiptBtnBle" class="receipt-method-btn primary">
+          <span class="receipt-method-title">Bluetooth (BLE)</span>
+          <span class="receipt-method-sub">Chrome/Edge Android &amp; Windows</span>
+        </button>
+        <button type="button" id="receiptBtnRawBt" class="receipt-method-btn">
+          <span class="receipt-method-title">Android RawBT</span>
+          <span class="receipt-method-sub">Bluetooth Classic di Android</span>
+        </button>
+        <button type="button" id="receiptBtnSerial" class="receipt-method-btn">
+          <span class="receipt-method-title">USB / Serial (COM)</span>
+          <span class="receipt-method-sub">Windows / Laptop</span>
+        </button>
+        <button type="button" id="receiptBtnBrowser" class="receipt-method-btn">
+          <span class="receipt-method-title">Cetak Struk (Browser)</span>
+          <span class="receipt-method-sub">Driver Printer 58mm / 80mm</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="receipt-modal-footer">
+      <a id="receiptModalPdfLink" href="#" class="btn btn-secondary btn-sm" style="display:inline-flex;align-items:center;gap:6px;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download PDF Invoice
+      </a>
+      <button type="button" class="btn btn-ghost btn-sm" data-receipt-close>Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/thermal-printer.js"></script>

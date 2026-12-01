@@ -1,0 +1,119 @@
+<%# Admin Profile & Password Settings Page %>
+<%
+var pUser = typeof profileUser !== 'undefined' && profileUser ? profileUser : {};
+var avatarUrl = typeof userAvatar !== 'undefined' ? userAvatar : '';
+var displayName = pUser.name || (typeof userName !== 'undefined' ? userName : 'Admin');
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : 'Profil Akun — Admin' }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: displayName, adminPage: 'profile', userAvatar: avatarUrl }) %>
+
+  <main class="dashboard-main">
+    <div class="admin-topbar">
+      <div class="admin-topbar-left">
+        <h1 class="admin-page-title">Profil Akun</h1>
+        <p class="admin-page-subtitle">Perbarui foto profil, informasi akun, dan kata sandi administrator.</p>
+      </div>
+    </div>
+
+    <% if (typeof saved !== 'undefined' && saved) { %>
+    <div class="alert alert-success mb-6">
+      <span>Profil akun berhasil diperbarui.</span>
+    </div>
+    <% } %>
+    <% if (typeof passwordSaved !== 'undefined' && passwordSaved) { %>
+    <div class="alert alert-success mb-6">
+      <span>Kata sandi berhasil diperbarui.</span>
+    </div>
+    <% } %>
+    <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-danger mb-6">
+      <span><%= error %></span>
+    </div>
+    <% } %>
+
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start;">
+      <section class="admin-card">
+        <h3 class="admin-card-title" style="margin-bottom: 16px;">Informasi Profil &amp; Foto</h3>
+        <form action="/admin/profile" method="post" enctype="multipart/form-data">
+          <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--adm-border);">
+            <div style="width:72px;height:72px;border-radius:50%;overflow:hidden;background:var(--adm-surface-alt, #f1f5f9);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:24px;color:var(--color-primary);flex-shrink:0;border:2px solid var(--adm-border);">
+              <% if (avatarUrl) { %>
+              <img id="avatarPreview" src="<%= avatarUrl %>" alt="<%= displayName %>" style="width:100%;height:100%;object-fit:cover;">
+              <% } else { %>
+              <span id="avatarInitial"><%= displayName.charAt(0).toUpperCase() %></span>
+              <img id="avatarPreview" src="" alt="" style="width:100%;height:100%;object-fit:cover;display:none;">
+              <% } %>
+            </div>
+            <div style="flex:1;">
+              <label for="avatarInput" class="form-label" style="margin-bottom:4px;">Foto Profil</label>
+              <input type="file" id="avatarInput" name="avatar" accept="image/jpeg,image/png,image/webp" class="input" style="padding:8px 10px;height:auto;">
+              <span class="form-hint">Format JPG, PNG, atau WEBP (maks. 5MB).</span>
+            </div>
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="profileName" class="form-label form-label-required">Nama Lengkap</label>
+            <input type="text" id="profileName" name="name" class="input" required value="<%= displayName %>">
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="profileEmail" class="form-label form-label-required">Alamat Email</label>
+            <input type="email" id="profileEmail" name="email" class="input" required value="<%= pUser.email || '' %>">
+          </div>
+
+          <div class="form-group mb-6">
+            <label for="profilePhone" class="form-label">Nomor Telepon / WhatsApp</label>
+            <input type="tel" id="profilePhone" name="phone" class="input" placeholder="0812-3456-7890" value="<%= pUser.phone || '' %>">
+          </div>
+
+          <button type="submit" class="btn btn-primary">Simpan Profil</button>
+        </form>
+      </section>
+
+      <section class="admin-card">
+        <h3 class="admin-card-title" style="margin-bottom: 16px;">Ganti Kata Sandi</h3>
+        <form action="/admin/profile/password" method="post">
+          <div class="form-group mb-4">
+            <label for="currentPassword" class="form-label form-label-required">Kata Sandi Saat Ini</label>
+            <input type="password" id="currentPassword" name="currentPassword" class="input" required autocomplete="current-password">
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="newPassword" class="form-label form-label-required">Kata Sandi Baru</label>
+            <input type="password" id="newPassword" name="newPassword" class="input" required minlength="8" placeholder="Minimal 8 karakter" autocomplete="new-password">
+          </div>
+
+          <div class="form-group mb-6">
+            <label for="confirmPassword" class="form-label form-label-required">Konfirmasi Kata Sandi Baru</label>
+            <input type="password" id="confirmPassword" name="confirmPassword" class="input" required minlength="8" placeholder="Ulangi kata sandi baru" autocomplete="new-password">
+          </div>
+
+          <button type="submit" class="btn btn-secondary">Perbarui Kata Sandi</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+(function() {
+  var inp = document.getElementById('avatarInput');
+  var img = document.getElementById('avatarPreview');
+  var init = document.getElementById('avatarInitial');
+  if (!inp || !img) return;
+  inp.addEventListener('change', function() {
+    var file = inp.files && inp.files[0];
+    if (!file || !file.type.match(/^image\//)) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      img.src = ev.target.result;
+      img.style.display = 'block';
+      if (init) init.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  });
+})();
+</script>
+</body>
+</html>

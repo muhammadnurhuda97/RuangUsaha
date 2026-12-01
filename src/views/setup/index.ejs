@@ -1,0 +1,193 @@
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : 'Store Setup' }) %>
+
+<body>
+<main class="setup-page">
+  <div class="setup-card" style="max-width: 560px;">
+    <div style="text-align: center; margin-bottom: var(--space-6);">
+      <div style="font: 700 28px/1.2 var(--font-family); color: var(--color-text); margin-bottom: var(--space-2);">
+        <span style="color: var(--color-primary);">Open</span>UMKM
+      </div>
+      <p style="color: var(--color-text-secondary); font: var(--font-body-md);" data-i18n="tagline">Set up your store in a few steps</p>
+    </div>
+
+    <!-- Step Indicator -->
+    <div style="display:flex;gap:8px;margin-bottom:var(--space-6);">
+      <div class="setup-step-indicator active" id="ind-0" style="flex:1;height:4px;border-radius:var(--radius-full);background:var(--color-primary);transition:background .2s;"></div>
+      <div class="setup-step-indicator" id="ind-1" style="flex:1;height:4px;border-radius:var(--radius-full);background:var(--color-border-light);transition:background .2s;"></div>
+      <div class="setup-step-indicator" id="ind-2" style="flex:1;height:4px;border-radius:var(--radius-full);background:var(--color-border-light);transition:background .2s;"></div>
+      <div class="setup-step-indicator" id="ind-3" style="flex:1;height:4px;border-radius:var(--radius-full);background:var(--color-border-light);transition:background .2s;"></div>
+    </div>
+
+    <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-danger" role="alert">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span><%= error %></span>
+    </div>
+    <% } %>
+
+    <form action="/setup" method="POST" id="setupForm" novalidate>
+
+      <!-- ═══ Step 0: Language Picker ═══ -->
+      <div class="setup-step-panel" id="step-0">
+        <h3 style="margin:0 0 var(--space-1);font-size:16px;color:var(--color-text);" data-i18n="lang_title">Choose your language</h3>
+        <p style="color:var(--color-text-secondary);font-size:13px;margin:0 0 var(--space-5);" data-i18n="lang_subtitle">Pick your preferred language for the rest of the setup</p>
+
+        <div class="resp-grid-2" style="margin-bottom:var(--space-6);">
+          <button type="button" class="lang-option" data-lang="id" style="cursor:pointer;padding:var(--space-6);border:2px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);display:flex;flex-direction:column;align-items:center;gap:var(--space-3);transition:all .2s;font-family:var(--font-family);">
+            <span style="font-size:56px;line-height:1;">🇮🇩</span>
+            <span style="font-weight:600;font-size:15px;color:var(--color-text);">Bahasa Indonesia</span>
+            <span style="font-size:12px;color:var(--color-text-muted);">ID</span>
+          </button>
+          <button type="button" class="lang-option" data-lang="en" style="cursor:pointer;padding:var(--space-6);border:2px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);display:flex;flex-direction:column;align-items:center;gap:var(--space-3);transition:all .2s;font-family:var(--font-family);">
+            <span style="font-size:56px;line-height:1;">🇬🇧</span>
+            <span style="font-weight:600;font-size:15px;color:var(--color-text);">English</span>
+            <span style="font-size:12px;color:var(--color-text-muted);">EN</span>
+          </button>
+        </div>
+
+        <input type="hidden" id="defaultLanguage" name="defaultLanguage" value="id">
+
+        <div style="display:flex;justify-content:flex-end;margin-top:var(--space-6);">
+          <button type="button" class="btn btn-primary" onclick="goStep(1)" data-i18n="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <!-- ═══ Step 1: Store Info ═══ -->
+      <div class="setup-step-panel" id="step-1" style="display:none;">
+        <h3 style="margin:0 0 var(--space-1);font-size:16px;color:var(--color-text);" data-i18n="store_title">Store Information</h3>
+        <p style="color:var(--color-text-secondary);font-size:13px;margin:0 0 var(--space-5);" data-i18n="store_subtitle">Tell us about your store</p>
+
+        <div class="form-group">
+          <label for="storeName" class="form-label form-label-required" data-i18n="store_name">Store Name</label>
+          <input type="text" id="storeName" name="storeName" class="input" data-i18n-ph="store_name_ph" placeholder="My Awesome Store" required autofocus>
+        </div>
+
+        <div class="form-group">
+          <label for="storeEmail" class="form-label" data-i18n="store_email">Store Email</label>
+          <input type="email" id="storeEmail" name="storeEmail" class="input" data-i18n-ph="store_email_ph" placeholder="hello@mystore.com">
+          <span class="form-hint" data-i18n="store_email_hint">Used as sender for customer notifications</span>
+        </div>
+
+        <div class="form-group">
+          <label for="storePhone" class="form-label" data-i18n="store_phone">Store Phone</label>
+          <input type="tel" id="storePhone" name="storePhone" class="input" placeholder="0812-3456-7890">
+        </div>
+
+        <div class="form-group">
+          <label for="defaultCurrency" class="form-label" data-i18n="default_currency">Default Currency</label>
+          <select id="defaultCurrency" name="defaultCurrency" class="input" style="max-width:240px;">
+            <option value="IDR">IDR — Rupiah</option>
+            <option value="USD">USD — Dollar</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="invoicePrefix" class="form-label" data-i18n="invoice_prefix">Invoice Prefix</label>
+          <input type="text" id="invoicePrefix" name="invoicePrefix" class="input" placeholder="INV" value="INV" maxlength="10" style="max-width:200px;">
+          <span class="form-hint" data-i18n="invoice_hint">Order numbers will look like: INV/20260430/001</span>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;margin-top:var(--space-6);">
+          <button type="button" class="btn btn-secondary" onclick="goStep(0)" data-i18n="back">&larr; Back</button>
+          <button type="button" class="btn btn-primary" onclick="goStep(2)" data-i18n="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <!-- ═══ Step 2: Payment Setup ═══ -->
+      <div class="setup-step-panel" id="step-2" style="display:none;">
+        <h3 style="margin:0 0 var(--space-1);font-size:16px;color:var(--color-text);" data-i18n="payment_title">Payment Setup</h3>
+        <p style="color:var(--color-text-secondary);font-size:13px;margin:0 0 var(--space-5);" data-i18n="payment_subtitle">Choose how customers will pay</p>
+
+        <div style="display:flex;flex-direction:column;gap:var(--space-3);margin-bottom:var(--space-5);">
+          <label style="display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-lg);cursor:pointer;transition:border-color .2s;" id="lbl-manual">
+            <input type="checkbox" name="manualTransferEnabled" value="1" checked style="margin-top:2px;">
+            <div>
+              <div style="font-weight:600;font-size:14px;color:var(--color-text);" data-i18n="pay_manual">Manual Bank Transfer</div>
+              <div style="font-size:12px;color:var(--color-text-secondary);margin-top:2px;" data-i18n="pay_manual_desc">Customers transfer to your bank account and upload proof</div>
+            </div>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-lg);cursor:pointer;transition:border-color .2s;" id="lbl-xendit">
+            <input type="checkbox" name="xenditEnabled" value="1" style="margin-top:2px;">
+            <div>
+              <div style="font-weight:600;font-size:14px;color:var(--color-text);" data-i18n="pay_xendit">Xendit Online Payment</div>
+              <div style="font-size:12px;color:var(--color-text-secondary);margin-top:2px;" data-i18n="pay_xendit_desc">Accept credit cards, e-wallets, VA, and more via Xendit</div>
+            </div>
+          </label>
+        </div>
+
+        <div id="bankSection">
+          <h4 style="margin:0 0 var(--space-3);font-size:14px;color:var(--color-text);">
+            <span data-i18n="bank_title">Add a Bank Account</span>
+            <span style="font-weight:400;color:var(--color-text-muted);font-size:12px;" data-i18n="bank_optional">(optional, can add later)</span>
+          </h4>
+          <div class="resp-grid-2" style="gap:var(--space-3);">
+            <div class="form-group">
+              <label class="form-label" data-i18n="bank_name">Bank Name</label>
+              <input type="text" name="bankName" class="input" placeholder="BCA">
+            </div>
+            <div class="form-group">
+              <label class="form-label" data-i18n="account_number">Account Number</label>
+              <input type="text" name="bankAccountNumber" class="input" placeholder="1234567890">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" data-i18n="account_holder">Account Holder Name</label>
+            <input type="text" name="bankAccountHolder" class="input" placeholder="John Doe">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="autoExpireHours" class="form-label" data-i18n="payment_deadline">Payment Deadline (hours)</label>
+          <input type="number" id="autoExpireHours" name="autoExpireHours" class="input" value="24" min="1" max="168" style="max-width:120px;">
+          <span class="form-hint" data-i18n="payment_deadline_hint">Orders auto-expire after this many hours without payment</span>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;margin-top:var(--space-6);">
+          <button type="button" class="btn btn-secondary" onclick="goStep(1)" data-i18n="back">&larr; Back</button>
+          <button type="button" class="btn btn-primary" onclick="goStep(3)" data-i18n="next">Next &rarr;</button>
+        </div>
+      </div>
+
+      <!-- ═══ Step 3: Admin Account ═══ -->
+      <div class="setup-step-panel" id="step-3" style="display:none;">
+        <h3 style="margin:0 0 var(--space-1);font-size:16px;color:var(--color-text);" data-i18n="admin_title">Admin Account</h3>
+        <p style="color:var(--color-text-secondary);font-size:13px;margin:0 0 var(--space-5);" data-i18n="admin_subtitle">Create your admin login</p>
+
+        <div class="form-group">
+          <label for="email" class="form-label form-label-required" data-i18n="admin_email">Admin Email</label>
+          <input type="email" id="email" name="email" class="input" data-i18n-ph="admin_email_ph" placeholder="admin@mystore.com" required autocomplete="email">
+        </div>
+
+        <div class="form-group">
+          <label for="password" class="form-label form-label-required" data-i18n="password">Password</label>
+          <input type="password" id="password" name="password" class="input" data-i18n-ph="password_ph" placeholder="Min. 8 characters" required minlength="8" autocomplete="new-password">
+          <div id="strengthBar" style="height:4px;border-radius:var(--radius-full);background:var(--color-border-light);margin-top:var(--space-2);overflow:hidden;">
+            <div id="strengthFill" style="height:100%;width:0%;border-radius:var(--radius-full);transition:width .2s,background .2s;"></div>
+          </div>
+          <span id="strengthText" class="form-hint" style="margin-top:var(--space-1);"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="confirmPassword" class="form-label form-label-required" data-i18n="confirm_password">Confirm Password</label>
+          <input type="password" id="confirmPassword" name="confirmPassword" class="input" data-i18n-ph="confirm_password_ph" placeholder="Re-enter your password" required autocomplete="new-password">
+        </div>
+
+        <div style="display:flex;justify-content:space-between;margin-top:var(--space-6);">
+          <button type="button" class="btn btn-secondary" onclick="goStep(2)" data-i18n="back">&larr; Back</button>
+          <button type="submit" class="btn btn-primary" style="padding-left:var(--space-8);padding-right:var(--space-8);" data-i18n="submit">
+            Create Your Store &rarr;
+          </button>
+        </div>
+      </div>
+
+    </form>
+
+    <p style="text-align:center;font:var(--font-label-xs);color:var(--color-text-muted);margin-top:var(--space-8);margin-bottom:0;">
+      OpenUMKM &mdash; Self-hosted eCommerce
+    </p>
+  </div>
+</main>
+
+<%- include('./partials/setup-scripts') %>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<%# Footer partial %>
+<%
+  const brandName = typeof storeName !== 'undefined' && storeName ? storeName : 'OpenUMKM';
+  const brandInitial = (brandName.trim()[0] || 'O').toUpperCase();
+  const outletAddress = typeof storeAddress !== 'undefined' && storeAddress ? storeAddress : '';
+  const outletMapsUrl = typeof storeMapsUrl !== 'undefined' && storeMapsUrl ? storeMapsUrl : '';
+%>
+<footer class="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand-logo">
+          <span class="header-logo-icon"><%= brandInitial %></span>
+          <span><%= brandName %></span>
+        </div>
+        <p class="footer-tagline">
+          <%= t('storefront.footer_tagline', 'Modern online store with curated products and a seamless shopping experience.') %>
+        </p>
+        <% if (outletAddress || outletMapsUrl) { %>
+        <div style="margin-top:12px;font-size:13px;line-height:1.55;color:#cbd5e1;">
+          <% if (outletAddress) { %>
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:3px;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span><%= outletAddress %></span>
+          </div>
+          <% } %>
+          <% if (outletMapsUrl) { %>
+          <div style="margin-top:6px;">
+            <a href="<%= outletMapsUrl %>" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;color:#60a5fa;font-weight:600;text-decoration:none;">
+              <span>Lihat di Google Maps</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+          </div>
+          <% } %>
+        </div>
+        <% } %>
+      </div>
+
+      <div>
+        <h4 class="footer-heading"><%= t('storefront.quick_links', 'Quick Links') %></h4>
+        <div class="footer-links">
+          <a href="/"><%= t('storefront.home') %></a>
+          <a href="/products"><%= t('storefront.products') %></a>
+          <a href="/about">Tentang Kami</a>
+          <a href="/cart"><%= t('storefront.cart') %></a>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="footer-heading"><%= t('storefront.customer_service', 'Customer Service') %></h4>
+        <div class="footer-links">
+          <a href="/dashboard/orders"><%= t('storefront.track_order', 'Track Order') %></a>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="footer-heading"><%= t('storefront.account') %></h4>
+        <div class="footer-links">
+          <a href="/dashboard"><%= t('dashboard.my_dashboard') %></a>
+          <a href="/dashboard/orders"><%= t('dashboard.my_orders') %></a>
+          <a href="/dashboard/addresses"><%= t('dashboard.addresses') %></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p class="footer-copyright">
+        &copy; <%= new Date().getFullYear() %> <%= brandName %>. <%= t('storefront.rights_reserved', 'All rights reserved.') %>
+      </p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function() {
+  function getCookie(name) {
+    var match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+    return match ? match[2] : null;
+  }
+  var token = getCookie('_csrf');
+  if (!token) return;
+  document.querySelectorAll('form[method="post"]').forEach(function(form) {
+    if (form.querySelector('input[name="_csrf"]')) return;
+    var input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = '_csrf';
+    input.value = token;
+    form.appendChild(input);
+  });
+})();
+</script>

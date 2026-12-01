@@ -1,0 +1,73 @@
+<%# Head partial - include in all pages %>
+<!DOCTYPE html>
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'en' %>">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#F5F5F7">
+
+  <title><%= typeof pageTitle !== 'undefined' ? pageTitle : (typeof storeName !== 'undefined' ? storeName : 'OpenUMKM') %></title>
+
+  <% if (typeof metaDescription !== 'undefined' && metaDescription) { %>
+  <meta name="description" content="<%= metaDescription %>">
+  <% } %>
+
+  <% if (typeof ogTitle !== 'undefined' && ogTitle) { %>
+  <meta property="og:title" content="<%= ogTitle %>">
+  <% } else if (typeof pageTitle !== 'undefined') { %>
+  <meta property="og:title" content="<%= pageTitle %>">
+  <% } %>
+
+  <% if (typeof ogDescription !== 'undefined' && ogDescription) { %>
+  <meta property="og:description" content="<%= ogDescription %>">
+  <% } else if (typeof metaDescription !== 'undefined' && metaDescription) { %>
+  <meta property="og:description" content="<%= metaDescription %>">
+  <% } %>
+
+  <% if (typeof ogImage !== 'undefined' && ogImage) { %>
+  <meta property="og:image" content="<%= ogImage %>">
+  <% } %>
+
+  <% if (typeof ogUrl !== 'undefined' && ogUrl) { %>
+  <meta property="og:url" content="<%= ogUrl %>">
+  <% } %>
+
+  <% if (typeof ogType !== 'undefined' && ogType) { %>
+  <meta property="og:type" content="<%= ogType %>">
+  <% } else { %>
+  <meta property="og:type" content="website">
+  <% } %>
+
+  <meta property="og:site_name" content="<%= typeof storeName !== 'undefined' ? storeName : 'OpenUMKM' %>">
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/storefront.css">
+  <link rel="stylesheet" href="/static/css/admin.css">
+  <script>
+  (function() {
+    if (location.pathname.indexOf('/admin') === 0 || location.pathname.indexOf('/dashboard') === 0) {
+      try {
+        var savedTheme = localStorage.getItem('openumkm_admin_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-admin-theme', theme);
+      } catch (e) {}
+    }
+    function getCookie(n){var m=document.cookie.match(new RegExp('(^| )'+n+'=([^;]+)'));return m?m[2]:null}
+    var t=getCookie('_csrf');if(!t)return;
+    document.addEventListener('DOMContentLoaded',function(){
+      document.querySelectorAll('form[method="post"]').forEach(function(f){
+        if(f.querySelector('input[name="_csrf"]'))return;
+        var i=document.createElement('input');i.type='hidden';i.name='_csrf';i.value=t;f.appendChild(i);
+      });
+    });
+  })();
+  </script>
+</head>

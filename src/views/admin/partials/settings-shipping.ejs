@@ -1,0 +1,173 @@
+<%# Settings: Unified Shipping Section (Umum, Kurir Toko Jarak, & RajaOngkir) %>
+<%
+var courierList = typeof couriers !== 'undefined' ? couriers : [];
+var sho = typeof s !== 'undefined' && s !== null ? s : {};
+var dc = typeof distanceConfig !== 'undefined' && distanceConfig
+  ? distanceConfig
+  : { enabled: false, name: 'Kurir Toko', baseKm: '3', baseCost: '5000', perKmCost: '2000', maxRadiusKm: '15', hasStoreCoords: false };
+%>
+
+<div class="admin-card mb-6">
+  <h3 class="admin-card-title"><%= t('admin.shipping', 'Pengaturan Umum Pengiriman') %></h3>
+  <p style="font: var(--font-body-md); color: var(--color-text-secondary); margin-bottom: var(--space-4);"><%= t('admin.shipping_hint', 'Atur mode pengiriman, kurir toko berbasis jarak, dan kurir ekspedisi RajaOngkir dalam satu tempat.') %></p>
+
+  <div class="flex items-center justify-between mb-4" style="padding: var(--space-3); background: var(--color-gray-50); border-radius: var(--radius-md); gap: 12px;">
+    <div>
+      <p style="font: var(--font-label-sm); margin-bottom: 0;"><%= t('admin.f_delivery_enabled', 'Aktifkan Pengiriman Kurir / Delivery') %></p>
+      <p style="font: var(--font-label-xs); color: var(--color-text-muted); margin-bottom: 0;"><%= t('admin.f_delivery_enabled_hint', 'Jika dinonaktifkan, checkout otomatis beralih ke Ambil di Toko / Outlet tanpa opsi pengiriman kurir.') %></p>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" name="deliveryEnabled" <%= sho.deliveryEnabled !== false ? 'checked' : '' %>>
+      <span class="toggle-track"></span>
+    </label>
+  </div>
+
+  <div class="form-group mb-0">
+    <label for="shippingMode" class="form-label"><%= t('admin.f_shipping_mode', 'Mode Pengiriman') %></label>
+    <select id="shippingMode" name="shippingMode" class="select">
+      <option value="custom" <%= sho.shippingMode === 'custom' ? 'selected' : '' %>><%= t('admin.sm_custom', 'Kurir Toko / Metode Kustom Saja') %></option>
+      <option value="rajaongkir" <%= sho.shippingMode === 'rajaongkir' ? 'selected' : '' %>><%= t('admin.sm_rajaongkir', 'RajaOngkir Saja') %></option>
+      <option value="both" <%= sho.shippingMode === 'both' ? 'selected' : '' %>><%= t('admin.sm_both', 'Keduanya (Kurir Toko + RajaOngkir)') %></option>
+    </select>
+  </div>
+</div>
+
+<div class="admin-card mb-6">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+    <div>
+      <h3 class="admin-card-title" style="margin:0;">Kurir Toko Berbasis Jarak (Per Km — OSRM)</h3>
+      <p style="color: var(--color-text-secondary); margin:4px 0 0 0;font-size:13.5px;">Hitung ongkos kirim otomatis dari titik lokasi outlet ke alamat pembeli.</p>
+    </div>
+    <span class="badge <%= dc.enabled ? 'badge-success' : 'badge-neutral' %>"><%= dc.enabled ? 'Aktif' : 'Nonaktif' %></span>
+  </div>
+  <% if (!dc.hasStoreCoords) { %>
+  <div style="padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:13px;margin-bottom:14px;">
+    Titik koordinat outlet toko belum diatur. <a href="#store" onclick="document.querySelector('[data-target=&quot;store&quot;]') && document.querySelector('[data-target=&quot;store&quot;]').click();" style="font-weight:700;text-decoration:underline;color:#92400e;">Atur Titik Lokasi Outlet di tab Store Info</a> agar jarak bisa dihitung.
+  </div>
+  <% } %>
+  <div class="flex items-center justify-between mb-4" style="padding: var(--space-3); background: var(--color-gray-50); border-radius: var(--radius-md); gap: 12px;">
+    <div>
+      <p style="font: var(--font-label-sm); margin-bottom: 0;">Aktifkan Kurir Toko Berbasis Jarak (Per Km)</p>
+      <p style="font: var(--font-label-xs); color: var(--color-text-muted); margin-bottom: 0;">Pembayaran tunai (COD) juga mengikuti radius maksimal kurir toko ini.</p>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" id="localDeliveryEnabled" name="localDeliveryEnabled" value="1" <%= dc.enabled ? 'checked' : '' %>>
+      <span class="toggle-track"></span>
+    </label>
+  </div>
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-4);">
+    <div class="form-group">
+      <label for="localDeliveryName" class="form-label">Nama Layanan</label>
+      <input type="text" id="localDeliveryName" name="localDeliveryName" class="input" value="<%= dc.name %>" placeholder="Kurir Toko">
+    </div>
+    <div class="form-group">
+      <label for="localDeliveryBaseKm" class="form-label">Jarak Dasar (km)</label>
+      <input type="number" id="localDeliveryBaseKm" name="localDeliveryBaseKm" class="input" min="0" step="0.5" value="<%= dc.baseKm %>">
+    </div>
+    <div class="form-group">
+      <label for="localDeliveryBaseCost" class="form-label">Tarif Dasar (Rp)</label>
+      <input type="number" id="localDeliveryBaseCost" name="localDeliveryBaseCost" class="input" min="0" step="500" value="<%= dc.baseCost %>">
+    </div>
+    <div class="form-group">
+      <label for="localDeliveryPerKm" class="form-label">Tarif per Km Berikutnya (Rp)</label>
+      <input type="number" id="localDeliveryPerKm" name="localDeliveryPerKm" class="input" min="0" step="500" value="<%= dc.perKmCost %>">
+    </div>
+    <div class="form-group">
+      <label for="localDeliveryMaxKm" class="form-label">Radius Maksimal (km)</label>
+      <input type="number" id="localDeliveryMaxKm" name="localDeliveryMaxKm" class="input" min="1" step="1" value="<%= dc.maxRadiusKm %>">
+    </div>
+  </div>
+</div>
+
+<div class="admin-card admin-card--overflow-visible mb-6">
+  <h3 class="admin-card-title">Pengiriman Kurir Ekspedisi (RajaOngkir)</h3>
+  <p style="font: var(--font-body-md); color: var(--color-text-secondary); margin-bottom: var(--space-4);"><%= t('admin.couriers_hint', 'Aktifkan integrasi RajaOngkir, masukkan API key, kota asal, dan pilih kurir ekspedisi yang tersedia saat checkout.') %></p>
+
+  <div class="flex items-center justify-between mb-4" style="padding: var(--space-3); background: var(--color-gray-50); border-radius: var(--radius-md); gap: 12px;">
+    <div>
+      <p style="font: var(--font-label-sm); margin-bottom: 0;">Aktifkan RajaOngkir</p>
+      <p style="font: var(--font-label-xs); color: var(--color-text-muted); margin-bottom: 0;"><%= t('admin.f_rajaongkir_toggle_hint', 'Enable real-time shipping cost calculation via RajaOngkir API') %></p>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" name="rajaOngkirEnabled" <%= sho.rajaOngkirEnabled ? 'checked' : '' %>>
+      <span class="toggle-track"></span>
+    </label>
+  </div>
+
+  <div class="form-group">
+    <label for="rajaOngkirApiKey" class="form-label"><%= t('admin.f_rajaongkir_key', 'RajaOngkir API Key') %></label>
+    <input type="password" id="rajaOngkirApiKey" name="rajaOngkirApiKey" class="input" value="<%= sho.rajaOngkirApiKey || '' %>" placeholder="Masukkan API Key RajaOngkir">
+    <span class="form-hint"><%= t('admin.f_rajaongkir_hint', 'Diperlukan untuk cek ongkos kirim otomatis lewat RajaOngkir.') %></span>
+  </div>
+
+  <div class="form-group mb-5" style="position:relative;">
+    <label for="originCity" class="form-label"><%= t('admin.f_origin_city', 'Kota / Kecamatan Asal Pengiriman') %></label>
+    <input type="hidden" id="originCityId" name="originCityId" value="<%= sho.originCityId || '' %>">
+    <input type="text" id="originCity" name="originCity" class="input" value="<%= sho.originCity || '' %>" placeholder="<%= t('admin.f_origin_city_ph', 'Ketik nama kota/kecamatan untuk mencari...') %>" autocomplete="off">
+    <div id="originCityResults" class="autocomplete-dropdown" style="display:none;"></div>
+    <span class="form-hint"><%= t('admin.f_origin_city_hint', 'Kota asal pengiriman toko Anda. Ketik minimal 2 huruf untuk mencari.') %></span>
+  </div>
+
+  <h4 style="font: 600 14px/1.3 var(--font-family); margin-bottom: var(--space-3);"><%= t('admin.couriers', 'Daftar Kurir Ekspedisi') %></h4>
+  <div class="flex flex-col gap-3">
+    <% courierList.forEach(function(c) { %>
+    <div class="flex items-center justify-between" style="padding: var(--space-3); background: var(--color-gray-50); border-radius: var(--radius-md);">
+      <div>
+        <p style="font: var(--font-label-sm); margin-bottom: 0;"><%= c.name %></p>
+        <p style="font: var(--font-label-xs); color: var(--color-text-muted); margin-bottom: 0;"><%= t('admin.code', 'Code') %>: <%= c.code %></p>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" name="couriers[]" value="<%= c.code %>" <%= c.enabled ? 'checked' : '' %>>
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+    <% }); %>
+  </div>
+</div>
+
+<script>
+(function() {
+  var searchInput = document.getElementById('originCity');
+  var resultsDiv = document.getElementById('originCityResults');
+  var searchTimer = null;
+
+  if (!searchInput || !resultsDiv) return;
+
+  searchInput.addEventListener('input', function() {
+    clearTimeout(searchTimer);
+    var q = searchInput.value.trim();
+    if (q.length < 2) { resultsDiv.style.display = 'none'; return; }
+
+    searchTimer = setTimeout(function() {
+      fetch('/api/shipping/search?q=' + encodeURIComponent(q))
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data.results || data.results.length === 0) {
+            resultsDiv.innerHTML = '<div class="autocomplete-item text-muted"><%= t('admin.no_results', 'No results') %></div>';
+            resultsDiv.style.display = 'block';
+            return;
+          }
+          resultsDiv.innerHTML = data.results.map(function(r) {
+            return '<div class="autocomplete-item" data-id="' + r.id + '" data-label="' + r.label + '">' + r.label + '</div>';
+          }).join('');
+          resultsDiv.style.display = 'block';
+
+          resultsDiv.querySelectorAll('.autocomplete-item').forEach(function(item) {
+            item.addEventListener('click', function() {
+              var originIdInput = document.getElementById('originCityId');
+              if (originIdInput) originIdInput.value = item.getAttribute('data-id');
+              searchInput.value = item.getAttribute('data-label');
+              resultsDiv.style.display = 'none';
+            });
+          });
+        });
+    }, 300);
+  });
+
+  document.addEventListener('click', function(e) {
+    if (!resultsDiv.contains(e.target) && e.target !== searchInput) {
+      resultsDiv.style.display = 'none';
+    }
+  });
+})();
+</script>

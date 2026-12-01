@@ -1,0 +1,174 @@
+<%
+var brandNameSafe = (typeof storeName !== 'undefined' && storeName) ? storeName : 'OpenUMKM';
+var brandInitial = (brandNameSafe.trim()[0] || 'O').toUpperCase();
+var heroImg = (typeof aboutHeroImage !== 'undefined' && aboutHeroImage && !aboutHeroImage.endsWith('.bin')) ? aboutHeroImage : null;
+var heroTitle = (typeof aboutHeroTitle !== 'undefined' && aboutHeroTitle) ? aboutHeroTitle : ('Bersama ' + brandNameSafe + '. Kualitas & Kepercayaan Terbaik.');
+var storyTitle = (typeof aboutStoryTitle !== 'undefined' && aboutStoryTitle) ? aboutStoryTitle : 'Cerita Kami';
+var storyText = (typeof aboutStoryText !== 'undefined' && aboutStoryText)
+  ? aboutStoryText
+  : ('Berawal dari dedikasi untuk menghadirkan produk berkualitas tinggi, ' + brandNameSafe + ' menghubungkan produk pilihan langsung kepada pelanggan dan mitra usaha. Kami percaya pada transparansi, pelayanan ramah, dan standar kualitas yang konsisten.');
+var storyCta = (typeof aboutStoryCtaText !== 'undefined' && aboutStoryCtaText) ? aboutStoryCtaText : 'Jelajahi Produk Kami';
+var storyImgs = (typeof aboutStoryImages !== 'undefined' && Array.isArray(aboutStoryImages)) ? aboutStoryImages : [];
+var identityTitle = (typeof aboutIdentityTitle !== 'undefined' && aboutIdentityTitle) ? aboutIdentityTitle : 'Identitas, Visi & Nilai Kami';
+var defaultValues = ['Kualitas', 'Kepercayaan & Transparansi', 'Keberlanjutan', 'Inovasi'];
+var valuesList = (typeof aboutValues !== 'undefined' && Array.isArray(aboutValues) && aboutValues.length > 0) ? aboutValues : defaultValues;
+var visionText = (typeof aboutVision !== 'undefined' && aboutVision)
+  ? aboutVision
+  : ('Menjadi mitra belanja terpercaya bagi pelanggan dan pelaku usaha dengan menghadirkan produk unggulan serta layanan yang berkelanjutan.');
+var missionText = (typeof aboutMission !== 'undefined' && aboutMission)
+  ? aboutMission
+  : ('Menyediakan produk berkualitas dengan proses pemesanan yang mudah, pengiriman tepat waktu, dan dukungan pelanggan yang responsif.');
+var teamTitle = (typeof aboutTeamTitle !== 'undefined' && aboutTeamTitle) ? aboutTeamTitle : 'Tim Kami';
+var teamList = (typeof aboutTeam !== 'undefined' && Array.isArray(aboutTeam)) ? aboutTeam : [];
+%>
+<%- include('../partials/head.ejs', { pageTitle, metaDescription }) %>
+<body class="sf-body sf-home sf-about-page">
+<%- include('../partials/header.ejs', { isLoggedIn, isAdmin: typeof isAdmin !== 'undefined' ? isAdmin : false, cartCount, currentPage: 'about' }) %>
+
+<main class="sf-main sf-main--about">
+  <!-- 1. Full-Bleed Hero Banner -->
+  <section class="sf-about-hero" aria-label="Banner Tentang Kami">
+    <% if (heroImg) { %>
+    <img src="<%= heroImg %>" alt="<%= heroTitle %>" class="sf-about-hero-img" loading="eager">
+    <% } %>
+    <div class="sf-about-hero-scrim" aria-hidden="true"></div>
+    <div class="sf-about-hero-inner">
+      <div class="container">
+        <h1 class="sf-about-hero-title"><%= heroTitle %></h1>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Our Story (Text + Multi-Image Staggered Collage) -->
+  <section class="sf-about-story" aria-labelledby="sf-story-title">
+    <div class="container">
+      <div class="sf-about-section-head">
+        <h2 id="sf-story-title" class="sf-about-heading"><%= storyTitle %></h2>
+        <span class="sf-about-heading-line" aria-hidden="true"></span>
+      </div>
+
+      <div class="sf-about-story-grid">
+        <div class="sf-about-story-copy">
+          <p class="sf-about-story-quote">"<%= storyText %>"</p>
+          <div class="sf-about-story-cta-wrap">
+            <a href="/products" class="sf-about-pill-btn"><%= storyCta %></a>
+          </div>
+        </div>
+
+        <div class="sf-about-collage sf-about-collage--count-<%= Math.min(3, storyImgs.length) %>">
+          <% if (storyImgs.length > 0) { %>
+            <% storyImgs.slice(0, 3).forEach(function(imgUrl, idx) { %>
+            <div class="sf-about-collage-item sf-about-collage-item--<%= idx %>">
+              <img src="<%= imgUrl %>" alt="<%= storyTitle %> <%= idx + 1 %>" loading="lazy">
+            </div>
+            <% }); %>
+          <% } else if (heroImg) { %>
+            <div class="sf-about-collage-item sf-about-collage-item--0">
+              <img src="<%= heroImg %>" alt="<%= storyTitle %>" loading="lazy">
+            </div>
+          <% } else { %>
+            <div class="sf-about-collage-placeholder" aria-hidden="true"><%= brandInitial %></div>
+          <% } %>
+        </div>
+      </div>
+
+      <% if (storyImgs.length > 3) { %>
+      <div class="sf-about-extra-gallery">
+        <% storyImgs.slice(3).forEach(function(imgUrl, idx) { %>
+        <div class="sf-about-extra-thumb">
+          <img src="<%= imgUrl %>" alt="<%= storyTitle %> <%= idx + 4 %>" loading="lazy">
+        </div>
+        <% }); %>
+      </div>
+      <% } %>
+    </div>
+  </section>
+
+  <!-- 3. Identity, Vision & Values -->
+  <section class="sf-about-identity" aria-labelledby="sf-identity-title">
+    <div class="container">
+      <div class="sf-about-identity-head">
+        <span class="sf-about-kicker">TENTANG KAMI</span>
+        <h2 id="sf-identity-title" class="sf-about-identity-title"><%= identityTitle %></h2>
+      </div>
+
+      <div class="sf-about-values-bar" role="list" aria-label="Nilai Utama">
+        <% valuesList.forEach(function(val, idx) { %>
+        <div class="sf-about-value-item" role="listitem">
+          <div class="sf-about-value-icon" aria-hidden="true">
+            <% if (idx % 4 === 0) { %>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+            <% } else if (idx % 4 === 1) { %>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            <% } else if (idx % 4 === 2) { %>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            <% } else { %>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+            <% } %>
+          </div>
+          <span class="sf-about-value-text"><%= val %></span>
+        </div>
+        <% }); %>
+      </div>
+
+      <div class="sf-about-vm-card">
+        <div class="sf-about-vm-col">
+          <h3 class="sf-about-vm-heading">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Visi</span>
+          </h3>
+          <p class="sf-about-vm-text"><%= visionText %></p>
+        </div>
+
+        <div class="sf-about-vm-divider" aria-hidden="true"></div>
+
+        <div class="sf-about-vm-col">
+          <h3 class="sf-about-vm-heading">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="3" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="3" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="21" y2="12"/></svg>
+            <span>Misi</span>
+          </h3>
+          <p class="sf-about-vm-text"><%= missionText %></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Meet Our Team -->
+  <% if (teamList.length > 0) { %>
+  <section class="sf-about-team" aria-labelledby="sf-team-title">
+    <div class="container">
+      <div class="sf-about-identity-head">
+        <span class="sf-about-kicker">KENALI TIM KAMI</span>
+        <h2 id="sf-team-title" class="sf-about-identity-title"><%= teamTitle %></h2>
+      </div>
+
+      <div class="sf-about-team-grid">
+        <% teamList.forEach(function(member) {
+          var mInitial = ((member.name || 'T').trim()[0] || 'T').toUpperCase();
+        %>
+        <article class="sf-about-team-card">
+          <div class="sf-about-team-avatar">
+            <% if (member.photo) { %>
+            <img src="<%= member.photo %>" alt="<%= member.name %>" loading="lazy">
+            <% } else { %>
+            <span><%= mInitial %></span>
+            <% } %>
+          </div>
+          <h3 class="sf-about-team-name"><%= member.name %></h3>
+          <% if (member.role) { %>
+          <p class="sf-about-team-role"><%= member.role %></p>
+          <% } %>
+          <% if (member.bio) { %>
+          <p class="sf-about-team-bio"><%= member.bio %></p>
+          <% } %>
+        </article>
+        <% }); %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+</main>
+
+<%- include('../partials/footer.ejs') %>
+</body>
+</html>

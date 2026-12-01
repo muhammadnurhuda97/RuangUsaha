@@ -1,0 +1,712 @@
+<%# Admin Dashboard Page %>
+<%
+function formatRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
+}
+function fmtDateShort(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || 'Belum dijadwalkan';
+  var parts = iso.split('-');
+  return parts[2] + '/' + parts[1] + '/' + parts[0];
+}
+
+var s = typeof stats !== 'undefined' ? stats : {};
+var periods = typeof revenuePeriods !== 'undefined' ? revenuePeriods : [];
+var orders = typeof recentOrders !== 'undefined' ? recentOrders : [];
+var breakdown = typeof statusBreakdown !== 'undefined' ? statusBreakdown : {};
+var currentPeriod = typeof period !== 'undefined' ? period : 'monthly';
+var active = typeof activeStats !== 'undefined' ? activeStats : {
+  totalRevenue: s.totalRevenue || 0,
+  productRevenue: s.productRevenue !== undefined ? s.productRevenue : (s.totalRevenue || 0),
+  orderProductRevenue: s.orderProductRevenue !== undefined ? s.orderProductRevenue : (s.totalRevenue || 0),
+  servicePartsRevenue: s.servicePartsRevenue || 0,
+  serviceRevenue: s.serviceRevenue || 0,
+  totalOrders: s.totalOrders || 0,
+  totalServices: s.totalServices || 0,
+  totalTransactions: s.totalTransactions !== undefined ? s.totalTransactions : ((s.totalOrders || 0) + (s.totalServices || 0)),
+  avgOrderValue: (s.totalOrders || 0) > 0 ? Math.round((s.totalRevenue || 0) / s.totalOrders) : 0
+};
+
+var wibNow = new Date(Date.now() + 7 * 3600 * 1000);
+var fallbackTodayIso = wibNow.toISOString().slice(0, 10);
+var todayDateIso = typeof todayIso !== 'undefined' && todayIso ? todayIso : fallbackTodayIso;
+var nowWibMins = wibNow.getUTCHours() * 60 + wibNow.getUTCMinutes();
+
+var svcSum = typeof serviceSummary !== 'undefined' && serviceSummary ? serviceSummary : {
+  todayIso: todayDateIso,
+  bookingActiveCount: 0,
+  outletActiveCount: 0,
+  todayBookingCount: 0,
+  upcomingBookings: []
+};
+var bookingsList = Array.isArray(svcSum.upcomingBookings) ? svcSum.upcomingBookings : [];
+var lowStockList = typeof lowStockProducts !== 'undefined' && Array.isArray(lowStockProducts) ? lowStockProducts : [];
+var attn = typeof attentionCounts !== 'undefined' && attentionCounts ? attentionCounts : {
+  todayBookings: svcSum.todayBookingCount || 0,
+  waitingConfirmation: Number(breakdown.waiting_confirmation || 0),
+  readyToProcess: Number(breakdown.paid || 0) + Number(breakdown.processing || 0),
+  lowStock: lowStockList.length
+};
+
+var prodRevVal = Number(active.productRevenue || 0);
+var svcRevVal = Number(active.serviceRevenue || 0);
+var splitSum = prodRevVal + svcRevVal;
+var prodPct = splitSum > 0 ? Math.round((prodRevVal / splitSum) * 100) : 50;
+var svcPct = splitSum > 0 ? (100 - prodPct) : 50;
+
+var defaultScheduleTab = (attn.todayBookings || 0) > 0 ? 'today' : 'all';
+
+var periodLabels = {
+  daily: t('admin.daily', 'Harian'),
+  weekly: t('admin.weekly', 'Mingguan'),
+  monthly: t('admin.monthly', 'Bulanan'),
+  yearly: t('admin.yearly', 'Tahunan')
+};
+
+var curMonthSafe = typeof currentMonth !== 'undefined' && currentMonth ? currentMonth : todayDateIso.slice(0, 7);
+var selMonthSafe = typeof selectedMonth !== 'undefined' && selectedMonth ? selectedMonth : '';
+var idMonths = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+var monthOptions = [];
+var baseY = parseInt(curMonthSafe.slice(0, 4), 10);
+var baseM = parseInt(curMonthSafe.slice(5, 7), 10) - 1;
+for (var mi = 0; mi < 24; mi++) {
+  var dObj = new Date(Date.UTC(baseY, baseM - mi, 1));
+  var yVal = dObj.getUTCFullYear();
+  var mIdx = dObj.getUTCMonth();
+  var valStr = yVal + '-' + String(mIdx + 1).padStart(2, '0');
+  var tagSuffix = mi === 0 ? ' (Bulan Ini)' : (mi === 1 ? ' (Bulan Lalu)' : '');
+  monthOptions.push({ value: valStr, label: idMonths[mIdx] + ' ' + yVal + tagSuffix });
+}
+var selMonthObj = monthOptions.find(function(opt) { return opt.value === selMonthSafe; });
+var activePeriodCaption = selMonthObj ? selMonthObj.label : (periodLabels[currentPeriod] || currentPeriod);
+
+var maxPeriodRev = periods.reduce(function(acc, rp) {
+  return rp.total > acc ? rp.total : acc;
+}, 0);
+var hasAnyRevenue = periods.some(function(rp) {
+  return (rp.total || 0) > 0 || (rp.orders || 0) > 0 || (rp.services || 0) > 0;
+});
+
+var breakdownEntries = Object.entries(breakdown);
+var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
+  return sum + (Number(entry[1]) || 0);
+}, 0);
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : 'Admin Dashboard' }) %>
+<body>
+<div class="admin-layout">
+  <%- include('./partials/sidebar', { userName: typeof userName !== 'undefined' ? userName : 'Admin', adminPage: 'dashboard' }) %>
+
+  <main class="admin-main" id="adminMain">
+    <!-- Top bar -->
+    <div class="admin-topbar">
+      <div class="admin-topbar-left">
+        <h1 class="admin-page-title"><%= t('admin.dashboard') %></h1>
+        <p class="admin-page-subtitle">Ringkasan prioritas harian: jadwal servis keliling, pendapatan toko, dan antrean pesanan.</p>
+      </div>
+      <div class="admin-topbar-right">
+        <div class="admin-date-badge">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span><%= new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) %></span>
+        </div>
+        <a href="/admin/services/new?type=booking" class="btn btn-secondary btn-sm admin-topbar-cta">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Jadwal Servis</span>
+        </a>
+        <a href="/admin/products/new" class="btn btn-primary btn-sm admin-topbar-cta">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span><%= t('admin.add_product', 'Tambah Produk') %></span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Band 1: Actionable Attention Strip -->
+    <section class="admin-attention-strip" aria-label="Prioritas tindakan hari ini">
+      <a href="#serviceScheduleSection" class="admin-attn-card<%= (attn.todayBookings || 0) > 0 ? ' is-priority is-tone-blue' : '' %>">
+        <div class="admin-attn-head">
+          <span class="admin-attn-label">Servis Keliling Hari Ini</span>
+          <span class="admin-attn-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </span>
+        </div>
+        <div class="admin-attn-value"><%= attn.todayBookings || 0 %></div>
+        <div class="admin-attn-sub"><%= (attn.todayBookings || 0) > 0 ? 'Kunjungan terjadwal hari ini' : 'Tidak ada jadwal hari ini' %></div>
+      </a>
+
+      <a href="/admin/payments/confirmations" class="admin-attn-card<%= (attn.waitingConfirmation || 0) > 0 ? ' is-priority is-tone-amber' : '' %>">
+        <div class="admin-attn-head">
+          <span class="admin-attn-label">Verifikasi Transfer</span>
+          <span class="admin-attn-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+          </span>
+        </div>
+        <div class="admin-attn-value"><%= attn.waitingConfirmation || 0 %></div>
+        <div class="admin-attn-sub"><%= (attn.waitingConfirmation || 0) > 0 ? 'Perlu cek bukti transfer' : 'Semua transfer terverifikasi' %></div>
+      </a>
+
+      <a href="/admin/orders?status=paid" class="admin-attn-card<%= (attn.readyToProcess || 0) > 0 ? ' is-priority is-tone-green' : '' %>">
+        <div class="admin-attn-head">
+          <span class="admin-attn-label">Pesanan Siap Proses</span>
+          <span class="admin-attn-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+          </span>
+        </div>
+        <div class="admin-attn-value"><%= attn.readyToProcess || 0 %></div>
+        <div class="admin-attn-sub"><%= (attn.readyToProcess || 0) > 0 ? 'Siap dikemas atau dikirim' : 'Tidak ada antrean kirim' %></div>
+      </a>
+
+      <a href="#lowStockCard" class="admin-attn-card<%= (attn.lowStock || 0) > 0 ? ' is-priority is-tone-red' : '' %>">
+        <div class="admin-attn-head">
+          <span class="admin-attn-label">Stok Menipis (&le; 5)</span>
+          <span class="admin-attn-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </span>
+        </div>
+        <div class="admin-attn-value"><%= attn.lowStock || 0 %></div>
+        <div class="admin-attn-sub"><%= (attn.lowStock || 0) > 0 ? 'Produk perlu restok segera' : 'Semua stok produk aman' %></div>
+      </a>
+    </section>
+
+    <!-- Band 2: Executive Overview (Asymmetric Hero Pendapatan + KPI Stack) -->
+    <section class="admin-hero-grid" aria-label="Ringkasan pendapatan dan metrik utama">
+      <div class="admin-card admin-revenue-hero" id="revenueHeroCard">
+        <div class="admin-card-header admin-revenue-header">
+          <div>
+            <h2 class="admin-section-title"><%= t('admin.revenue', 'Pendapatan') %></h2>
+            <p class="admin-section-hint" id="revenuePeriodCaption">Periode aktif: <%= activePeriodCaption %></p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <nav class="admin-segmented" aria-label="Filter periode pendapatan" id="periodSegmented">
+              <a href="?period=daily" data-period="daily" class="admin-segmented-btn<%= !selMonthSafe && currentPeriod === 'daily' ? ' active' : '' %>"<%= !selMonthSafe && currentPeriod === 'daily' ? ' aria-current="true"' : '' %>><%= periodLabels.daily %></a>
+              <a href="?period=weekly" data-period="weekly" class="admin-segmented-btn<%= !selMonthSafe && currentPeriod === 'weekly' ? ' active' : '' %>"<%= !selMonthSafe && currentPeriod === 'weekly' ? ' aria-current="true"' : '' %>><%= periodLabels.weekly %></a>
+              <a href="?period=monthly" data-period="monthly" class="admin-segmented-btn<%= !selMonthSafe && currentPeriod === 'monthly' ? ' active' : '' %>"<%= !selMonthSafe && currentPeriod === 'monthly' ? ' aria-current="true"' : '' %>><%= periodLabels.monthly %></a>
+              <a href="?period=yearly" data-period="yearly" class="admin-segmented-btn<%= !selMonthSafe && currentPeriod === 'yearly' ? ' active' : '' %>"<%= !selMonthSafe && currentPeriod === 'yearly' ? ' aria-current="true"' : '' %>><%= periodLabels.yearly %></a>
+            </nav>
+            <select id="revenueMonthSelect" class="select select-sm" aria-label="Pilih bulan pendapatan" style="min-width:175px;">
+              <option value="">Semua / Per Periode</option>
+              <% monthOptions.forEach(function(opt) { %>
+              <option value="<%= opt.value %>" <%= selMonthSafe === opt.value ? 'selected' : '' %>><%= opt.label %></option>
+              <% }); %>
+            </select>
+          </div>
+        </div>
+
+        <div class="admin-revenue-hero-body" id="revenueHeroBody">
+          <div class="admin-hero-metric">
+            <div class="admin-hero-amount" id="heroRevenueAmount"><%= formatRp(active.totalRevenue) %></div>
+            <div class="admin-hero-meta" id="heroRevenueMeta">
+              <span><%= active.totalOrders || 0 %> <%= t('admin.orders').toLowerCase() %></span>
+              <span aria-hidden="true">&middot;</span>
+              <span><%= active.totalServices || 0 %> servis</span>
+              <span aria-hidden="true">&middot;</span>
+              <span>Rata-rata <%= formatRp(active.avgOrderValue) %></span>
+            </div>
+          </div>
+
+          <!-- Proporsi Produk vs Jasa Servis -->
+          <div class="admin-rev-ratio-wrap">
+            <div class="admin-rev-ratio-labels">
+              <span id="ratioProductLabel">Produk (<%= splitSum > 0 ? prodPct + '%' : '0%' %>)</span>
+              <span id="ratioServiceLabel">Jasa Servis (<%= splitSum > 0 ? svcPct + '%' : '0%' %>)</span>
+            </div>
+            <div class="admin-rev-ratio-bar" role="img" aria-label="Proporsi pendapatan produk dan jasa servis">
+              <div class="admin-rev-ratio-fill-product" id="ratioProductFill" style="width: <%= splitSum > 0 ? prodPct : 50 %>%"></div>
+              <div class="admin-rev-ratio-fill-service" id="ratioServiceFill" style="width: <%= splitSum > 0 ? svcPct : 50 %>%"></div>
+            </div>
+          </div>
+
+          <div class="admin-rev-split" aria-label="Rincian sumber pendapatan">
+            <div class="admin-rev-split-item">
+              <div class="admin-rev-split-head">
+                <span class="admin-rev-split-dot admin-rev-split-dot-product" aria-hidden="true"></span>
+                <span>Pendapatan Produk</span>
+              </div>
+              <div class="admin-rev-split-value" id="heroProductRevenue"><%= formatRp(active.productRevenue) %></div>
+              <div class="admin-rev-split-sub" id="heroProductSub">
+                Toko: <%= formatRp(active.orderProductRevenue) %><% if ((active.servicePartsRevenue || 0) > 0) { %> &middot; Sparepart servis: <%= formatRp(active.servicePartsRevenue) %><% } %>
+              </div>
+            </div>
+            <div class="admin-rev-split-item">
+              <div class="admin-rev-split-head">
+                <span class="admin-rev-split-dot admin-rev-split-dot-service" aria-hidden="true"></span>
+                <span>Pendapatan Jasa Servis</span>
+              </div>
+              <div class="admin-rev-split-value" id="heroServiceRevenue"><%= formatRp(active.serviceRevenue) %></div>
+              <div class="admin-rev-split-sub" id="heroServiceSub">
+                <%= active.totalServices || 0 %> transaksi servis (jasa murni)
+              </div>
+            </div>
+          </div>
+
+          <div class="admin-revenue-status" id="revenueStatusMsg" hidden></div>
+
+          <% if (hasAnyRevenue) { %>
+          <div class="admin-rev-bars" aria-label="Perbandingan pendapatan per periode">
+            <% periods.forEach(function(rp) {
+              var pKey = rp.key || (rp.label || '').toLowerCase();
+              var pct = maxPeriodRev > 0 ? Math.max(4, Math.round((rp.total / maxPeriodRev) * 100)) : 0;
+              if ((rp.total || 0) === 0) pct = 0;
+              var isCurrent = pKey === currentPeriod;
+            %>
+            <div class="admin-rev-bar-row<%= isCurrent ? ' is-active' : '' %>">
+              <div class="admin-rev-bar-label"><%= periodLabels[pKey] || rp.label %></div>
+              <div class="admin-rev-bar-track" role="progressbar" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100" aria-label="<%= rp.label %>">
+                <div class="admin-rev-bar-fill" style="width: <%= pct %>%"></div>
+              </div>
+              <div class="admin-rev-bar-val">
+                <span class="admin-rev-bar-money"><%= formatRp(rp.total) %></span>
+                <span class="admin-rev-bar-count"><%= rp.orders || 0 %> <%= t('admin.orders').toLowerCase() %><% if ((rp.services || 0) > 0) { %> &middot; <%= rp.services %> servis<% } %></span>
+              </div>
+            </div>
+            <% }); %>
+          </div>
+          <% } else { %>
+          <div class="admin-empty-state admin-empty-inline">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <h4>Belum ada transaksi tercatat</h4>
+            <p>Pendapatan akan muncul otomatis setelah pesanan pelanggan masuk. Mulai dengan menambahkan produk ke katalog.</p>
+            <a href="/admin/products/new" class="btn btn-secondary btn-sm">Tambah Produk Pertama</a>
+          </div>
+          <% } %>
+        </div>
+      </div>
+
+      <!-- KPI Stack -->
+      <%- include('./partials/dashboard-stats', { stats: s, activeStats: active, periodLabel: periodLabels[currentPeriod] || currentPeriod }) %>
+    </section>
+
+    <!-- Band 3: Jadwal Servis Keliling & Sidebar Operasional -->
+    <section class="admin-schedule-grid" id="serviceScheduleSection" aria-label="Jadwal servis keliling dan kesiapan layanan">
+      <!-- Left: Jadwal Servis Keliling -->
+      <div class="admin-card admin-schedule-card">
+        <div class="admin-card-header admin-schedule-header">
+          <div>
+            <h2 class="admin-section-title">Jadwal Servis Keliling</h2>
+            <p class="admin-section-hint">Agenda kunjungan teknisi aktif yang perlu dikonfirmasi atau dikerjakan.</p>
+          </div>
+          <div class="admin-schedule-header-actions">
+            <a href="/admin/services?tab=booking" class="btn btn-ghost btn-sm">Lihat Semua</a>
+            <a href="/admin/services/new?type=booking" class="btn btn-secondary btn-sm">+ Buat Jadwal</a>
+          </div>
+        </div>
+
+        <div class="admin-schedule-tabs" role="tablist" aria-label="Filter jadwal servis keliling" id="scheduleTablist">
+          <button type="button" role="tab" class="admin-schedule-tab<%= defaultScheduleTab === 'today' ? ' is-active' : '' %>" aria-selected="<%= defaultScheduleTab === 'today' ? 'true' : 'false' %>" data-filter="today">
+            Hari Ini (<%= bookingsList.filter(function(b) { return b.scheduledDate === todayDateIso; }).length %>)
+          </button>
+          <button type="button" role="tab" class="admin-schedule-tab" aria-selected="false" data-filter="upcoming">
+            Mendatang (<%= bookingsList.filter(function(b) { return b.scheduledDate && b.scheduledDate > todayDateIso; }).length %>)
+          </button>
+          <button type="button" role="tab" class="admin-schedule-tab<%= defaultScheduleTab === 'all' ? ' is-active' : '' %>" aria-selected="<%= defaultScheduleTab === 'all' ? 'true' : 'false' %>" data-filter="all">
+            Semua Aktif (<%= bookingsList.length %>)
+          </button>
+        </div>
+
+        <% if (bookingsList.length > 0) { %>
+        <div class="admin-schedule-list" id="scheduleList">
+          <% bookingsList.forEach(function(item) {
+            var isToday = item.scheduledDate === todayDateIso;
+            var isFuture = Boolean(item.scheduledDate && item.scheduledDate > todayDateIso);
+            var bucket = isToday ? 'today' : (isFuture ? 'upcoming' : 'other');
+            var timeMatch = String(item.scheduledTime || '').match(/^(\d{2}):(\d{2})$/);
+            var itemMins = timeMatch ? (parseInt(timeMatch[1], 10) * 60 + parseInt(timeMatch[2], 10)) : null;
+            var isOverdue = Boolean((item.scheduledDate && item.scheduledDate < todayDateIso) || (isToday && itemMins !== null && itemMins < nowWibMins && item.status === 'pending'));
+            var timingLabel = isOverdue ? 'Terlewat' : (isToday ? 'Hari Ini' : (isFuture ? 'Mendatang' : 'Belum Dijadwalkan'));
+            var timingCls = isOverdue ? 'badge-warning' : (isToday ? 'badge-primary' : 'badge-neutral');
+            var statusLabel = item.status === 'in_progress' ? 'Dalam Perjalanan' : 'Menunggu';
+            var statusCls = item.status === 'in_progress' ? 'status-processing' : 'status-pending';
+            var mapsUrl = (item.customerLat && item.customerLng)
+              ? ('https://www.google.com/maps?q=' + encodeURIComponent(item.customerLat + ',' + item.customerLng))
+              : null;
+            var hiddenInitially = defaultScheduleTab === 'today' && !isToday;
+          %>
+          <article class="admin-schedule-item" data-bucket="<%= bucket %>"<%= hiddenInitially ? ' hidden' : '' %>>
+            <div class="admin-schedule-time">
+              <div class="admin-schedule-clock"><%= item.scheduledTime ? (item.scheduledTime + ' WIB') : '--:--' %></div>
+              <div class="admin-schedule-date"><%= fmtDateShort(item.scheduledDate) %></div>
+              <span class="badge <%= timingCls %> admin-schedule-timing"><%= timingLabel %></span>
+            </div>
+
+            <div class="admin-schedule-body">
+              <div class="admin-schedule-top">
+                <strong class="admin-schedule-customer"><%= item.customerName %></strong>
+                <span class="admin-schedule-code">#<%= item.invoiceNumber %></span>
+                <span class="status <%= statusCls %>"><%= statusLabel %></span>
+              </div>
+              <div class="admin-schedule-meta">
+                <span><strong>Mesin:</strong> <%= item.machineType || 'Tidak disebutkan' %></span>
+                <span aria-hidden="true">&middot;</span>
+                <span><%= item.customerPhone || '-' %></span>
+              </div>
+              <% if (item.customerAddress) { %>
+              <div class="admin-schedule-addr"><%= item.customerAddress %></div>
+              <% } %>
+            </div>
+
+            <div class="admin-schedule-actions">
+              <% if (mapsUrl) { %>
+              <a href="<%= mapsUrl %>" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm admin-schedule-btn" title="Buka lokasi di Google Maps">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span>Maps</span>
+              </a>
+              <% } %>
+              <a href="/admin/services/<%= item.id %>/edit" class="btn btn-secondary btn-sm admin-schedule-btn">
+                <span>Kelola</span>
+              </a>
+            </div>
+          </article>
+          <% }); %>
+        </div>
+        <div class="admin-empty-state" id="scheduleFilterEmpty" hidden>
+          <h4>Tidak ada jadwal pada filter ini</h4>
+          <p>Pilih tab lain atau buat jadwal kunjungan teknisi baru.</p>
+          <a href="/admin/services/new?type=booking" class="btn btn-secondary btn-sm">+ Buat Jadwal Servis</a>
+        </div>
+        <% } else { %>
+        <div class="admin-empty-state">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <h4>Belum ada jadwal servis keliling aktif</h4>
+          <p>Semua kunjungan servis yang masuk dari storefront maupun admin akan tampil berurutan di sini.</p>
+          <a href="/admin/services/new?type=booking" class="btn btn-secondary btn-sm">+ Buat Jadwal Servis</a>
+        </div>
+        <% } %>
+      </div>
+
+      <!-- Right: Ringkasan Antrean Servis & Stok Menipis -->
+      <div class="admin-schedule-side">
+        <div class="admin-card">
+          <div class="admin-card-header">
+            <h3>Antrean Layanan Servis</h3>
+            <a href="/admin/services" class="btn btn-ghost btn-sm">Kelola</a>
+          </div>
+          <div class="admin-svc-queue-grid">
+            <a href="/admin/services?tab=booking" class="admin-svc-queue-tile">
+              <span class="admin-svc-queue-label">Servis Keliling Aktif</span>
+              <span class="admin-svc-queue-num"><%= svcSum.bookingActiveCount || 0 %></span>
+              <span class="admin-svc-queue-sub">Menunggu &amp; dalam perjalanan</span>
+            </a>
+            <a href="/admin/services?tab=outlet" class="admin-svc-queue-tile">
+              <span class="admin-svc-queue-label">Servis di Outlet Aktif</span>
+              <span class="admin-svc-queue-num"><%= svcSum.outletActiveCount || 0 %></span>
+              <span class="admin-svc-queue-sub">Unit dikerjakan di toko</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="admin-card" id="lowStockCard">
+          <div class="admin-card-header">
+            <h3>Stok Produk Menipis</h3>
+            <a href="/admin/products" class="btn btn-ghost btn-sm">Semua Produk</a>
+          </div>
+          <% if (lowStockList.length > 0) { %>
+          <div class="admin-lowstock-list">
+            <% lowStockList.forEach(function(prod) { %>
+            <a href="/admin/products/<%= prod.id %>/edit" class="admin-lowstock-row">
+              <div class="admin-lowstock-info">
+                <span class="admin-lowstock-name"><%= prod.name %></span>
+                <% if (prod.sku) { %><span class="admin-lowstock-sku">SKU: <%= prod.sku %></span><% } %>
+              </div>
+              <span class="badge <%= prod.stock <= 0 ? 'badge-danger' : 'badge-warning' %>">
+                <%= prod.stock <= 0 ? 'Habis' : ('Sisa ' + prod.stock) %>
+              </span>
+            </a>
+            <% }); %>
+          </div>
+          <% } else { %>
+          <div class="admin-empty-state">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <h4>Semua stok produk aman (&gt; 5)</h4>
+            <p>Belum ada produk aktif yang mendekati stok habis.</p>
+          </div>
+          <% } %>
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 4: Operations Band (Status Pipeline + Quick Actions + Recent Orders) -->
+    <section class="admin-ops-grid" aria-label="Operasional pesanan dan aksi cepat">
+      <div class="admin-ops-side">
+        <!-- Status Breakdown -->
+        <div class="admin-card">
+          <div class="admin-card-header">
+            <h3><%= t('admin.status_breakdown', 'Status Pesanan') %></h3>
+            <span class="admin-card-badge" id="breakdownPeriodBadge"><%= periodLabels[currentPeriod] || currentPeriod %></span>
+          </div>
+          <% if (totalBreakdownOrders > 0) { %>
+          <div class="admin-status-list" id="statusBreakdownList">
+            <% breakdownEntries.forEach(function(entry) {
+              var count = Number(entry[1]) || 0;
+              var pct = totalBreakdownOrders > 0 ? Math.round((count / totalBreakdownOrders) * 100) : 0;
+            %>
+            <a href="/admin/orders?status=<%= entry[0] %>" class="admin-status-row">
+              <div class="admin-status-top">
+                <div class="admin-status-info">
+                  <span class="admin-status-dot admin-status-dot-<%= entry[0] %>" aria-hidden="true"></span>
+                  <span class="admin-status-name"><%= t('admin.' + entry[0], entry[0].replace(/_/g, ' ')) %></span>
+                </div>
+                <span class="admin-status-count"><%= count %></span>
+              </div>
+              <div class="admin-status-bar-track" aria-hidden="true">
+                <div class="admin-status-bar-fill admin-status-bar-<%= entry[0] %>" style="width: <%= pct %>%"></div>
+              </div>
+            </a>
+            <% }); %>
+          </div>
+          <% } else { %>
+          <div class="admin-empty-state" id="statusBreakdownEmpty">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <h4>Belum ada pesanan pada periode ini</h4>
+            <p>Distribusi status pesanan akan tampil di sini saat transaksi baru dibuat.</p>
+          </div>
+          <% } %>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="admin-card">
+          <div class="admin-card-header">
+            <h3><%= t('admin.quick_actions', 'Aksi Cepat') %></h3>
+          </div>
+          <div class="admin-quick-actions">
+            <a href="/admin/services/new?type=booking" class="admin-quick-action">
+              <div class="admin-quick-action-icon admin-quick-action-primary" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </div>
+              <div class="admin-quick-action-text">
+                <span class="admin-quick-action-title">Buat Jadwal Servis Keliling</span>
+                <span class="admin-quick-action-desc">Catat kunjungan teknisi ke lokasi pelanggan</span>
+              </div>
+              <svg class="admin-quick-action-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </a>
+            <a href="/admin/orders" class="admin-quick-action">
+              <div class="admin-quick-action-icon admin-quick-action-blue" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              </div>
+              <div class="admin-quick-action-text">
+                <span class="admin-quick-action-title"><%= t('admin.view_orders', 'Kelola Pesanan') %></span>
+                <span class="admin-quick-action-desc">Proses pengiriman dan cetak resi</span>
+              </div>
+              <svg class="admin-quick-action-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </a>
+            <a href="/admin/payments/confirmations" class="admin-quick-action">
+              <div class="admin-quick-action-icon admin-quick-action-amber" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+              </div>
+              <div class="admin-quick-action-text">
+                <span class="admin-quick-action-title"><%= t('admin.payment_confirmations', 'Verifikasi Pembayaran') %></span>
+                <span class="admin-quick-action-desc">Cek bukti transfer bank manual</span>
+              </div>
+              <svg class="admin-quick-action-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </a>
+            <a href="/admin/settings/whatsapp/templates" class="admin-quick-action">
+              <div class="admin-quick-action-icon admin-quick-action-gray" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <div class="admin-quick-action-text">
+                <span class="admin-quick-action-title">Template Pesan WhatsApp</span>
+                <span class="admin-quick-action-desc">Atur teks notifikasi otomatis &amp; reminder</span>
+              </div>
+              <svg class="admin-quick-action-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Orders -->
+      <div class="admin-ops-main">
+        <%- include('./partials/recent-orders-table', { recentOrders: orders, formatRp: formatRp, isAdmin: true }) %>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function() {
+  // 1. Filter Periode Pendapatan (AJAX)
+  var segmented = document.getElementById('periodSegmented');
+  var heroCard = document.getElementById('revenueHeroCard');
+  var amountEl = document.getElementById('heroRevenueAmount');
+  var metaEl = document.getElementById('heroRevenueMeta');
+  var captionEl = document.getElementById('revenuePeriodCaption');
+  var statusEl = document.getElementById('revenueStatusMsg');
+  var badgeEl = document.getElementById('breakdownPeriodBadge');
+
+  var labels = {
+    daily: '<%= periodLabels.daily %>',
+    weekly: '<%= periodLabels.weekly %>',
+    monthly: '<%= periodLabels.monthly %>',
+    yearly: '<%= periodLabels.yearly %>'
+  };
+
+  function fmtRp(val) {
+    return 'Rp ' + new Intl.NumberFormat('id-ID').format(val || 0);
+  }
+
+  var monthSelect = document.getElementById('revenueMonthSelect');
+
+  function applyRevenueData(data, pText, activePeriodKey, queryUrl) {
+    var ordersCount = data.totalOrders || 0;
+    var servicesCount = data.totalServices || 0;
+    var totalTx = data.totalTransactions !== undefined ? data.totalTransactions : (ordersCount + servicesCount);
+    var prodRev = data.productRevenue !== undefined ? data.productRevenue : (data.totalRevenue || 0);
+    var orderProdRev = data.orderProductRevenue !== undefined ? data.orderProductRevenue : prodRev;
+    var partsRev = data.servicePartsRevenue || 0;
+    var svcRev = data.serviceRevenue || 0;
+    var avg = data.avgOrderValue !== undefined ? data.avgOrderValue : (totalTx > 0 ? Math.round((data.totalRevenue || 0) / totalTx) : 0);
+
+    amountEl.textContent = fmtRp(data.totalRevenue);
+    metaEl.innerHTML = '<span>' + ordersCount + ' pesanan</span><span aria-hidden="true">&middot;</span><span>' + servicesCount + ' servis</span><span aria-hidden="true">&middot;</span><span>Rata-rata ' + fmtRp(avg) + '</span>';
+
+    var sumSplit = prodRev + svcRev;
+    var prodPctVal = sumSplit > 0 ? Math.round((prodRev / sumSplit) * 100) : 0;
+    var svcPctVal = sumSplit > 0 ? (100 - prodPctVal) : 0;
+    var ratioProdLbl = document.getElementById('ratioProductLabel');
+    var ratioSvcLbl = document.getElementById('ratioServiceLabel');
+    var ratioProdFill = document.getElementById('ratioProductFill');
+    var ratioSvcFill = document.getElementById('ratioServiceFill');
+    if (ratioProdLbl) ratioProdLbl.textContent = 'Produk (' + prodPctVal + '%)';
+    if (ratioSvcLbl) ratioSvcLbl.textContent = 'Jasa Servis (' + svcPctVal + '%)';
+    if (ratioProdFill) ratioProdFill.style.width = (sumSplit > 0 ? prodPctVal : 50) + '%';
+    if (ratioSvcFill) ratioSvcFill.style.width = (sumSplit > 0 ? svcPctVal : 50) + '%';
+
+    var heroProdEl = document.getElementById('heroProductRevenue');
+    var heroProdSubEl = document.getElementById('heroProductSub');
+    var heroSvcEl = document.getElementById('heroServiceRevenue');
+    var heroSvcSubEl = document.getElementById('heroServiceSub');
+    if (heroProdEl) heroProdEl.textContent = fmtRp(prodRev);
+    if (heroProdSubEl) {
+      heroProdSubEl.textContent = 'Toko: ' + fmtRp(orderProdRev) + (partsRev > 0 ? ' · Sparepart servis: ' + fmtRp(partsRev) : '');
+    }
+    if (heroSvcEl) heroSvcEl.textContent = fmtRp(svcRev);
+    if (heroSvcSubEl) heroSvcSubEl.textContent = servicesCount + ' transaksi servis (jasa murni)';
+
+    var kpiProdEl = document.getElementById('kpiProductRevenue');
+    var kpiProdFootEl = document.getElementById('kpiProductFoot');
+    var kpiSvcEl = document.getElementById('kpiServiceRevenue');
+    var kpiSvcFootEl = document.getElementById('kpiServiceFoot');
+    var kpiTxEl = document.getElementById('kpiTotalTransactions');
+    var kpiTxFootEl = document.getElementById('kpiTotalTransactionsFoot');
+    if (kpiProdEl) kpiProdEl.textContent = fmtRp(prodRev);
+    if (kpiProdFootEl) {
+      kpiProdFootEl.textContent = 'Periode ' + pText + (partsRev > 0 ? ' · Termasuk sparepart ' + fmtRp(partsRev) : '');
+    }
+    if (kpiSvcEl) kpiSvcEl.textContent = fmtRp(svcRev);
+    if (kpiSvcFootEl) kpiSvcFootEl.textContent = 'Periode ' + pText + ' · ' + servicesCount + ' servis';
+    if (kpiTxEl) kpiTxEl.textContent = String(totalTx);
+    if (kpiTxFootEl) kpiTxFootEl.textContent = ordersCount + ' pesanan · ' + servicesCount + ' servis';
+
+    if (captionEl) captionEl.textContent = 'Periode aktif: ' + pText;
+    if (badgeEl) badgeEl.textContent = pText;
+    if (statusEl) {
+      statusEl.hidden = true;
+      statusEl.textContent = '';
+    }
+    document.querySelectorAll('.admin-rev-bar-row').forEach(function(row, idx) {
+      var rowPeriod = ['daily', 'weekly', 'monthly', 'yearly'][idx];
+      if (activePeriodKey && rowPeriod === activePeriodKey) row.classList.add('is-active');
+      else row.classList.remove('is-active');
+    });
+    if (window.history && window.history.replaceState && queryUrl) {
+      window.history.replaceState(null, '', queryUrl);
+    }
+  }
+
+  function loadRevenue(fetchUrl, pText, activePeriodKey, queryUrl) {
+    if (!heroCard) return;
+    heroCard.setAttribute('aria-busy', 'true');
+    if (statusEl) {
+      statusEl.hidden = false;
+      statusEl.className = 'admin-revenue-status is-loading';
+      statusEl.textContent = 'Memuat data periode ' + pText + '...';
+    }
+    fetch(fetchUrl, { credentials: 'same-origin' })
+      .then(function(res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function(data) {
+        applyRevenueData(data, pText, activePeriodKey, queryUrl);
+      })
+      .catch(function() {
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.className = 'admin-revenue-status is-error';
+          statusEl.textContent = 'Gagal memuat data pendapatan. Silakan coba lagi atau muat ulang halaman.';
+        }
+      })
+      .finally(function() {
+        heroCard.removeAttribute('aria-busy');
+      });
+  }
+
+  if (segmented && heroCard && amountEl && metaEl) {
+    segmented.addEventListener('click', function(e) {
+      var link = e.target.closest('a[data-period]');
+      if (!link) return;
+      e.preventDefault();
+      var p = link.getAttribute('data-period');
+      if (!p) return;
+
+      if (monthSelect) monthSelect.value = '';
+      segmented.querySelectorAll('a[data-period]').forEach(function(a) {
+        a.classList.remove('active');
+        a.removeAttribute('aria-current');
+      });
+      link.classList.add('active');
+      link.setAttribute('aria-current', 'true');
+
+      loadRevenue('/admin/revenue?period=' + encodeURIComponent(p), labels[p] || p, p, '?period=' + encodeURIComponent(p));
+    });
+  }
+
+  if (monthSelect && heroCard && amountEl && metaEl) {
+    monthSelect.addEventListener('change', function() {
+      var mVal = monthSelect.value;
+      if (!mVal) {
+        var activeBtn = segmented ? (segmented.querySelector('a[data-period="monthly"]') || segmented.querySelector('a[data-period]')) : null;
+        if (activeBtn) activeBtn.click();
+        return;
+      }
+      if (segmented) {
+        segmented.querySelectorAll('a[data-period]').forEach(function(a) {
+          a.classList.remove('active');
+          a.removeAttribute('aria-current');
+        });
+      }
+      var optText = monthSelect.options[monthSelect.selectedIndex] ? monthSelect.options[monthSelect.selectedIndex].text : mVal;
+      loadRevenue(
+        '/admin/revenue?period=monthly&month=' + encodeURIComponent(mVal),
+        optText,
+        null,
+        '?month=' + encodeURIComponent(mVal)
+      );
+    });
+  }
+
+  // 2. Filter Tab Jadwal Servis Keliling (Hari Ini / Mendatang / Semua Aktif)
+  var tablist = document.getElementById('scheduleTablist');
+  var scheduleItems = document.querySelectorAll('#scheduleList .admin-schedule-item');
+  var filterEmpty = document.getElementById('scheduleFilterEmpty');
+  if (tablist && scheduleItems.length > 0) {
+    tablist.addEventListener('click', function(e) {
+      var btn = e.target.closest('button[data-filter]');
+      if (!btn) return;
+      var filter = btn.getAttribute('data-filter') || 'all';
+      tablist.querySelectorAll('button[data-filter]').forEach(function(b) {
+        var active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+
+      var visibleCount = 0;
+      scheduleItems.forEach(function(item) {
+        var bucket = item.getAttribute('data-bucket') || 'all';
+        var show = filter === 'all' || bucket === filter;
+        item.hidden = !show;
+        if (show) visibleCount++;
+      });
+      if (filterEmpty) filterEmpty.hidden = visibleCount > 0;
+    });
+  }
+})();
+</script>
+</body>
+</html>

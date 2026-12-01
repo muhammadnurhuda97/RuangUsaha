@@ -1,0 +1,225 @@
+<%
+var brandNameSafe = (typeof storeName !== 'undefined' && storeName) ? storeName : 'OpenUMKM';
+var brandInitial = (brandNameSafe.trim()[0] || 'O').toUpperCase();
+var brandTitle = (typeof homeBannerTitle !== 'undefined' && homeBannerTitle) ? homeBannerTitle : brandNameSafe;
+var ctaLabel = (typeof homeBannerCtaText !== 'undefined' && homeBannerCtaText) ? homeBannerCtaText : 'Lihat Katalog Produk';
+var introTitle = (typeof homeIntroTitle !== 'undefined' && homeIntroTitle) ? homeIntroTitle : 'Dirancang untuk Keseharian yang Lebih Baik';
+var introBody = (typeof homeIntroText !== 'undefined' && homeIntroText) ? homeIntroText : 'Kami menghadirkan kurasi produk pilihan dengan standar kualitas terjaga, detail yang rapi, serta proses pemesanan yang jelas dari awal hingga sampai di tangan Anda.';
+var bannerImg = (typeof homeBannerImage !== 'undefined' && homeBannerImage && !homeBannerImage.endsWith('.bin')) ? homeBannerImage : null;
+var categoryList = (typeof categories !== 'undefined' && Array.isArray(categories)) ? categories : [];
+var rawWa = typeof whatsappNumber !== 'undefined' ? String(whatsappNumber || '') : '';
+var cleanWa = rawWa.replace(/[^0-9]/g, '');
+if (cleanWa.indexOf('0') === 0) cleanWa = '62' + cleanWa.slice(1);
+var outletAddress = (typeof storeAddress !== 'undefined' && storeAddress) ? String(storeAddress).trim() : '';
+var outletMapsUrl = (typeof storeMapsUrl !== 'undefined' && storeMapsUrl) ? String(storeMapsUrl).trim() : '';
+var outletMapsEmbedUrl = (typeof storeMapsEmbedUrl !== 'undefined' && storeMapsEmbedUrl) ? String(storeMapsEmbedUrl).trim() : '';
+var outletPhone = (typeof storePhone !== 'undefined' && storePhone) ? String(storePhone).trim() : '';
+var outletEmail = (typeof storeEmail !== 'undefined' && storeEmail) ? String(storeEmail).trim() : '';
+var hasLocationSection = Boolean(outletMapsEmbedUrl || outletAddress || outletPhone || cleanWa || outletEmail || outletMapsUrl);
+var externalMapsLink = outletMapsUrl || (outletAddress ? ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(outletAddress)) : '');
+%>
+<%- include('../partials/head.ejs', { pageTitle, metaDescription }) %>
+<body class="sf-body sf-home">
+<%- include('../partials/header.ejs', { isLoggedIn, isAdmin: typeof isAdmin !== 'undefined' ? isAdmin : false, cartCount, currentPage: 'home' }) %>
+
+<main class="sf-main sf-main--home">
+  <!-- 1. Full-Bleed Image Banner -->
+  <section class="sf-full-hero" aria-label="Banner Utama">
+    <% if (bannerImg) { %>
+    <img src="<%= bannerImg %>" alt="<%= brandTitle %>" class="sf-full-hero-img" loading="eager">
+    <% } %>
+    <div class="sf-full-hero-scrim" aria-hidden="true"></div>
+    <div class="sf-full-hero-inner">
+      <div class="container">
+        <h1 class="sf-full-hero-title"><%= brandTitle %></h1>
+        <p class="sf-full-hero-sub"><%= introBody.split('\n')[0] %></p>
+        <a href="/products" class="sf-home-cta"><%= ctaLabel %></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Floating Pill Search & Category Bar -->
+  <section class="sf-float-bar-wrap" aria-label="Cari produk berdasarkan kategori">
+    <div class="sf-float-bar-shell">
+      <form action="/products" method="get" class="sf-float-bar-form" role="search">
+        <div class="sf-float-bar-inputs">
+          <input type="search" name="q" class="sf-float-input" placeholder="Cari nama produk..." aria-label="Cari nama produk">
+          <span class="sf-float-divider" aria-hidden="true"></span>
+          <select name="category" class="sf-float-select" aria-label="Pilih kategori produk">
+            <option value="">Semua Kategori</option>
+            <% categoryList.forEach(function(cat) { %>
+            <option value="<%= cat.name %>"><%= cat.name %></option>
+            <% }); %>
+          </select>
+        </div>
+        <button type="submit" class="sf-float-bar-btn">Cari Produk</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 3. Editorial Split Section (Custom Admin Copy + Framed Banner) -->
+  <section class="sf-welcome" aria-labelledby="sf-story-heading">
+    <div class="container">
+      <div class="sf-welcome-grid">
+        <div class="sf-welcome-frame">
+          <% if (bannerImg) { %>
+          <img src="<%= bannerImg %>" alt="<%= introTitle %>" loading="lazy">
+          <% } else { %>
+          <div class="sf-welcome-fallback" aria-hidden="true"><%= brandInitial %></div>
+          <% } %>
+        </div>
+        <div>
+          <h2 id="sf-story-heading" class="sf-welcome-title"><%= introTitle %></h2>
+          <p class="sf-welcome-text"><%= introBody %></p>
+          <div class="sf-welcome-actions">
+            <a href="/products" class="sf-home-cta"><%= ctaLabel %></a>
+            <a href="/service" class="sf-home-link">Layanan Service</a>
+            <% if (cleanWa) { %>
+            <a href="https://wa.me/<%= cleanWa %>" target="_blank" rel="noopener noreferrer" class="sf-home-link">Hubungi Kami</a>
+            <% } else { %>
+            <a href="/dashboard/orders" class="sf-home-link">Lacak Pesanan</a>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Soft-Sage 3-Card Highlight Section -->
+  <section class="sf-pillars" aria-labelledby="sf-pillars-heading">
+    <div class="container">
+      <h2 id="sf-pillars-heading" class="sf-pillars-title">Belanja Lebih Nyaman &amp; Terarah</h2>
+      <div class="sf-pillars-grid">
+        <article class="sf-pillar-card">
+          <div class="sf-pillar-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          </div>
+          <h3 class="sf-pillar-name">Katalog Berdasarkan Kategori</h3>
+          <p class="sf-pillar-desc">Temukan produk dengan cepat melalui pengelompokan kategori yang rapi dan terstruktur.</p>
+          <a href="/products" class="sf-pillar-btn">Buka Katalog</a>
+        </article>
+
+        <article class="sf-pillar-card">
+          <div class="sf-pillar-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+          </div>
+          <h3 class="sf-pillar-name">Pemesanan &amp; Pembayaran Mudah</h3>
+          <p class="sf-pillar-desc">Alur keranjang hingga checkout dibuat jelas untuk pengguna baru maupun pelanggan tetap.</p>
+          <a href="/cart" class="sf-pillar-btn">Lihat Keranjang</a>
+        </article>
+
+        <article class="sf-pillar-card">
+          <div class="sf-pillar-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          </div>
+          <h3 class="sf-pillar-name">Pantau Status Pesanan</h3>
+          <p class="sf-pillar-desc">Lacak riwayat belanja atau hubungi tim kami langsung bila butuh bantuan sebelum memesan.</p>
+          <% if (cleanWa) { %>
+          <a href="https://wa.me/<%= cleanWa %>" target="_blank" rel="noopener noreferrer" class="sf-pillar-btn">Chat WhatsApp</a>
+          <% } else { %>
+          <a href="/dashboard/orders" class="sf-pillar-btn">Cek Pesanan</a>
+          <% } %>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <% if (hasLocationSection) { %>
+  <!-- 5. Store Location Map & Outlet Info Section -->
+  <section class="sf-location" aria-labelledby="sf-location-heading">
+    <div class="container">
+      <div class="sf-location-grid">
+        <div class="sf-location-map-card">
+          <% if (outletMapsEmbedUrl) { %>
+          <iframe
+            src="<%= outletMapsEmbedUrl %>"
+            class="sf-location-iframe"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+            allowfullscreen
+            title="Peta Lokasi <%= brandNameSafe %>"></iframe>
+          <% } else { %>
+          <div class="sf-location-map-fallback">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <p>Lokasi outlet tersedia di Google Maps</p>
+          </div>
+          <% } %>
+        </div>
+
+        <div class="sf-location-info-card">
+          <span class="sf-location-kicker">Lokasi &amp; Kontak Outlet</span>
+          <h2 id="sf-location-heading" class="sf-location-title"><%= brandNameSafe %></h2>
+
+          <div class="sf-location-list">
+            <% if (outletAddress) { %>
+            <div class="sf-location-item">
+              <div class="sf-location-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              </div>
+              <div>
+                <div class="sf-location-label">Alamat Outlet</div>
+                <div class="sf-location-value"><%= outletAddress %></div>
+              </div>
+            </div>
+            <% } %>
+
+            <% if (outletPhone) { %>
+            <div class="sf-location-item">
+              <div class="sf-location-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              </div>
+              <div>
+                <div class="sf-location-label">Telepon</div>
+                <a href="tel:<%= outletPhone.replace(/[^0-9+]/g, '') %>" class="sf-location-value sf-location-link"><%= outletPhone %></a>
+              </div>
+            </div>
+            <% } %>
+
+            <% if (cleanWa) { %>
+            <div class="sf-location-item">
+              <div class="sf-location-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+              </div>
+              <div>
+                <div class="sf-location-label">WhatsApp</div>
+                <a href="https://wa.me/<%= cleanWa %>" target="_blank" rel="noopener noreferrer" class="sf-location-value sf-location-link">+<%= cleanWa %></a>
+              </div>
+            </div>
+            <% } %>
+
+            <% if (outletEmail) { %>
+            <div class="sf-location-item">
+              <div class="sf-location-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              </div>
+              <div>
+                <div class="sf-location-label">Email</div>
+                <a href="mailto:<%= outletEmail %>" class="sf-location-value sf-location-link"><%= outletEmail %></a>
+              </div>
+            </div>
+            <% } %>
+          </div>
+
+          <% if (externalMapsLink || cleanWa) { %>
+          <div class="sf-location-actions">
+            <% if (externalMapsLink) { %>
+            <a href="<%= externalMapsLink %>" target="_blank" rel="noopener noreferrer" class="sf-location-btn-primary">
+              <span>Buka di Google Maps</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+            <% } %>
+            <% if (cleanWa) { %>
+            <a href="https://wa.me/<%= cleanWa %>" target="_blank" rel="noopener noreferrer" class="sf-location-btn-secondary">Hubungi via WhatsApp</a>
+            <% } %>
+          </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </section>
+  <% } %>
+</main>
+
+<%- include('../partials/footer.ejs') %>
+</body>
+</html>

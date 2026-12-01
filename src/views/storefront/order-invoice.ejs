@@ -1,0 +1,263 @@
+<%# Public Order Invoice Page %>
+<%
+function formatRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(Number(amount) || 0));
+}
+var o = typeof order !== 'undefined' ? order : {};
+var items = Array.isArray(o.items) ? o.items : [];
+var addr = o.shippingAddress || {};
+var st = typeof storeInfo !== 'undefined' ? storeInfo : { name: 'OpenUMKM', phone: '', whatsappNumber: '', address: '' };
+var statusLabels = {
+  pending: 'Menunggu Pembayaran',
+  waiting_confirmation: 'Menunggu Konfirmasi',
+  paid: 'Lunas',
+  processing: 'Diproses',
+  shipped: 'Dikirim',
+  completed: 'Selesai',
+  cancelled: 'Dibatalkan',
+  expired: 'Kedaluwarsa'
+};
+var statusBadgeStyles = {
+  pending: 'background: #fef3c7; color: #92400e;',
+  waiting_confirmation: 'background: #e0f2fe; color: #0369a1;',
+  paid: 'background: #dcfce7; color: #15803d;',
+  processing: 'background: #dbeafe; color: #1e40af;',
+  shipped: 'background: #ede9fe; color: #5b21b6;',
+  completed: 'background: #dcfce7; color: #166534;',
+  cancelled: 'background: #fee2e2; color: #991b1b;',
+  expired: 'background: #f1f5f9; color: #475569;'
+};
+var curStatus = o.status || 'pending';
+var payLabel = o.paymentMethod === 'xendit'
+  ? 'Virtual Account / Xendit'
+  : (o.paymentMethod === 'whatsapp' || o.paymentMethod === 'cash' ? 'Tunai' : 'Transfer Bank');
+var courierLabel = o.courier === 'pickup'
+  ? (o.courierService || 'Ambil di Toko / Outlet')
+  : ([o.courier, o.courierService].filter(Boolean).join(' - ') || '-');
+var isDpOrder = Boolean(o.isDp && Number(o.dpAmount || 0) > 0);
+var isDpSettled = Boolean(isDpOrder && o.dpSettled);
+var dpAmt = Math.max(0, Number(o.dpAmount || 0));
+var shipCost = Math.max(0, Number(o.shippingCost || 0));
+var productNetTotal = Math.max(0, Number(o.total || 0) - shipCost);
+var settlementAmt = isDpSettled ? Math.max(0, productNetTotal - dpAmt) : 0;
+var remainAmt = (isDpOrder && !isDpSettled) ? Math.max(0, productNetTotal - dpAmt) : 0;
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : ('Invoice #' + (o.orderNumber || o.id || '')) }) %>
+<style>
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; }
+  .invoice-container { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; }
+}
+</style>
+<body style="background: #f8fafc; min-height: 100vh; padding: var(--space-6) var(--space-4);">
+  <div class="container" style="max-width: 780px; margin: 0 auto;">
+
+    <!-- Invoice Card -->
+    <div class="invoice-container" style="background: #fff; border-radius: var(--radius-xl, 16px); border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.04); padding: var(--space-8, 32px);">
+      <!-- Header -->
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); padding-bottom: var(--space-6); border-bottom: 1px solid #e2e8f0; margin-bottom: var(--space-6);">
+        <div>
+          <h1 style="margin: 0 0 4px 0; font-size: 24px; font-weight: 700; color: #0f172a;"><%= st.name %></h1>
+          <% if (st.address) { %>
+          <p style="margin: 0 0 2px 0; font-size: 13px; color: #64748b;"><%= st.address %></p>
+          <% } %>
+          <% if (st.phone) { %>
+          <p style="margin: 0; font-size: 13px; color: #64748b;">Telp/WA: <%= st.phone %></p>
+          <% } %>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; font-weight: 600;">INVOICE PEMBELIAN</div>
+          <div style="font-size: 20px; font-weight: 700; color: var(--color-primary); margin: 2px 0 8px 0;">#<%= o.orderNumber || o.id %></div>
+          <div style="display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
+            <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; <%= statusBadgeStyles[curStatus] || '' %>">
+              <%= statusLabels[curStatus] || curStatus %>
+            </span>
+            <% if (isDpSettled) { %>
+            <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #dcfce7; color: #15803d;">
+              DP — LUNAS
+            </span>
+            <% } else if (isDpOrder) { %>
+            <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #dbeafe; color: #1d4ed8;">
+              DP (Uang Muka)
+            </span>
+            <% } %>
+          </div>
+          <div style="font-size: 12px; color: #64748b; margin-top: 6px;">
+            Tanggal: <%= o.createdAt ? new Date(o.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' %>
+          </div>
+        </div>
+      </div>
+
+      <!-- Customer & Order Info -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); margin-bottom: var(--space-6);">
+        <div>
+          <div style="font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 600; margin-bottom: 6px;">Ditujukan Kepada</div>
+          <div style="font-size: 16px; font-weight: 600; color: #0f172a;"><%= addr.recipientName || addr.name || 'Pelanggan' %></div>
+          <% if (addr.phone) { %>
+          <div style="font-size: 14px; color: #475569; margin-top: 2px;"><%= addr.phone %></div>
+          <% } %>
+          <% var fullAddr = [addr.address || addr.addressLine, addr.city, addr.province, addr.postalCode].filter(Boolean).join(', '); %>
+          <% if (fullAddr) { %>
+          <div style="font-size: 14px; color: #475569; margin-top: 4px;"><%= fullAddr %></div>
+          <% } %>
+        </div>
+        <div style="background: #f8fafc; padding: var(--space-4); border-radius: var(--radius-md); border: 1px solid #e2e8f0;">
+          <div style="font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 600; margin-bottom: 6px;">Detail Pembayaran &amp; Pengiriman</div>
+          <div style="font-size: 13.5px; color: #334155; display: flex; flex-direction: column; gap: 4px;">
+            <div>Pembayaran: <strong><%= payLabel %></strong></div>
+            <% if (isDpOrder) { %>
+            <div>Skema: <strong style="color: #1d4ed8;">DP (Uang Muka)</strong></div>
+            <% } %>
+            <div>Pengiriman: <strong><%= courierLabel %></strong></div>
+            <% if (o.trackingNumber) { %>
+            <div>No. Resi: <strong><%= o.trackingNumber %></strong></div>
+            <% } %>
+            <% if (addr.notes) { %>
+            <div>Catatan: <%= addr.notes %></div>
+            <% } %>
+          </div>
+        </div>
+      </div>
+
+      <!-- Line Items Table -->
+      <div style="overflow-x: auto; margin-bottom: var(--space-6);">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <thead>
+            <tr style="border-bottom: 2px solid #e2e8f0; text-align: left; color: #64748b;">
+              <th style="padding: 10px 8px;">Produk</th>
+              <th style="padding: 10px 8px; text-align: right;">Harga Satuan</th>
+              <th style="padding: 10px 8px; text-align: center;">Qty</th>
+              <th style="padding: 10px 8px; text-align: right;">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <%
+              var totalItemDiscount = 0;
+              var origItemsSubtotal = 0;
+              items.forEach(function(item) {
+                var iQty = Number(item.qty || item.quantity || 1);
+                var iPrice = Number(item.price || 0);
+                var iOrig = Number(item.originalPrice || 0);
+                var hasDisc = iOrig > iPrice;
+                var lineSub = Number(item.subtotal != null ? item.subtotal : iPrice * iQty);
+                if (hasDisc) {
+                  totalItemDiscount += (iOrig - iPrice) * iQty;
+                  origItemsSubtotal += iOrig * iQty;
+                } else {
+                  origItemsSubtotal += lineSub;
+                }
+            %>
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 12px 8px; color: #0f172a;">
+                <div style="font-weight: 500;"><%= item.name %><% if (item.variant) { %> <span style="color: #64748b;">(<%= item.variant %>)</span><% } %></div>
+                <% if (hasDisc) { %>
+                <span style="display:inline-block;margin-top:3px;font-size:11px;font-weight:700;color:#b91c1c;background:#fee2e2;padding:1px 6px;border-radius:999px;">
+                  <%= item.isFlashSale ? ('Flash Sale' + (item.discountPercent ? ' -' + item.discountPercent + '%' : '')) : 'Harga Diskon' %>
+                </span>
+                <% } %>
+              </td>
+              <td style="padding: 12px 8px; text-align: right; color: #475569;">
+                <% if (hasDisc) { %>
+                <div style="font-size: 11.5px; color: #94a3b8; text-decoration: line-through;"><%= formatRp(iOrig) %></div>
+                <% } %>
+                <span><%= formatRp(iPrice) %></span>
+              </td>
+              <td style="padding: 12px 8px; text-align: center; color: #475569;"><%= iQty %></td>
+              <td style="padding: 12px 8px; text-align: right; font-weight: 600; color: #0f172a;"><%= formatRp(lineSub) %></td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Totals -->
+      <div style="display: flex; justify-content: flex-end;">
+        <div style="width: 100%; max-width: 320px;">
+          <% if (totalItemDiscount > 0) { %>
+          <div style="display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; color: #475569;">
+            <span>Harga Normal</span>
+            <span><%= formatRp(origItemsSubtotal) %></span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; color: #15803d; font-weight: 600;">
+            <span>Diskon / Flash Sale</span>
+            <span>-<%= formatRp(totalItemDiscount) %></span>
+          </div>
+          <% } %>
+          <div style="display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; color: #475569;">
+            <span>Subtotal</span>
+            <span><%= formatRp(o.subtotal || 0) %></span>
+          </div>
+          <% if (Number(o.discountAmount || 0) > 0) { %>
+          <div style="display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; color: #15803d; font-weight: 600;">
+            <span>Diskon Tambahan</span>
+            <span>-<%= formatRp(o.discountAmount) %></span>
+          </div>
+          <% } %>
+          <% if (Number(o.taxTotal || 0) > 0) { %>
+          <div style="display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; color: #475569;">
+            <span>Pajak</span>
+            <span><%= formatRp(o.taxTotal) %></span>
+          </div>
+          <% } %>
+          <div style="display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; color: #0f172a; font-weight: 600;">
+            <span>Total Harga</span>
+            <span><%= formatRp(productNetTotal) %></span>
+          </div>
+          <% if ((o.courier && o.courier !== 'pickup') || shipCost > 0) { %>
+          <div style="display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; color: #475569;">
+            <span><%= isDpOrder ? 'Ongkos Kirim (Terpisah)' : 'Ongkos Kirim' %><% if (o.courier && o.courier !== 'pickup') { %> (<%= o.courier %>)<% } %></span>
+            <span><%= shipCost > 0 ? formatRp(shipCost) : 'Gratis' %></span>
+          </div>
+          <% } %>
+          <div style="display: flex; justify-content: space-between; padding: 12px 0 0 0; margin-top: 6px; border-top: 2px solid #0f172a; font-size: 18px; font-weight: 700; color: #0f172a;">
+            <span>Total</span>
+            <span style="color: var(--color-primary);"><%= formatRp(o.total || 0) %></span>
+          </div>
+          <% if (isDpSettled) { %>
+          <div style="display: flex; justify-content: space-between; padding: 8px 0 2px; font-size: 14px; color: #1d4ed8; font-weight: 600;">
+            <span>DP Awal</span>
+            <span><%= formatRp(dpAmt) %></span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 4px 0 2px; font-size: 14px; color: #15803d; font-weight: 600;">
+            <span>Pelunasan (Lunas)</span>
+            <span><%= formatRp(settlementAmt) %></span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 4px 0 0; font-size: 15px; color: #15803d; font-weight: 700;">
+            <span>Sisa / Kurang</span>
+            <span>Rp 0 (LUNAS)</span>
+          </div>
+          <% } else if (isDpOrder) { %>
+          <div style="display: flex; justify-content: space-between; padding: 8px 0 2px; font-size: 14px; color: #1d4ed8; font-weight: 600;">
+            <span>DP (Dibayar)</span>
+            <span><%= formatRp(dpAmt) %></span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 4px 0 0; font-size: 15px; color: #b45309; font-weight: 700;">
+            <span>Sisa / Kurang</span>
+            <span><%= formatRp(remainAmt) %></span>
+          </div>
+          <% } %>
+        </div>
+      </div>
+
+      <!-- Public Actions -->
+      <div class="no-print" style="margin-top: var(--space-8); padding-top: var(--space-6); border-top: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3);">
+        <span style="font-size: 13px; color: #64748b;">Terima kasih telah berbelanja di <%= st.name %>.</span>
+        <div style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+          <% if (o.paymentMethod === 'manual_transfer' && curStatus === 'pending') { %>
+          <a href="/payment/confirm/<%= encodeURIComponent(o.id || '') %>" class="btn btn-primary btn-sm">Upload Bukti Transfer</a>
+          <% } %>
+          <a href="/invoice/order/<%= encodeURIComponent(o.id || '') %>/pdf" class="btn btn-secondary btn-sm">Download PDF</a>
+          <button type="button" onclick="window.print()" class="btn btn-ghost btn-sm">Print Halaman</button>
+          <% if (st.whatsappNumber) { %>
+          <a href="https://wa.me/<%= st.whatsappNumber.replace(/\D/g, '') %>?text=<%= encodeURIComponent('Halo Admin, saya ingin menanyakan invoice pesanan #' + (o.orderNumber || o.id)) %>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background: #16a34a; border-color: #16a34a;">
+            Hubungi Toko via WA
+          </a>
+          <% } %>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>

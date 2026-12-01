@@ -1,0 +1,206 @@
+<%# Admin Settings: WhatsApp Notification Message Templates %>
+<%
+var tplList = typeof templates !== 'undefined' && Array.isArray(templates) ? templates : [];
+var grpMap = typeof groups !== 'undefined' && groups ? groups : {};
+var isSaved = typeof saved !== 'undefined' && Boolean(saved);
+var groupKeys = Object.keys(grpMap);
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : 'Template Pesan WhatsApp — Admin' }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: typeof userName !== 'undefined' ? userName : 'Admin', adminPage: 'settings' }) %>
+
+  <main class="dashboard-main">
+    <div class="dashboard-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div>
+        <h2>Template Pesan Notifikasi WhatsApp</h2>
+        <p style="color: var(--color-text-secondary); margin-bottom: 0;">Sesuaikan teks seluruh pesan otomatis WhatsApp (checkout, pembayaran, status pesanan, layanan service, dan notifikasi admin).</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <a href="/admin/settings/whatsapp" class="btn btn-secondary">
+          &larr; Kembali ke Pengaturan WhatsApp
+        </a>
+        <button type="submit" form="waTemplatesForm" class="btn btn-primary">
+          Simpan Semua Template
+        </button>
+      </div>
+    </div>
+
+    <%- include('./partials/settings-nav', { settingsActive: 'whatsapp' }) %>
+
+    <% if (isSaved) { %>
+    <div class="admin-alert admin-alert-success mb-6" style="background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;">
+      <span>Semua template pesan WhatsApp berhasil disimpan.</span>
+    </div>
+    <% } %>
+
+    <div class="admin-card mb-6" style="padding:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="waTplCategoryTabs">
+          <button type="button" class="btn btn-primary btn-sm wa-cat-tab is-active" data-group="all">
+            Semua (<%= tplList.length %>)
+          </button>
+          <% groupKeys.forEach(function(gk) {
+            var countInGroup = tplList.filter(function(t) { return t.group === gk; }).length;
+          %>
+          <button type="button" class="btn btn-secondary btn-sm wa-cat-tab" data-group="<%= gk %>">
+            <%= grpMap[gk].label %> (<%= countInGroup %>)
+          </button>
+          <% }); %>
+        </div>
+        <div style="min-width:220px;flex:0 1 280px;">
+          <input type="search" id="waTplSearch" class="input" placeholder="Cari template pesan...">
+        </div>
+      </div>
+    </div>
+
+    <form action="/admin/settings/whatsapp/templates" method="post" id="waTemplatesForm">
+      <div id="waTemplatesContainer" style="display:flex;flex-direction:column;gap:18px;">
+        <% tplList.forEach(function(tpl) { %>
+        <div class="admin-card wa-tpl-card" data-group="<%= tpl.group %>" data-search="<%= (tpl.title + ' ' + tpl.description + ' ' + tpl.key).toLowerCase() %>">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 class="admin-card-title" style="margin:0;"><%= tpl.title %></h3>
+                <span class="badge <%= tpl.isCustom ? 'badge-primary' : 'badge-neutral' %> wa-tpl-status-badge">
+                  <%= tpl.isCustom ? 'Custom' : 'Default' %>
+                </span>
+                <span class="badge badge-neutral" style="font-weight:500;">
+                  <%= (grpMap[tpl.group] && grpMap[tpl.group].label) || tpl.group %>
+                </span>
+              </div>
+              <p style="margin:4px 0 0 0;font-size:13px;color:var(--color-text-secondary);"><%= tpl.description %></p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm wa-tpl-reset-btn" data-target="<%= tpl.key %>">
+              Reset Default
+            </button>
+          </div>
+
+          <div class="form-group mb-3">
+            <textarea
+              id="tpl_<%= tpl.key %>"
+              name="<%= tpl.key %>"
+              class="input wa-tpl-textarea"
+              rows="7"
+              data-default="<%= encodeURIComponent(tpl.defaultTemplate) %>"
+              style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.5;"
+            ><%= tpl.value %></textarea>
+          </div>
+
+          <div style="padding:10px 12px;background:var(--color-gray-50, #f8fafc);border-radius:8px;border:1px solid var(--color-border, #e2e8f0);">
+            <div style="font-size:12px;font-weight:600;color:var(--color-text-secondary);margin-bottom:6px;">
+              Klik tag untuk menyisipkan ke teks pesan:
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <% (tpl.placeholders || []).forEach(function(ph) { %>
+              <button
+                type="button"
+                class="wa-ph-chip"
+                data-target="tpl_<%= tpl.key %>"
+                data-tag="<%= ph.tag %>"
+                title="<%= ph.desc %>"
+                style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:12px;cursor:pointer;"
+              >
+                <code><%= ph.tag %></code>
+                <span style="color:#64748b;font-size:11px;">— <%= ph.desc %></span>
+              </button>
+              <% }); %>
+            </div>
+          </div>
+        </div>
+        <% }); %>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:24px;">
+        <a href="/admin/settings/whatsapp" class="btn btn-secondary">Kembali</a>
+        <button type="submit" class="btn btn-primary btn-lg">Simpan Semua Template</button>
+      </div>
+    </form>
+  </main>
+</div>
+
+<script>
+(function() {
+  var tabs = document.querySelectorAll('.wa-cat-tab');
+  var cards = document.querySelectorAll('.wa-tpl-card');
+  var searchInput = document.getElementById('waTplSearch');
+  var activeGroup = 'all';
+
+  function applyFilter() {
+    var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    cards.forEach(function(card) {
+      var g = card.getAttribute('data-group');
+      var hay = card.getAttribute('data-search') || '';
+      var matchGroup = activeGroup === 'all' || g === activeGroup;
+      var matchSearch = !q || hay.indexOf(q) !== -1;
+      card.style.display = (matchGroup && matchSearch) ? '' : 'none';
+    });
+  }
+
+  tabs.forEach(function(tab) {
+    tab.addEventListener('click', function() {
+      activeGroup = tab.getAttribute('data-group') || 'all';
+      tabs.forEach(function(t) {
+        var isCurrent = t === tab;
+        t.classList.toggle('is-active', isCurrent);
+        t.classList.toggle('btn-primary', isCurrent);
+        t.classList.toggle('btn-secondary', !isCurrent);
+      });
+      applyFilter();
+    });
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener('input', applyFilter);
+  }
+
+  function updateCardBadge(textarea) {
+    var card = textarea.closest('.wa-tpl-card');
+    if (!card) return;
+    var badge = card.querySelector('.wa-tpl-status-badge');
+    if (!badge) return;
+    var defVal = decodeURIComponent(textarea.getAttribute('data-default') || '').replace(/\r\n/g, '\n').trim();
+    var curVal = String(textarea.value || '').replace(/\r\n/g, '\n').trim();
+    var isCustom = Boolean(curVal && curVal !== defVal);
+    badge.textContent = isCustom ? 'Custom' : 'Default';
+    badge.className = 'badge wa-tpl-status-badge ' + (isCustom ? 'badge-primary' : 'badge-neutral');
+  }
+
+  document.querySelectorAll('.wa-tpl-textarea').forEach(function(ta) {
+    ta.addEventListener('input', function() { updateCardBadge(ta); });
+  });
+
+  document.querySelectorAll('.wa-tpl-reset-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var key = btn.getAttribute('data-target');
+      var ta = document.getElementById('tpl_' + key);
+      if (!ta) return;
+      ta.value = decodeURIComponent(ta.getAttribute('data-default') || '');
+      updateCardBadge(ta);
+      ta.focus();
+    });
+  });
+
+  document.querySelectorAll('.wa-ph-chip').forEach(function(chip) {
+    chip.addEventListener('click', function() {
+      var targetId = chip.getAttribute('data-target');
+      var tag = chip.getAttribute('data-tag') || '';
+      var ta = document.getElementById(targetId);
+      if (!ta || !tag) return;
+      var start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+      var end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : ta.value.length;
+      var before = ta.value.slice(0, start);
+      var after = ta.value.slice(end);
+      ta.value = before + tag + after;
+      ta.focus();
+      var pos = start + tag.length;
+      if (typeof ta.setSelectionRange === 'function') {
+        ta.setSelectionRange(pos, pos);
+      }
+      updateCardBadge(ta);
+    });
+  });
+})();
+</script>
+</body>
+</html>

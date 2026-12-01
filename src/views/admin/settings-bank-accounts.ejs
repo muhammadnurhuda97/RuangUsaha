@@ -1,0 +1,192 @@
+<%# Admin Settings: Bank Accounts Page %>
+<%
+var banks = typeof bankAccounts !== 'undefined' ? bankAccounts : [];
+var bankCatalog = typeof indonesianBanks !== 'undefined' && Array.isArray(indonesianBanks) ? indonesianBanks : [];
+var bankGroups = ['Bank BUMN & Himbara', 'Bank Swasta Nasional', 'Bank Digital', 'Bank Pembangunan Daerah'];
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : t('admin.bank_accounts') }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: typeof userName !== 'undefined' ? userName : 'Admin', adminPage: 'settings' }) %>
+
+  <main class="dashboard-main">
+    <div class="dashboard-header">
+      <div>
+        <h2><%= t('admin.bank_accounts') %></h2>
+        <p style="color: var(--color-text-secondary); margin-bottom: 0;">Kelola rekening bank untuk transfer manual. Pilih bank dari daftar bank Indonesia dan logo akan terpasang otomatis.</p>
+      </div>
+    </div>
+
+    <%- include('./partials/settings-nav', { settingsActive: 'bank_accounts' }) %>
+
+    <div class="admin-card mb-6">
+      <h3 class="admin-card-title"><%= t('admin.add_bank_account', 'Tambah Rekening Bank') %></h3>
+      <form action="/admin/settings/bank-accounts" method="post">
+        <div class="admin-form-row-3">
+          <div class="form-group">
+            <label for="bankName" class="form-label form-label-required"><%= t('admin.bank_name_label', 'Nama Bank') %></label>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div id="newBankLogoPreview" style="width:72px;height:36px;border-radius:8px;background:#f1f5f9;border:1px solid var(--adm-border, #e2e8f0);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;font-size:11px;color:#64748b;font-weight:700;">
+                BANK
+              </div>
+              <select id="bankName" name="bankName" class="select" required style="flex:1;">
+                <option value="">-- Pilih Bank Indonesia --</option>
+                <% bankGroups.forEach(function(grp) { %>
+                <% var grpItems = bankCatalog.filter(function(item) { return item.group === grp; }); %>
+                <% if (grpItems.length > 0) { %>
+                <optgroup label="<%= grp %>">
+                  <% grpItems.forEach(function(item) { %>
+                  <option value="<%= item.name %>" data-short="<%= item.shortLabel %>" data-bg="<%= item.bg %>" data-fg="<%= item.fg %>" data-accent="<%= item.accent %>"><%= item.name %></option>
+                  <% }); %>
+                </optgroup>
+                <% } %>
+                <% }); %>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="accountNumber" class="form-label form-label-required"><%= t('admin.account_number_label', 'Nomor Rekening') %></label>
+            <input type="text" id="accountNumber" name="accountNumber" class="input" required placeholder="1234567890">
+          </div>
+          <div class="form-group">
+            <label for="accountHolder" class="form-label form-label-required"><%= t('admin.account_holder_label', 'Atas Nama') %></label>
+            <input type="text" id="accountHolder" name="accountHolder" class="input" required placeholder="Nama Pemilik Rekening">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm"><%= t('admin.add_bank_account', 'Tambah Rekening Bank') %></button>
+      </form>
+    </div>
+
+    <% if (banks.length > 0) { %>
+    <div class="dashboard-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th><%= t('admin.bank_label', 'Bank') %></th>
+            <th><%= t('admin.account_number_label', 'Nomor Rekening') %></th>
+            <th><%= t('admin.account_holder_short', 'Atas Nama') %></th>
+            <th><%= t('admin.status') %></th>
+            <th><span class="sr-only"><%= t('admin.actions') %></span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% banks.forEach(function(bank) { %>
+          <% var logoSrc = bank.resolvedLogoUrl || bank.logoUrl || ''; %>
+          <tr id="bank-row-<%= bank.id %>">
+            <td>
+              <div style="display:flex;align-items:center;gap:12px;">
+                <% if (logoSrc) { %>
+                <img src="<%= logoSrc %>" alt="<%= bank.bankName %>" style="width:68px;height:32px;object-fit:contain;border-radius:6px;flex-shrink:0;">
+                <% } %>
+                <strong><%= bank.bankName %></strong>
+              </div>
+            </td>
+            <td style="font: 600 14px/1.3 var(--font-family);"><%= bank.accountNumber %></td>
+            <td><%= bank.accountHolder %></td>
+            <td>
+              <% if (bank.isActive) { %>
+              <span class="badge badge-success"><%= t('admin.product_active') %></span>
+              <% } else { %>
+              <span class="badge badge-neutral"><%= t('admin.product_inactive') %></span>
+              <% } %>
+            </td>
+            <td>
+              <div class="flex items-center gap-1">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="toggleEditBank('<%= bank.id %>')" title="<%= t('admin.edit') %>">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                </button>
+                <form action="/admin/settings/bank-accounts/<%= bank.id %>/toggle" method="post" style="display:inline;">
+                  <button type="submit" class="btn btn-ghost btn-sm" title="<%= t('admin.toggle_active', 'Toggle active') %>">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </form>
+                <form action="/admin/settings/bank-accounts/<%= bank.id %>/delete" method="post" style="display:inline;" onsubmit="return confirm('<%= t('admin.delete_bank_confirm', 'Hapus rekening bank ini?') %>');">
+                  <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="<%= t('admin.delete') %>">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          <tr id="bank-edit-<%= bank.id %>" style="display:none;">
+            <td colspan="5">
+              <form action="/admin/settings/bank-accounts/<%= bank.id %>" method="post" class="flex items-center gap-3 flex-wrap" style="padding: var(--space-2) 0;">
+                <select name="bankName" class="select input-sm" required style="min-width:220px;">
+                  <% var inCatalog = bankCatalog.some(function(item) { return item.name === bank.bankName; }); %>
+                  <% if (!inCatalog && bank.bankName) { %>
+                  <option value="<%= bank.bankName %>" selected><%= bank.bankName %></option>
+                  <% } %>
+                  <% bankGroups.forEach(function(grp) { %>
+                  <% var grpItems = bankCatalog.filter(function(item) { return item.group === grp; }); %>
+                  <% if (grpItems.length > 0) { %>
+                  <optgroup label="<%= grp %>">
+                    <% grpItems.forEach(function(item) { %>
+                    <option value="<%= item.name %>" <%= item.name === bank.bankName ? 'selected' : '' %>><%= item.name %></option>
+                    <% }); %>
+                  </optgroup>
+                  <% } %>
+                  <% }); %>
+                </select>
+                <input type="text" name="accountNumber" value="<%= bank.accountNumber %>" class="input input-sm" required style="width:160px;">
+                <input type="text" name="accountHolder" value="<%= bank.accountHolder %>" class="input input-sm" required style="width:200px;">
+                <button type="submit" class="btn btn-primary btn-sm"><%= t('admin.save') %></button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="toggleEditBank('<%= bank.id %>')"><%= t('admin.cancel') %></button>
+              </form>
+            </td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <% } else { %>
+    <div class="dashboard-table-wrap">
+      <div class="empty-state">
+        <h3><%= t('admin.no_bank_accounts', 'Belum ada rekening bank') %></h3>
+        <p><%= t('admin.no_bank_accounts_hint', 'Tambahkan rekening bank di atas untuk mengaktifkan pembayaran transfer bank.') %></p>
+      </div>
+    </div>
+    <% } %>
+  </main>
+</div>
+<script>
+function toggleEditBank(id) {
+  var editRow = document.getElementById('bank-edit-' + id);
+  var row = document.getElementById('bank-row-' + id);
+  if (editRow.style.display === 'none' || editRow.style.display === '') {
+    editRow.style.display = '';
+    row.style.display = 'none';
+  } else {
+    editRow.style.display = 'none';
+    row.style.display = '';
+  }
+}
+
+(function() {
+  var sel = document.getElementById('bankName');
+  var box = document.getElementById('newBankLogoPreview');
+  if (!sel || !box) return;
+  function updatePreview() {
+    var opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) {
+      box.style.background = '#f1f5f9';
+      box.style.color = '#64748b';
+      box.style.borderBottom = '1px solid var(--adm-border, #e2e8f0)';
+      box.textContent = 'BANK';
+      return;
+    }
+    var shortLabel = opt.getAttribute('data-short') || 'BANK';
+    var bg = opt.getAttribute('data-bg') || '#1e293b';
+    var fg = opt.getAttribute('data-fg') || '#ffffff';
+    var accent = opt.getAttribute('data-accent') || '#60a5fa';
+    box.style.background = bg;
+    box.style.color = fg;
+    box.style.borderBottom = '4px solid ' + accent;
+    box.style.fontSize = shortLabel.length >= 7 ? '10px' : '12px';
+    box.textContent = shortLabel;
+  }
+  sel.addEventListener('change', updatePreview);
+  updatePreview();
+})();
+</script>
+</body>
+</html>

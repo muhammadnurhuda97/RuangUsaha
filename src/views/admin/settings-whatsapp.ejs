@@ -1,0 +1,370 @@
+<%# Admin Settings: WhatsApp, Store Pickup, & WA Gateway %>
+<%
+var wa = typeof whatsappSettings !== 'undefined' ? whatsappSettings : {};
+var gw = typeof gatewaySettings !== 'undefined' ? gatewaySettings : {
+  enabled: false,
+  baseUrl: 'https://whatsapp.rmt-lumajangnetwork.my.id',
+  apiKey: '',
+  sender: '',
+  adminNumbers: '',
+  footer: ''
+};
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : t('admin.whatsapp_settings', 'WhatsApp') }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: typeof userName !== 'undefined' ? userName : 'Admin', adminPage: 'settings' }) %>
+
+  <main class="dashboard-main">
+    <div class="dashboard-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div>
+        <h2><%= t('admin.whatsapp_settings_title', 'WhatsApp & WA Gateway') %></h2>
+        <p style="color: var(--color-text-secondary); margin-bottom: 0;"><%= t('admin.whatsapp_settings_subtitle', 'Atur nomor WhatsApp toko, template pesan checkout, dan koneksi WA Gateway untuk notifikasi otomatis.') %></p>
+      </div>
+      <a href="/admin/settings/whatsapp/templates" class="btn btn-primary" style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/></svg>
+        <span>Template Pesan WA</span>
+      </a>
+    </div>
+
+    <%- include('./partials/settings-nav', { settingsActive: 'whatsapp' }) %>
+
+    <form action="/admin/settings/whatsapp" method="post">
+      <div class="admin-card mb-6">
+        <h3 class="admin-card-title"><%= t('admin.whatsapp_card_title', 'Store WhatsApp Settings') %></h3>
+
+        <div class="form-group mb-4">
+          <label for="whatsappNumber" class="form-label"><%= t('admin.f_whatsapp_number', 'Nomor WhatsApp Toko') %></label>
+          <input type="tel" id="whatsappNumber" name="whatsappNumber" class="input" value="<%= wa.whatsappNumber || '' %>" placeholder="6281234567890">
+          <p class="form-hint" style="margin-top: var(--space-1); font-size: 12px; color: var(--color-text-muted);"><%= t('admin.f_whatsapp_number_hint', 'Gunakan format internasional tanpa tanda + (contoh: 6281234567890).') %></p>
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="pickupStoreAddress" class="form-label"><%= t('admin.f_pickup_store_address', 'Alamat / Lokasi Outlet Toko') %></label>
+          <textarea id="pickupStoreAddress" name="pickupStoreAddress" class="input" rows="3" placeholder="Contoh: Jl. Sudirman No. 10, Jakarta Pusat (Buka Jam 09:00 - 21:00 WIB)"><%= wa.pickupStoreAddress || '' %></textarea>
+          <p class="form-hint" style="margin-top: var(--space-1); font-size: 12px; color: var(--color-text-muted);"><%= t('admin.f_pickup_store_address_hint', 'Alamat dan panduan bagi pembeli saat memilih opsi Ambil di Toko / Outlet.') %></p>
+        </div>
+      </div>
+
+      <div class="admin-card mb-6">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:var(--space-4);">
+          <div>
+            <h3 class="admin-card-title" style="margin:0;">Konfigurasi WA Gateway (Notifikasi Otomatis)</h3>
+            <p style="font:var(--font-body-md);color:var(--color-text-secondary);margin:4px 0 0 0;">Hubungkan server WA Gateway untuk mengirim notifikasi pesanan dan status device secara real-time.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <a href="/admin/settings/whatsapp/templates" class="btn btn-secondary btn-sm">Kelola Semua Template Pesan</a>
+            <span class="badge <%= gw.enabled ? 'badge-success' : 'badge-neutral' %>"><%= gw.enabled ? 'Gateway Aktif' : 'Gateway Nonaktif' %></span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between mb-5" style="padding: var(--space-3); background: var(--color-gray-50); border-radius: var(--radius-md); gap: 12px;">
+          <div>
+            <p style="font: var(--font-label-sm); margin-bottom: 0;">Aktifkan WA Gateway</p>
+            <p style="font: var(--font-label-xs); color: var(--color-text-muted); margin-bottom: 0;">Jika aktif, sistem siap mengirim pesan otomatis via API WA Gateway.</p>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" name="waGatewayEnabled" <%= gw.enabled ? 'checked' : '' %>>
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+
+        <div class="resp-grid-2">
+          <div class="form-group">
+            <label for="waGatewayBaseUrl" class="form-label">Base URL / Host Server WA Gateway</label>
+            <input type="url" id="waGatewayBaseUrl" name="waGatewayBaseUrl" class="input" value="<%= gw.baseUrl || 'https://whatsapp.rmt-lumajangnetwork.my.id' %>" placeholder="https://whatsapp.rmt-lumajangnetwork.my.id">
+            <span class="form-hint">Host API WA Gateway tanpa akhiran slash <code>/</code> (bisa diubah kapan saja).</span>
+          </div>
+          <div class="form-group">
+            <label for="waGatewaySender" class="form-label">Nomor Device Pengirim (Sender)</label>
+            <input type="tel" id="waGatewaySender" name="waGatewaySender" class="input" value="<%= gw.sender || '' %>" placeholder="6281234567890">
+            <span class="form-hint">Nomor WhatsApp yang terhubung di WA Gateway (format <code>628xxx</code>).</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="waGatewayApiKey" class="form-label">API Key WA Gateway</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="password" id="waGatewayApiKey" name="waGatewayApiKey" class="input" value="<%= gw.apiKey || '' %>" placeholder="Masukkan API Key dari dashboard WA Gateway" autocomplete="off" style="flex:1;">
+            <button type="button" id="toggleWaApiKeyBtn" class="btn btn-secondary btn-sm" style="flex-shrink:0;">Lihat</button>
+          </div>
+          <span class="form-hint">Didapat dari menu API Docs setelah login di server WA Gateway.</span>
+        </div>
+
+        <div class="resp-grid-2">
+          <div class="form-group">
+            <label for="waGatewayAdminNumbers" class="form-label">Nomor Notifikasi Admin (Opsional)</label>
+            <input type="text" id="waGatewayAdminNumbers" name="waGatewayAdminNumbers" class="input" value="<%= gw.adminNumbers || '' %>" placeholder="628111111111|628222222222">
+            <span class="form-hint">Bisa isi banyak nomor dipisah tanda <code>|</code>.</span>
+          </div>
+          <div class="form-group">
+            <label for="waGatewayFooter" class="form-label">Footer Pesan Otomatis (Opsional)</label>
+            <input type="text" id="waGatewayFooter" name="waGatewayFooter" class="input" value="<%= gw.footer || '' %>" placeholder="Pesan otomatis - Jangan dibalas">
+            <span class="form-hint">Ditambahkan otomatis di bagian bawah setiap pesan keluar.</span>
+          </div>
+        </div>
+
+        <div style="margin-top: var(--space-4);">
+          <button type="submit" class="btn btn-primary btn-sm">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Simpan Pengaturan WhatsApp
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Live Device Status & QR Generator -->
+    <div class="admin-card mb-6" id="waDevicePanel">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:var(--space-4);">
+        <div>
+          <h3 class="admin-card-title" style="margin:0;">Koneksi Device &amp; QR Code (Real-Time)</h3>
+          <p style="font:var(--font-body-md);color:var(--color-text-secondary);margin:4px 0 0 0;">Simpan Base URL, API Key, dan Nomor Sender terlebih dahulu sebelum cek status atau generate QR.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="waStatusBadge" class="badge badge-neutral">Memeriksa...</span>
+          <span id="waLastChecked" style="font-size:12px;color:var(--color-text-muted);"></span>
+        </div>
+      </div>
+
+      <div id="waStatusMessage" style="padding:10px 14px;border-radius:10px;background:var(--color-gray-50);border:1px solid var(--color-border-light);font-size:13.5px;color:var(--color-text-secondary);margin-bottom:var(--space-4);">
+        Siap memeriksa koneksi device WA Gateway...
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:var(--space-4);">
+        <button type="button" id="waCheckStatusBtn" class="btn btn-secondary btn-sm">Cek Status</button>
+        <button type="button" id="waGenerateQrBtn" class="btn btn-primary btn-sm">Generate QR Code</button>
+        <button type="button" id="waLogoutDeviceBtn" class="btn btn-ghost btn-sm" style="color:var(--color-danger, #dc2626);">Putuskan Device</button>
+      </div>
+
+      <div id="waQrContainer" style="display:none;padding:20px;border:1px dashed var(--color-border);border-radius:12px;background:#ffffff;text-align:center;margin-bottom:var(--space-5);">
+        <p style="font-weight:700;font-size:14px;margin:0 0 8px 0;color:#0f172a;">Scan QR Code dengan WhatsApp di HP Anda</p>
+        <img id="waQrImg" src="" alt="QR Code WhatsApp" style="width:240px;max-width:100%;height:auto;border-radius:10px;border:1px solid #e2e8f0;padding:8px;background:#fff;">
+        <p id="waQrHint" style="font-size:12.5px;color:#64748b;margin:10px 0 0 0;">Status diperiksa otomatis setiap 5 detik...</p>
+      </div>
+
+      <div style="border-top:1px solid var(--color-border-light);padding-top:var(--space-4);margin-top:var(--space-2);">
+        <h4 style="font:600 14px/1.3 var(--font-family);margin:0 0 10px 0;">Tes Kirim Pesan WA Gateway</h4>
+        <div class="resp-grid-2" style="align-items:end;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="waTestNumber" class="form-label">Nomor Tujuan Tes</label>
+            <input type="tel" id="waTestNumber" class="input" placeholder="6281234567890">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="waTestMessage" class="form-label">Isi Pesan Tes</label>
+            <input type="text" id="waTestMessage" class="input" placeholder="Tulis isi pesan tes...">
+          </div>
+        </div>
+        <div style="margin-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <button type="button" id="waTestSendBtn" class="btn btn-secondary btn-sm">Kirim Pesan Tes</button>
+          <span id="waTestResult" style="font-size:13px;"></span>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function() {
+  var apiKeyInput = document.getElementById('waGatewayApiKey');
+  var toggleKeyBtn = document.getElementById('toggleWaApiKeyBtn');
+  if (apiKeyInput && toggleKeyBtn) {
+    toggleKeyBtn.addEventListener('click', function() {
+      var isHidden = apiKeyInput.type === 'password';
+      apiKeyInput.type = isHidden ? 'text' : 'password';
+      toggleKeyBtn.textContent = isHidden ? 'Sembunyikan' : 'Lihat';
+    });
+  }
+
+  function getCsrfToken() {
+    var m = document.cookie.match(/(^| )_csrf=([^;]+)/);
+    return m ? decodeURIComponent(m[2]) : '';
+  }
+
+  var badgeEl = document.getElementById('waStatusBadge');
+  var msgEl = document.getElementById('waStatusMessage');
+  var lastEl = document.getElementById('waLastChecked');
+  var qrBox = document.getElementById('waQrContainer');
+  var qrImg = document.getElementById('waQrImg');
+  var qrHint = document.getElementById('waQrHint');
+  var checkBtn = document.getElementById('waCheckStatusBtn');
+  var qrBtn = document.getElementById('waGenerateQrBtn');
+  var logoutBtn = document.getElementById('waLogoutDeviceBtn');
+  var testBtn = document.getElementById('waTestSendBtn');
+  var testResultEl = document.getElementById('waTestResult');
+
+  var pollTimer = null;
+  var pollCount = 0;
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    pollCount = 0;
+  }
+
+  function renderStatus(data) {
+    if (!badgeEl || !msgEl) return;
+    if (data && data.connected) {
+      badgeEl.className = 'badge badge-success';
+      badgeEl.textContent = 'Terhubung';
+      msgEl.style.background = '#f0fdf4';
+      msgEl.style.borderColor = '#bbf7d0';
+      msgEl.style.color = '#166534';
+      if (qrBox) qrBox.style.display = 'none';
+      stopPolling();
+    } else if (data && data.configured === false) {
+      badgeEl.className = 'badge badge-neutral';
+      badgeEl.textContent = 'Belum Dikonfigurasi';
+      msgEl.style.background = 'var(--color-gray-50)';
+      msgEl.style.borderColor = 'var(--color-border-light)';
+      msgEl.style.color = 'var(--color-text-secondary)';
+    } else {
+      badgeEl.className = 'badge badge-danger';
+      badgeEl.textContent = (data && data.statusText) || 'Belum Terhubung';
+      msgEl.style.background = '#fef2f2';
+      msgEl.style.borderColor = '#fecaca';
+      msgEl.style.color = '#991b1b';
+    }
+    msgEl.textContent = (data && data.message) || 'Tidak ada respons.';
+    if (lastEl) {
+      lastEl.textContent = 'Update: ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+  }
+
+  async function fetchStatus() {
+    if (checkBtn) checkBtn.disabled = true;
+    try {
+      var res = await fetch('/admin/settings/whatsapp/status', { headers: { Accept: 'application/json' } });
+      var data = await res.json();
+      renderStatus(data);
+      return data;
+    } catch (err) {
+      renderStatus({ ok: false, configured: true, connected: false, statusText: 'Error', message: 'Gagal menghubungi server aplikasi.' });
+      return null;
+    } finally {
+      if (checkBtn) checkBtn.disabled = false;
+    }
+  }
+
+  function startQrPolling() {
+    stopPolling();
+    pollTimer = setInterval(async function() {
+      pollCount++;
+      if (pollCount > 24) {
+        stopPolling();
+        if (qrHint) qrHint.textContent = 'Polling dihentikan (2 menit). Klik Generate QR atau Cek Status untuk mencoba lagi.';
+        return;
+      }
+      var st = await fetchStatus();
+      if (st && st.connected) {
+        stopPolling();
+      }
+    }, 5000);
+  }
+
+  if (checkBtn) {
+    checkBtn.addEventListener('click', fetchStatus);
+  }
+
+  if (qrBtn) {
+    qrBtn.addEventListener('click', async function() {
+      qrBtn.disabled = true;
+      if (msgEl) msgEl.textContent = 'Meminta QR Code ke server WA Gateway...';
+      try {
+        var res = await fetch('/admin/settings/whatsapp/qr', { headers: { Accept: 'application/json' } });
+        var data = await res.json();
+        if (data.alreadyConnected) {
+          if (qrBox) qrBox.style.display = 'none';
+          await fetchStatus();
+          return;
+        }
+        if (data.qrcode && qrImg && qrBox) {
+          qrImg.src = data.qrcode;
+          qrBox.style.display = 'block';
+          if (qrHint) qrHint.textContent = 'Scan QR dengan WhatsApp Anda. Status diperiksa otomatis setiap 5 detik...';
+          if (msgEl) {
+            msgEl.style.background = '#eff6ff';
+            msgEl.style.borderColor = '#bfdbfe';
+            msgEl.style.color = '#1e40af';
+            msgEl.textContent = data.message || 'QR Code siap di-scan.';
+          }
+          startQrPolling();
+        } else {
+          if (qrBox) qrBox.style.display = 'none';
+          renderStatus({ ok: false, configured: true, connected: false, statusText: 'QR Gagal', message: data.message || 'Gagal membuat QR Code.' });
+        }
+      } catch (err) {
+        renderStatus({ ok: false, configured: true, connected: false, statusText: 'Error', message: 'Gagal meminta QR Code.' });
+      } finally {
+        qrBtn.disabled = false;
+      }
+    });
+  }
+
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async function() {
+      if (!confirm('Putuskan koneksi WhatsApp device ini dari WA Gateway?')) return;
+      logoutBtn.disabled = true;
+      stopPolling();
+      try {
+        var res = await fetch('/admin/settings/whatsapp/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ _csrf: getCsrfToken() })
+        });
+        var data = await res.json();
+        if (qrBox) qrBox.style.display = 'none';
+        if (msgEl) msgEl.textContent = data.message || 'Selesai.';
+        await fetchStatus();
+      } catch (err) {
+        if (msgEl) msgEl.textContent = 'Gagal memutuskan koneksi device.';
+      } finally {
+        logoutBtn.disabled = false;
+      }
+    });
+  }
+
+  if (testBtn) {
+    testBtn.addEventListener('click', async function() {
+      var num = (document.getElementById('waTestNumber') || {}).value || '';
+      var msg = (document.getElementById('waTestMessage') || {}).value || '';
+      if (!num.trim() || !msg.trim()) {
+        if (testResultEl) {
+          testResultEl.style.color = '#b91c1c';
+          testResultEl.textContent = 'Nomor tujuan dan isi pesan wajib diisi.';
+        }
+        return;
+      }
+      testBtn.disabled = true;
+      if (testResultEl) {
+        testResultEl.style.color = 'var(--color-text-muted)';
+        testResultEl.textContent = 'Mengirim pesan tes...';
+      }
+      try {
+        var res = await fetch('/admin/settings/whatsapp/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ _csrf: getCsrfToken(), number: num, message: msg })
+        });
+        var data = await res.json();
+        if (testResultEl) {
+          testResultEl.style.color = data.ok ? '#15803d' : '#b91c1c';
+          testResultEl.textContent = data.message || (data.ok ? 'Terkirim!' : 'Gagal mengirim.');
+        }
+      } catch (err) {
+        if (testResultEl) {
+          testResultEl.style.color = '#b91c1c';
+          testResultEl.textContent = 'Gagal mengirim pesan tes.';
+        }
+      } finally {
+        testBtn.disabled = false;
+      }
+    });
+  }
+
+  fetchStatus();
+})();
+</script>
+</body>
+</html>

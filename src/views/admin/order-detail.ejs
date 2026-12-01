@@ -1,0 +1,537 @@
+<%# Admin Order Detail Page — Modern %>
+<%
+function formatRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
+}
+function formatDateTime(val) {
+  if (!val) return '-';
+  var d = new Date(val);
+  if (isNaN(d.getTime())) return String(val);
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+function isImageFile(url) {
+  if (!url) return false;
+  return /\.(png|jpe?g|webp|gif|bmp|avif)(\?.*)?$/i.test(String(url).trim());
+}
+var confirmations = typeof paymentConfirmations !== 'undefined' && Array.isArray(paymentConfirmations) ? paymentConfirmations : [];
+var o = typeof order !== 'undefined' ? order : {};
+var items = o.items || [];
+var addr = o.shippingAddress || {};
+var statuses = ['pending', 'waiting_confirmation', 'paid', 'processing', 'shipped', 'completed', 'cancelled'];
+var payLabel = o.paymentMethod === 'xendit'
+  ? 'Virtual Account / Xendit'
+  : (o.paymentMethod === 'whatsapp' ? 'Tunai' : 'Transfer Bank');
+var isDpOrder = Boolean(o.isDp && Number(o.dpAmount || 0) > 0);
+var isDpSettled = Boolean(isDpOrder && o.dpSettled);
+var isDpUnsettled = Boolean(isDpOrder && !o.dpSettled);
+var dpProductNet = Math.max(0, Number(o.total || 0) - Number(o.shippingCost || 0));
+var dpPaid = Math.min(dpProductNet, Math.max(0, Number(o.dpAmount || 0)));
+var dpRemaining = isDpSettled ? 0 : Math.max(0, dpProductNet - dpPaid);
+var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : t('admin.order_detail_title', 'Order Detail') }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: typeof userName !== 'undefined' ? userName : 'Admin', adminPage: 'orders' }) %>
+
+  <main class="dashboard-main">
+    <div class="admin-topbar">
+      <div class="admin-topbar-left" style="display:flex;align-items:center;gap:14px;">
+        <a href="/admin/orders" class="admin-back-btn" title="<%= t('admin.back_to_orders', 'Kembali ke daftar pesanan') %>">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </a>
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h1 class="admin-page-title" style="margin:0;"><%= t('admin.order', 'Order') %> #<%= o.orderNumber || o.id %></h1>
+            <span class="admin-badge admin-badge-<%= o.status || 'pending' %>"><%= t('admin.' + (o.status || 'pending'), (o.status || 'pending').replace(/_/g, ' ')) %></span>
+            <% if (isDpSettled) { %>
+            <span class="admin-badge" style="background:#dcfce7;color:#15803d;">DP — LUNAS</span>
+            <% } else if (isDpUnsettled) { %>
+            <span class="admin-badge" style="background:#dbeafe;color:#1d4ed8;">DP — Belum Lunas</span>
+            <% } %>
+          </div>
+          <p class="admin-page-subtitle" style="margin-top:4px;"><%= t('admin.created_on', 'Dibuat pada') %> <%= formatDateTime(o.createdAt) %></p>
+        </div>
+      </div>
+      <div class="admin-topbar-actions" style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-primary btn-sm" data-open-receipt-modal>Cetak Struk</button>
+        <a href="/invoice/order/<%= o.id %>/pdf" class="btn btn-secondary btn-sm">Download PDF</a>
+      </div>
+    </div>
+
+    <% if (typeof error !== 'undefined' && error === 'dp_unsettled') { %>
+    <div class="alert alert-error mb-6" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 16px;border-radius:10px;display:flex;align-items:center;gap:10px;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span>Pesanan dengan metode DP ini belum dilunasi. Konfirmasi pelunasan DP terlebih dahulu sebelum menandai pesanan sebagai Selesai.</span>
+    </div>
+    <% } %>
+
+    <% if (typeof success !== 'undefined' && success) { %>
+    <div class="alert alert-success mb-6">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <span><%= success %></span>
+    </div>
+    <% } %>
+
+    <div class="admin-order-detail-grid">
+      <div>
+        <section class="admin-card">
+          <div class="admin-card-header">
+            <h3><%= t('admin.items', 'Item Pesanan') %></h3>
+            <span class="admin-card-badge"><%= items.length %> item</span>
+          </div>
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th><%= t('admin.product', 'Produk') %></th>
+                  <th><%= t('admin.variant', 'Varian') %></th>
+                  <th><%= t('admin.qty', 'Qty') %></th>
+                  <th><%= t('admin.product_price', 'Harga') %></th>
+                  <th><%= t('admin.subtotal', 'Subtotal') %></th>
+                </tr>
+              </thead>
+              <tbody>
+                <%
+                  var adminTotalDiscount = 0;
+                  items.forEach(function(item) {
+                    var iQty = Number(item.qty || 1);
+                    var iPrice = Number(item.price || 0);
+                    var iOrig = Number(item.originalPrice || 0);
+                    var hasItemDiscount = iOrig > iPrice;
+                    if (hasItemDiscount) adminTotalDiscount += (iOrig - iPrice) * iQty;
+                %>
+                <tr>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:12px;">
+                      <% if (item.image) { %>
+                      <img src="<%= item.image %>" alt="<%= item.name %>" style="width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;">
+                      <% } %>
+                      <div>
+                        <strong style="font-weight:600;color:var(--adm-ink);"><%= item.name %></strong>
+                        <% if (hasItemDiscount) { %>
+                        <div style="margin-top:2px;">
+                          <span style="display:inline-block;font-size:11px;font-weight:700;color:#b91c1c;background:#fee2e2;padding:1px 6px;border-radius:999px;">
+                            <%= item.isFlashSale ? ('Flash Sale' + (item.discountPercent ? ' -' + item.discountPercent + '%' : '')) : 'Diskon' %>
+                          </span>
+                        </div>
+                        <% } %>
+                      </div>
+                    </div>
+                  </td>
+                  <td style="color:var(--adm-muted);font-size:13px;"><%= item.variant || '-' %></td>
+                  <td><%= iQty %></td>
+                  <td>
+                    <% if (hasItemDiscount) { %>
+                    <div style="font-size:11.5px;color:var(--adm-muted);text-decoration:line-through;"><%= formatRp(iOrig) %></div>
+                    <% } %>
+                    <span><%= formatRp(iPrice) %></span>
+                  </td>
+                  <td class="admin-amount"><%= formatRp(iPrice * iQty) %></td>
+                </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="admin-order-summary-box">
+            <% if (adminTotalDiscount > 0) { %>
+            <div class="admin-order-summary-row" style="color:#15803d;font-weight:600;">
+              <span>Diskon / Flash Sale</span>
+              <span>-<%= formatRp(adminTotalDiscount) %></span>
+            </div>
+            <% } %>
+            <div class="admin-order-summary-row">
+              <span><%= t('admin.subtotal', 'Subtotal') %></span>
+              <span><%= formatRp(o.subtotal) %></span>
+            </div>
+            <div class="admin-order-summary-row">
+              <span><%= t('admin.tax', 'Pajak') %></span>
+              <span><%= formatRp(o.taxTotal || 0) %></span>
+            </div>
+            <div class="admin-order-summary-row">
+              <span><%= t('admin.shipping', 'Ongkos Kirim') %> (<%= o.courier || '-' %>)</span>
+              <span><%= formatRp(o.shippingCost || 0) %></span>
+            </div>
+            <% if (Number(o.discountAmount || 0) > 0) { %>
+            <div class="admin-order-summary-row" style="color:#15803d;font-weight:600;">
+              <span>Diskon Tambahan</span>
+              <span>-<%= formatRp(o.discountAmount) %></span>
+            </div>
+            <% } %>
+            <div class="admin-order-summary-total">
+              <span><%= t('admin.total', 'Total') %></span>
+              <span style="color:var(--color-primary);"><%= formatRp(o.total) %></span>
+            </div>
+            <% if (isDpSettled) { %>
+            <div class="admin-order-summary-row" style="color:#1d4ed8;font-weight:600;margin-top:6px;">
+              <span>DP Awal</span>
+              <span><%= formatRp(dpPaid) %></span>
+            </div>
+            <div class="admin-order-summary-row" style="color:#15803d;font-weight:600;">
+              <span>Pelunasan (Lunas)</span>
+              <span><%= formatRp(dpSettlementPaid) %></span>
+            </div>
+            <div class="admin-order-summary-row" style="color:#15803d;font-weight:700;">
+              <span>Sisa / Kurang</span>
+              <span>Rp 0 (LUNAS)</span>
+            </div>
+            <% if (o.dpSettledAt) { %>
+            <div class="admin-order-summary-row" style="color:var(--adm-muted);font-size:12px;">
+              <span>Waktu Pelunasan</span>
+              <span><%= formatDateTime(o.dpSettledAt) %></span>
+            </div>
+            <% } %>
+            <% } else if (isDpUnsettled) { %>
+            <div class="admin-order-summary-row" style="color:#1d4ed8;font-weight:600;margin-top:6px;">
+              <span>Nominal DP (Dibayar Awal)</span>
+              <span><%= formatRp(dpPaid) %></span>
+            </div>
+            <div class="admin-order-summary-row" style="color:#b45309;font-weight:600;">
+              <span>Sisa Pelunasan</span>
+              <span><%= formatRp(dpRemaining) %></span>
+            </div>
+            <% } %>
+          </div>
+        </section>
+
+        <section class="admin-card">
+          <h3 class="admin-card-title"><%= t('admin.shipping_address', 'Alamat Pengiriman') %></h3>
+          <div style="font-size:14px;line-height:1.6;color:var(--adm-ink-2);">
+            <p style="font-weight:600;color:var(--adm-ink);margin:0 0 4px 0;"><%= addr.recipientName || addr.name || '-' %></p>
+            <% if (addr.phone) { %><p style="margin:0 0 4px 0;"><%= addr.phone %></p><% } %>
+            <% if (addr.address || addr.addressLine) { %><p style="margin:0 0 4px 0;"><%= addr.address || addr.addressLine %></p><% } %>
+            <% if (addr.city || addr.province || addr.postalCode) { %>
+            <p style="margin:0;"><%= addr.city || '' %><%= addr.province ? ', ' + addr.province : '' %> <%= addr.postalCode || '' %></p>
+            <% } %>
+            <% if (addr.notes) { %>
+            <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--adm-surface-2);border:1px solid var(--adm-border);">
+              <span style="display:block;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--adm-muted);margin-bottom:2px;">Catatan Pembeli</span>
+              <span style="color:var(--adm-ink);"><%= addr.notes %></span>
+            </div>
+            <% } %>
+          </div>
+        </section>
+
+        <% if (o.paymentMethod === 'manual_transfer' || confirmations.length > 0) { %>
+        <section class="admin-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <h3 class="admin-card-title" style="margin:0;">Bukti Konfirmasi Transfer</h3>
+            <a href="/admin/payments/confirmations" class="btn btn-ghost btn-sm">Semua Konfirmasi &rarr;</a>
+          </div>
+
+          <% if (confirmations.length === 0) { %>
+          <div style="padding:14px;border-radius:10px;background:var(--adm-surface-2);border:1px dashed var(--adm-border);font-size:13.5px;color:var(--adm-muted);">
+            Pembeli belum mengunggah bukti transfer.
+          </div>
+          <% } else { %>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <% confirmations.forEach(function(pc) {
+              var pcStatus = pc.status || 'pending';
+              var pcBadgeCls = pcStatus === 'approved' ? 'admin-badge-completed' : (pcStatus === 'rejected' ? 'admin-badge-cancelled' : 'admin-badge-pending');
+              var pcStatusLabel = pcStatus === 'approved' ? 'Disetujui' : (pcStatus === 'rejected' ? 'Ditolak' : 'Menunggu Verifikasi');
+            %>
+            <div style="padding:14px;border-radius:12px;background:var(--adm-surface-2);border:1px solid var(--adm-border);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <span class="admin-badge <%= pcBadgeCls %>"><%= pcStatusLabel %></span>
+                <span class="admin-date"><%= formatDateTime(pc.createdAt) %></span>
+              </div>
+              <div class="admin-kv-list" style="margin-bottom:12px;">
+                <div class="admin-kv-row">
+                  <span style="color:var(--adm-muted);">Nama Pengirim</span>
+                  <strong style="color:var(--adm-ink);"><%= pc.senderName || '-' %></strong>
+                </div>
+                <div class="admin-kv-row">
+                  <span style="color:var(--adm-muted);">Bank Pengirim</span>
+                  <span style="color:var(--adm-ink);"><%= pc.senderBank || '-' %></span>
+                </div>
+                <div class="admin-kv-row">
+                  <span style="color:var(--adm-muted);">Nominal Transfer</span>
+                  <strong style="color:var(--adm-ink);"><%= formatRp(pc.transferAmount) %></strong>
+                </div>
+                <div class="admin-kv-row">
+                  <span style="color:var(--adm-muted);">Tanggal Transfer</span>
+                  <span style="color:var(--adm-ink);"><%= pc.transferDate ? new Date(pc.transferDate).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-' %></span>
+                </div>
+                <% if (pc.rejectionReason) { %>
+                <div class="admin-kv-row">
+                  <span style="color:#b91c1c;">Alasan Penolakan</span>
+                  <span style="color:#b91c1c;font-weight:600;"><%= pc.rejectionReason %></span>
+                </div>
+                <% } %>
+              </div>
+
+              <% if (pc.receiptUrl) { %>
+              <div style="margin-bottom:12px;">
+                <% if (isImageFile(pc.receiptUrl)) { %>
+                <a href="<%= pc.receiptUrl %>" target="_blank" rel="noopener noreferrer" style="display:inline-block;border-radius:10px;overflow:hidden;border:1px solid var(--adm-border);max-width:100%;">
+                  <img src="<%= pc.receiptUrl %>" alt="Bukti Transfer #<%= o.orderNumber || o.id %>" style="display:block;max-width:100%;max-height:260px;object-fit:contain;background:#fff;">
+                </a>
+                <div>
+                  <a href="<%= pc.receiptUrl %>" target="_blank" rel="noopener noreferrer" style="font-size:12.5px;color:var(--adm-accent);font-weight:600;">Buka Gambar Penuh &rarr;</a>
+                </div>
+                <% } else { %>
+                <a href="<%= pc.receiptUrl %>" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+                  Lihat / Unduh Dokumen Bukti Transfer
+                </a>
+                <% } %>
+              </div>
+              <% } %>
+
+              <% if (pcStatus === 'pending') { %>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px dashed var(--adm-border);">
+                <form action="/admin/payments/<%= pc.id %>/approve" method="post" style="margin:0;">
+                  <input type="hidden" name="redirectTo" value="/admin/orders/<%= o.id %>">
+                  <button type="submit" class="btn btn-primary btn-sm" style="background:#16a34a;border-color:#16a34a;">Setujui Pembayaran</button>
+                </form>
+                <form action="/admin/payments/<%= pc.id %>/reject" method="post" style="display:flex;gap:6px;flex-wrap:wrap;flex:1;margin:0;">
+                  <input type="hidden" name="redirectTo" value="/admin/orders/<%= o.id %>">
+                  <input type="text" name="reason" class="input input-sm" placeholder="Alasan penolakan (opsional)" style="flex:1;min-width:160px;">
+                  <button type="submit" class="btn btn-secondary btn-sm" style="color:#dc2626;border-color:#fecaca;">Tolak</button>
+                </form>
+              </div>
+              <% } %>
+            </div>
+            <% }); %>
+          </div>
+          <% } %>
+        </section>
+        <% } %>
+      </div>
+
+      <div>
+        <section class="admin-card">
+          <h3 class="admin-card-title"><%= t('admin.update_status', 'Perbarui Status') %></h3>
+          <form id="adminOrderStatusForm" action="/admin/orders/<%= o.id %>/status" method="post">
+            <input type="hidden" name="settleDp" id="settleDpInput" value="0">
+            <div class="form-group mb-4">
+              <label for="status" class="form-label"><%= t('admin.order_status', 'Status Pesanan') %></label>
+              <select id="status" name="status" class="select">
+                <% statuses.forEach(function(s) { %>
+                <option value="<%= s %>" <%= o.status === s ? 'selected' : '' %>><%= t('admin.' + s, s.replace(/_/g, ' ')) %></option>
+                <% }); %>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" style="width:100%;"><%= t('admin.update_status', 'Perbarui Status') %></button>
+          </form>
+          <% if (isDpUnsettled) { %>
+          <div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--adm-border);">
+            <button type="button" id="openSettleOnlyModalBtn" class="btn btn-secondary btn-sm" style="width:100%;background:#ecfdf5;color:#15803d;border:1px solid #86efac;">
+              Konfirmasi Pelunasan DP (Lunas)
+            </button>
+          </div>
+          <% } %>
+        </section>
+
+        <section class="admin-card">
+          <h3 class="admin-card-title"><%= t('admin.tracking', 'Resi Pengiriman') %></h3>
+          <form action="/admin/orders/<%= o.id %>/tracking" method="post">
+            <div class="form-group mb-4">
+              <label for="trackingNumber" class="form-label"><%= t('admin.tracking_number', 'Nomor Resi') %></label>
+              <input type="text" id="trackingNumber" name="trackingNumber" class="input" value="<%= o.trackingNumber || '' %>" placeholder="<%= t('admin.tracking_ph', 'Masukkan nomor resi') %>">
+            </div>
+            <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;"><%= t('admin.save_tracking', 'Simpan Resi') %></button>
+          </form>
+        </section>
+
+        <section class="admin-card">
+          <h3 class="admin-card-title"><%= t('admin.order_info', 'Info Pesanan') %></h3>
+          <div class="admin-kv-list">
+            <div class="admin-kv-row">
+              <span style="color:var(--adm-muted);"><%= t('admin.payment_method', 'Pembayaran') %></span>
+              <span class="admin-badge <%= o.paymentMethod === 'xendit' ? 'admin-badge-processing' : 'admin-badge-completed' %>"><%= payLabel %></span>
+            </div>
+            <div class="admin-kv-row">
+              <span style="color:var(--adm-muted);"><%= t('admin.currency_label', 'Mata Uang') %></span>
+              <strong style="color:var(--adm-ink);"><%= o.currency || 'IDR' %></strong>
+            </div>
+            <div class="admin-kv-row">
+              <span style="color:var(--adm-muted);"><%= t('admin.courier', 'Kurir / Metode') %></span>
+              <span style="color:var(--adm-ink);text-align:right;"><%= o.courier || '-' %> <%= o.courierService || '' %></span>
+            </div>
+            <div class="admin-kv-row">
+              <span style="color:var(--adm-muted);"><%= t('admin.expires', 'Kedaluwarsa') %></span>
+              <span class="admin-date"><%= formatDateTime(o.expiresAt) %></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="admin-card">
+          <h3 class="admin-card-title"><%= t('admin.customer', 'Pelanggan') %></h3>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="admin-user-avatar" style="width:42px;height:42px;flex-shrink:0;"><%= o.customerName ? o.customerName.charAt(0).toUpperCase() : 'G' %></div>
+            <div style="min-width:0;">
+              <p style="font-weight:600;color:var(--adm-ink);margin:0 0 2px 0;"><%= o.customerName || t('admin.guest_checkout', 'Guest Checkout') %></p>
+              <% if (o.customerEmail) { %>
+              <p style="font-size:12.5px;color:var(--adm-muted);margin:0;word-break:break-word;"><%= o.customerEmail %></p>
+              <% } %>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<%
+  var stAdmin = typeof storeInfo !== 'undefined' ? storeInfo : { name: 'OpenUMKM', phone: '', address: '' };
+  var adminReceiptPayload = {
+    type: 'order',
+    number: o.orderNumber || o.id || '',
+    date: o.createdAt || '',
+    statusLabel: t('admin.' + (o.status || 'pending'), (o.status || 'pending').replace(/_/g, ' ')),
+    customerName: addr.recipientName || addr.name || o.customerName || 'Guest',
+    customerPhone: addr.phone || '',
+    paymentLabel: payLabel,
+    courierLabel: o.courier === 'pickup' ? (o.courierService || 'Ambil di Toko / Outlet') : ((o.courier || '') + (o.courierService ? ' - ' + o.courierService : '')),
+    items: items.map(function(it) {
+      var q = Number(it.qty || it.quantity || 1);
+      var p = Number(it.price || 0);
+      return {
+        name: it.name || '-',
+        variant: it.variant || '',
+        qty: q,
+        price: p,
+        originalPrice: it.originalPrice ? Number(it.originalPrice) : null,
+        isFlashSale: Boolean(it.isFlashSale),
+        flashSaleEvent: it.flashSaleEvent || '',
+        discountPercent: Number(it.discountPercent || 0),
+        subtotal: Number(it.subtotal != null ? it.subtotal : p * q)
+      };
+    }),
+    subtotal: Number(o.subtotal || 0),
+    taxTotal: Number(o.taxTotal || 0),
+    shippingCost: Number(o.shippingCost || 0),
+    discountAmount: Number(o.discountAmount || 0),
+    total: Number(o.total || 0),
+    isDp: Boolean(o.isDp && Number(o.dpAmount || 0) > 0),
+    dpSettled: Boolean(o.dpSettled),
+    dpAmount: Number(o.dpAmount || 0),
+    remainingAmount: Number(o.remainingAmount || 0),
+    discountSaveUrl: '/api/admin/orders/' + encodeURIComponent(o.id || '') + '/discount',
+    pdfUrl: '/invoice/order/' + encodeURIComponent(o.id || '') + '/pdf',
+    store: { name: stAdmin.name || 'OpenUMKM', phone: stAdmin.phone || '', address: stAdmin.address || '' }
+  };
+%>
+<% if (isDpUnsettled) { %>
+<form id="settleOnlyDpForm" action="/admin/orders/<%= o.id %>/settle-dp" method="post" style="display:none;"></form>
+<div id="dpSettleModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,0.55);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;">
+  <div style="width:100%;max-width:460px;background:var(--adm-surface,#ffffff);color:var(--adm-ink,#0f172a);border:1px solid var(--adm-border,#e2e8f0);border-radius:14px;box-shadow:0 20px 45px rgba(15,23,42,0.22);overflow:hidden;">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--adm-border,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <h3 style="margin:0;font-size:16px;font-weight:700;">Konfirmasi Pelunasan DP</h3>
+      <button type="button" id="closeDpSettleModalBtn" style="background:none;border:none;font-size:20px;line-height:1;cursor:pointer;color:var(--adm-muted,#64748b);">&times;</button>
+    </div>
+    <div style="padding:18px 20px;font-size:14px;line-height:1.55;">
+      <p style="margin:0 0 12px 0;color:var(--adm-ink-2,#334155);">
+        Pesanan <strong>#<%= o.orderNumber || o.id %></strong> menggunakan metode <strong>DP (Uang Muka)</strong> dan masih memiliki sisa pelunasan. Pastikan sisa pembayaran sudah diterima sebelum menandai lunas.
+      </p>
+      <div style="background:var(--adm-surface-2,#f8fafc);border:1px solid var(--adm-border,#e2e8f0);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;gap:12px;">
+          <span style="color:var(--adm-muted,#64748b);">Total Harga Produk</span>
+          <strong><%= formatRp(dpProductNet) %></strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:12px;color:#1d4ed8;">
+          <span>DP Awal (Sudah Dibayar)</span>
+          <strong><%= formatRp(dpPaid) %></strong>
+        </div>
+        <% if (Number(o.shippingCost || 0) > 0) { %>
+        <div style="display:flex;justify-content:space-between;gap:12px;">
+          <span style="color:var(--adm-muted,#64748b);">Ongkir (Terpisah)</span>
+          <span><%= formatRp(o.shippingCost) %></span>
+        </div>
+        <% } %>
+        <div style="border-top:1px dashed var(--adm-border,#cbd5e1);padding-top:8px;display:flex;justify-content:space-between;gap:12px;color:#b45309;font-size:15px;">
+          <strong>Sisa Pelunasan yang Diterima</strong>
+          <strong><%= formatRp(dpRemaining) %></strong>
+        </div>
+      </div>
+      <p style="margin:0;font-size:12.5px;color:var(--adm-muted,#64748b);">
+        Setelah dikonfirmasi, status pembayaran pada invoice menjadi <strong>LUNAS</strong> dan nilai penuh pesanan akan tercatat di laporan pendapatan.
+      </p>
+    </div>
+    <div style="padding:14px 20px;border-top:1px solid var(--adm-border,#e2e8f0);display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+      <button type="button" id="cancelDpSettleModalBtn" class="btn btn-secondary btn-sm">Batal</button>
+      <button type="button" id="confirmDpSettleBtn" class="btn btn-primary btn-sm" style="background:#15803d;border-color:#15803d;">Konfirmasi Lunas &amp; Selesaikan Pesanan</button>
+    </div>
+  </div>
+</div>
+<% } %>
+<script type="application/json" id="receiptPayloadData"><%- JSON.stringify(adminReceiptPayload).replace(/</g, '\\u003c') %></script>
+<%- include('../partials/receipt-modal') %>
+<script>
+document.querySelectorAll('[data-open-receipt-modal]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var el = document.getElementById('receiptPayloadData');
+    if (el && window.OpenUMKMPrinter) {
+      window.OpenUMKMPrinter.openModal(JSON.parse(el.textContent));
+    }
+  });
+});
+
+(function() {
+  var isDpUnsettled = <%= isDpUnsettled ? 'true' : 'false' %>;
+  if (!isDpUnsettled) return;
+
+  var statusForm = document.getElementById('adminOrderStatusForm');
+  var statusSelect = document.getElementById('status');
+  var settleDpInput = document.getElementById('settleDpInput');
+  var settleOnlyForm = document.getElementById('settleOnlyDpForm');
+  var modal = document.getElementById('dpSettleModal');
+  var confirmBtn = document.getElementById('confirmDpSettleBtn');
+  var closeBtn = document.getElementById('closeDpSettleModalBtn');
+  var cancelBtn = document.getElementById('cancelDpSettleModalBtn');
+  var openSettleOnlyBtn = document.getElementById('openSettleOnlyModalBtn');
+  var modalMode = 'complete-order';
+
+  function openModal(mode) {
+    modalMode = mode || 'complete-order';
+    if (confirmBtn) {
+      confirmBtn.textContent = modalMode === 'settle-only'
+        ? 'Konfirmasi Pelunasan (Lunas)'
+        : 'Konfirmasi Lunas & Selesaikan Pesanan';
+    }
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function closeModal() {
+    if (modal) modal.style.display = 'none';
+  }
+
+  if (statusForm && statusSelect && settleDpInput) {
+    statusForm.addEventListener('submit', function(e) {
+      if (statusSelect.value === 'completed' && settleDpInput.value !== '1') {
+        e.preventDefault();
+        openModal('complete-order');
+      }
+    });
+  }
+
+  if (openSettleOnlyBtn) {
+    openSettleOnlyBtn.addEventListener('click', function() {
+      openModal('settle-only');
+    });
+  }
+
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', function() {
+      if (modalMode === 'settle-only') {
+        if (settleOnlyForm) settleOnlyForm.submit();
+        return;
+      }
+      if (settleDpInput && statusForm) {
+        settleDpInput.value = '1';
+        statusForm.submit();
+      }
+    });
+  }
+
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+  if (modal) {
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) closeModal();
+    });
+  }
+})();
+</script>
+</body>
+</html>

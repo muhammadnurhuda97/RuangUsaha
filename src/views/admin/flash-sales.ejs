@@ -1,0 +1,140 @@
+<%# Admin Flash Sales List Page %>
+<%
+function formatRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
+}
+function formatDateTime(dt) {
+  if (!dt) return '-';
+  var d = new Date(dt);
+  if (isNaN(d.getTime())) return '-';
+  return d.toLocaleString('id-ID', {
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
+}
+var list = typeof sales !== 'undefined' && Array.isArray(sales) ? sales : [];
+var statusLabels = {
+  active: { text: 'Sedang Berlangsung', bg: '#dcfce7', color: '#166534' },
+  scheduled: { text: 'Terjadwal', bg: '#dbeafe', color: '#1e40af' },
+  ended: { text: 'Berakhir', bg: '#f1f5f9', color: '#475569' },
+  inactive: { text: 'Nonaktif', bg: '#fee2e2', color: '#991b1b' }
+};
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : 'Flash Sale — Admin' }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: typeof userName !== 'undefined' ? userName : 'Admin', adminPage: 'flash-sales' }) %>
+
+  <main class="dashboard-main">
+    <div class="admin-topbar">
+      <div class="admin-topbar-left">
+        <h1 class="admin-page-title">Flash Sale</h1>
+        <p class="admin-page-subtitle">Atur event Flash Sale berdasarkan jadwal tanggal &amp; pilih produk yang mendapat harga promo otomatis.</p>
+      </div>
+      <div class="admin-topbar-actions">
+        <a href="/admin/flash-sales/new" class="btn btn-primary btn-sm">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          Buat Event Flash Sale
+        </a>
+      </div>
+    </div>
+
+    <% if (typeof saved !== 'undefined' && saved) { %>
+    <div style="background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:12px 16px;border-radius:10px;margin-bottom:16px;font-size:14px;">
+      Pengaturan Flash Sale berhasil disimpan.
+    </div>
+    <% } %>
+    <% if (typeof deleted !== 'undefined' && deleted) { %>
+    <div style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 16px;border-radius:10px;margin-bottom:16px;font-size:14px;">
+      Event Flash Sale telah dihapus.
+    </div>
+    <% } %>
+    <% if (typeof error !== 'undefined' && error) { %>
+    <div style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:12px 16px;border-radius:10px;margin-bottom:16px;font-size:14px;">
+      <%= error %>
+    </div>
+    <% } %>
+
+    <div class="dashboard-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Nama Event</th>
+            <th>Periode Jadwal</th>
+            <th>Diskon Default</th>
+            <th>Produk</th>
+            <th>Status</th>
+            <th style="text-align:right;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (list.length === 0) { %>
+          <tr>
+            <td colspan="6" style="text-align:center;padding:42px 20px;color:var(--color-text-muted);">
+              Belum ada event Flash Sale. Klik <strong>Buat Event Flash Sale</strong> untuk memulai promo terjadwal.
+            </td>
+          </tr>
+          <% } else { %>
+            <% list.forEach(function(sale) {
+              var badge = statusLabels[sale.status] || statusLabels.inactive;
+            %>
+            <tr>
+              <td>
+                <div style="font-weight:600;color:var(--color-text);"><%= sale.name %></div>
+                <% if (sale.description) { %>
+                <div style="font-size:12px;color:var(--color-text-muted);margin-top:2px;"><%= sale.description %></div>
+                <% } %>
+              </td>
+              <td style="font-size:13px;">
+                <div><strong>Mulai:</strong> <%= formatDateTime(sale.startsAt) %></div>
+                <div style="color:var(--color-text-muted);"><strong>Selesai:</strong> <%= formatDateTime(sale.endsAt) %></div>
+              </td>
+              <td>
+                <span style="font-weight:600;color:#dc2626;">
+                  <%= sale.discountType === 'fixed' ? ('Potongan ' + formatRp(sale.discountValue)) : ('Diskon ' + sale.discountValue + '%') %>
+                </span>
+              </td>
+              <td>
+                <span style="font-weight:600;"><%= sale.productCount %></span> produk
+              </td>
+              <td>
+                <span style="display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:<%= badge.bg %>;color:<%= badge.color %>;">
+                  <%= badge.text %>
+                </span>
+              </td>
+              <td style="text-align:right;">
+                <div style="display:inline-flex;gap:8px;align-items:center;justify-content:flex-end;">
+                  <a href="/admin/flash-sales/<%= sale.id %>/edit" class="btn btn-secondary btn-sm">Edit</a>
+                  <form action="/admin/flash-sales/<%= sale.id %>/toggle" method="post" style="display:inline;">
+                    <button type="submit" class="btn btn-ghost btn-sm" style="border:1px solid var(--color-border);">
+                      <%= sale.isActive ? 'Nonaktifkan' : 'Aktifkan' %>
+                    </button>
+                  </form>
+                  <form action="/admin/flash-sales/<%= sale.id %>/delete" method="post" style="display:inline;" onsubmit="return confirm('Hapus event Flash Sale ini?');">
+                    <button type="submit" class="btn btn-ghost btn-sm" style="color:#dc2626;border:1px solid #fecaca;">Hapus</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            <% }); %>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<script>
+(function() {
+  var m = document.cookie.match(new RegExp('(^| )_csrf=([^;]+)'));
+  if (!m) return;
+  document.querySelectorAll('form[method="post"]').forEach(function(form) {
+    if (form.querySelector('input[name="_csrf"]')) return;
+    var i = document.createElement('input');
+    i.type = 'hidden'; i.name = '_csrf'; i.value = m[2];
+    form.appendChild(i);
+  });
+})();
+</script>
+</body>
+</html>

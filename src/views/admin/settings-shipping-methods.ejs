@@ -1,0 +1,175 @@
+<%# Admin Settings: Custom Shipping Methods %>
+<%
+var methods = typeof shippingMethods !== 'undefined' ? shippingMethods : [];
+function formatRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
+}
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : t('admin.shipping_methods') }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: typeof userName !== 'undefined' ? userName : 'Admin', adminPage: 'settings' }) %>
+
+  <main class="dashboard-main">
+    <div class="dashboard-header">
+      <div>
+        <h2><%= t('admin.custom_shipping_title', 'Custom Shipping Methods') %></h2>
+        <p style="color: var(--color-text-secondary); margin-bottom: 0;"><%= t('admin.custom_shipping_subtitle', 'Create your own shipping methods with fixed or free rates.') %></p>
+      </div>
+    </div>
+
+    <%- include('./partials/settings-nav', { settingsActive: 'shipping_methods' }) %>
+
+    <%
+      var dc = typeof distanceConfig !== 'undefined' && distanceConfig ? distanceConfig : { enabled: false, name: 'Kurir Toko', baseKm: '3', baseCost: '5000', perKmCost: '2000', maxRadiusKm: '15', hasStoreCoords: false };
+    %>
+    <div class="admin-card mb-6">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <h3 class="admin-card-title" style="margin:0;">Kurir Toko Berbasis Jarak (Per Km — OSRM)</h3>
+          <p style="color: var(--color-text-secondary); margin:4px 0 0 0;font-size:13.5px;">Hitung ongkos kirim otomatis dari titik lokasi outlet ke alamat pembeli.</p>
+        </div>
+        <span class="badge <%= dc.enabled ? 'badge-success' : 'badge-neutral' %>"><%= dc.enabled ? 'Aktif' : 'Nonaktif' %></span>
+      </div>
+      <% if (!dc.hasStoreCoords) { %>
+      <div style="padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:13px;margin-bottom:14px;">
+        Titik koordinat outlet toko belum diatur. <a href="/admin/settings#store" style="font-weight:700;text-decoration:underline;color:#92400e;">Atur Titik Lokasi Outlet di sini</a> agar jarak bisa dihitung.
+      </div>
+      <% } %>
+      <form action="/admin/settings/shipping-methods/distance-config" method="post">
+        <div class="form-group mb-4">
+          <label class="checkbox-group" for="localDeliveryEnabled">
+            <input type="checkbox" id="localDeliveryEnabled" name="localDeliveryEnabled" value="1" class="checkbox" <%= dc.enabled ? 'checked' : '' %>>
+            <span class="checkbox-label">Aktifkan Kurir Toko Berbasis Jarak (Per Km)</span>
+          </label>
+        </div>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-4);">
+          <div class="form-group">
+            <label for="localDeliveryName" class="form-label">Nama Layanan</label>
+            <input type="text" id="localDeliveryName" name="localDeliveryName" class="input" value="<%= dc.name %>" placeholder="Kurir Toko">
+          </div>
+          <div class="form-group">
+            <label for="localDeliveryBaseKm" class="form-label">Jarak Dasar (km)</label>
+            <input type="number" id="localDeliveryBaseKm" name="localDeliveryBaseKm" class="input" min="0" step="0.5" value="<%= dc.baseKm %>">
+          </div>
+          <div class="form-group">
+            <label for="localDeliveryBaseCost" class="form-label">Tarif Dasar (Rp)</label>
+            <input type="number" id="localDeliveryBaseCost" name="localDeliveryBaseCost" class="input" min="0" step="500" value="<%= dc.baseCost %>">
+          </div>
+          <div class="form-group">
+            <label for="localDeliveryPerKm" class="form-label">Tarif per Km Berikutnya (Rp)</label>
+            <input type="number" id="localDeliveryPerKm" name="localDeliveryPerKm" class="input" min="0" step="500" value="<%= dc.perKmCost %>">
+          </div>
+          <div class="form-group">
+            <label for="localDeliveryMaxKm" class="form-label">Radius Maksimal (km)</label>
+            <input type="number" id="localDeliveryMaxKm" name="localDeliveryMaxKm" class="input" min="1" step="1" value="<%= dc.maxRadiusKm %>">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Simpan Pengaturan Jarak</button>
+      </form>
+    </div>
+
+    <div class="admin-card mb-6">
+      <h3 class="admin-card-title"><%= t('admin.add_shipping_method', 'Add Shipping Method') %></h3>
+      <form action="/admin/settings/shipping-methods" method="post">
+        <div class="admin-form-row-shipping">
+          <div class="form-group">
+            <label for="smName" class="form-label form-label-required"><%= t('admin.sm_name', 'Name') %></label>
+            <input type="text" id="smName" name="name" class="input" required placeholder="<%= t('admin.sm_name_ph', 'e.g. Free Shipping') %>">
+          </div>
+          <div class="form-group">
+            <label for="smCost" class="form-label form-label-required"><%= t('admin.sm_cost', 'Cost (IDR)') %></label>
+            <input type="number" id="smCost" name="cost" class="input" required min="0" placeholder="<%= t('admin.sm_cost_ph', '0 = free') %>">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="smDesc" class="form-label"><%= t('admin.sm_desc', 'Description') %></label>
+          <input type="text" id="smDesc" name="description" class="input" placeholder="<%= t('admin.sm_desc_ph', 'e.g. Delivery within 3-5 business days') %>">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm"><%= t('admin.add_method', 'Add Method') %></button>
+      </form>
+    </div>
+
+    <% if (methods.length > 0) { %>
+    <div class="dashboard-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th><%= t('admin.sm_name', 'Name') %></th>
+            <th><%= t('admin.sm_cost_header', 'Cost') %></th>
+            <th><%= t('admin.sm_desc', 'Description') %></th>
+            <th><%= t('admin.status') %></th>
+            <th><span class="sr-only"><%= t('admin.actions') %></span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% methods.forEach(function(m) { %>
+          <tr id="sm-row-<%= m.id %>">
+            <td><strong><%= m.name %></strong></td>
+            <td style="font: 600 14px/1.3 var(--font-family);"><%= m.cost === 0 ? t('admin.free', 'Free') : formatRp(m.cost) %></td>
+            <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><%= m.description || '' %></td>
+            <td>
+              <% if (m.isActive) { %>
+              <span class="badge badge-success"><%= t('admin.product_active') %></span>
+              <% } else { %>
+              <span class="badge badge-neutral"><%= t('admin.product_inactive') %></span>
+              <% } %>
+            </td>
+            <td>
+              <div class="flex items-center gap-1">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="toggleEditSM('<%= m.id %>')" title="<%= t('admin.edit') %>">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                </button>
+                <form action="/admin/settings/shipping-methods/<%= m.id %>/toggle" method="post" style="display:inline;">
+                  <button type="submit" class="btn btn-ghost btn-sm" title="<%= t('admin.toggle_active', 'Toggle active') %>">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </form>
+                <form action="/admin/settings/shipping-methods/<%= m.id %>/delete" method="post" style="display:inline;" onsubmit="return confirm('<%= t('admin.delete_sm_confirm', 'Delete this shipping method?') %>');">
+                  <button type="submit" class="btn btn-ghost btn-sm" style="color: var(--color-danger);" title="<%= t('admin.delete') %>">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          <tr id="sm-edit-<%= m.id %>" style="display:none;">
+            <td colspan="5">
+              <form action="/admin/settings/shipping-methods/<%= m.id %>" method="post" class="flex items-center gap-3 flex-wrap" style="padding: var(--space-2) 0;">
+                <input type="text" name="name" value="<%= m.name %>" class="input input-sm" required style="width:160px;">
+                <input type="number" name="cost" value="<%= m.cost %>" class="input input-sm" required min="0" style="width:100px;">
+                <input type="text" name="description" value="<%= m.description || '' %>" class="input input-sm" style="width:200px;">
+                <button type="submit" class="btn btn-primary btn-sm"><%= t('admin.save') %></button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="toggleEditSM('<%= m.id %>')"><%= t('admin.cancel') %></button>
+              </form>
+            </td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <% } else { %>
+    <div class="dashboard-table-wrap">
+      <div class="empty-state">
+        <h3><%= t('admin.no_shipping_methods', 'No shipping methods') %></h3>
+        <p><%= t('admin.no_shipping_methods_hint', 'Add a custom shipping method above.') %></p>
+      </div>
+    </div>
+    <% } %>
+  </main>
+</div>
+</body>
+</html>
+<script>
+function toggleEditSM(id) {
+  var editRow = document.getElementById('sm-edit-' + id);
+  var row = document.getElementById('sm-row-' + id);
+  if (editRow.style.display === 'none' || editRow.style.display === '') {
+    editRow.style.display = '';
+    row.style.display = 'none';
+  } else {
+    editRow.style.display = 'none';
+    row.style.display = '';
+  }
+}
+</script>

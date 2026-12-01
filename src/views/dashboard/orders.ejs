@@ -1,0 +1,65 @@
+<% const userNameVal = typeof userName !== 'undefined' ? userName : 'Customer'; %>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : t('dashboard.my_orders') }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: userNameVal, dashboardPage: 'orders' }) %>
+
+  <main class="dashboard-main">
+    <div class="dashboard-header">
+      <h2><%= t('dashboard.my_orders') %></h2>
+    </div>
+
+    <% if (typeof orders !== 'undefined' && orders && orders.length > 0) { %>
+    <div class="dashboard-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th><%= t('dashboard.order_number') %></th>
+            <th><%= t('dashboard.date') %></th>
+            <th><%= t('dashboard.status') %></th>
+            <th><%= t('dashboard.total') %></th>
+            <th><%= t('dashboard.items') %></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% orders.forEach(function(order) { %>
+          <tr>
+            <td><strong>#<%= order.orderNumber || order.id %></strong></td>
+            <td><%= order.createdAt ? new Date(order.createdAt).toLocaleDateString(currentLang === 'id' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '—' %></td>
+            <td>
+              <span class="status <%= 'status-' + ((order.status || '').toLowerCase()) %>"><%= t('admin.' + (order.status || 'pending'), order.status || 'Pending') %></span>
+            </td>
+            <td class="amount">Rp <%= order.total ? order.total.toLocaleString('id-ID') : '0' %></td>
+            <td><%= order.itemCount || order.items ? (order.items.length || 1) : 0 %></td>
+            <td>
+              <div class="flex items-center gap-3">
+                <a href="/dashboard/orders/<%= order.id %>" style="color: var(--color-primary); font: var(--font-label-sm); font-weight: 600;"><%= t('dashboard.view_detail') %></a>
+                <% if (order.status === 'pending' || order.status === 'waiting_confirmation') { %>
+                <form method="post" action="/dashboard/orders/<%= order.id %>/cancel" style="display:inline;" onsubmit="return confirm('Batalkan pesanan #<%= order.orderNumber || order.id %>?');">
+                  <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                  <button type="submit" style="background:none;border:none;padding:0;color:#dc2626;font:var(--font-label-sm);font-weight:600;cursor:pointer;">Batalkan</button>
+                </form>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <% } else { %>
+    <div class="dashboard-table-wrap">
+      <div class="empty-state">
+        <div class="empty-state-icon">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <h3><%= t('dashboard.no_orders') %></h3>
+        <p><%= t('dashboard.no_orders_long', "You haven't placed any orders yet. Start shopping and your orders will appear here.") %></p>
+      </div>
+    </div>
+    <% } %>
+  </main>
+</div>
+</body>
+</html>

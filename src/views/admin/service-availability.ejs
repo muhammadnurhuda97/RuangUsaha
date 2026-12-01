@@ -1,0 +1,326 @@
+<%# Admin Service Availability / Block Hours Page %>
+<%
+var openTimeSafe = typeof operatingOpenTime !== 'undefined' && operatingOpenTime ? operatingOpenTime : '09:00';
+var closeTimeSafe = typeof operatingCloseTime !== 'undefined' && operatingCloseTime ? operatingCloseTime : '16:00';
+var slotsSafe = typeof timeSlots !== 'undefined' && Array.isArray(timeSlots) ? timeSlots : ['09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00'];
+var defaultRangeEndSafe = slotsSafe[Math.min(3, Math.max(0, slotsSafe.length - 1))] || closeTimeSafe;
+var todaySafe = typeof todayIso !== 'undefined' ? todayIso : new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+var selDate = typeof selectedDate !== 'undefined' && selectedDate ? selectedDate : todaySafe;
+var bMap = typeof blockedMap !== 'undefined' && blockedMap ? blockedMap : {};
+var bEntries = typeof blockedEntries !== 'undefined' && Array.isArray(blockedEntries) ? blockedEntries : [];
+var isSaved = typeof saved !== 'undefined' && Boolean(saved);
+var errMsg = typeof error !== 'undefined' ? error : null;
+
+function fmtDateId(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '-';
+  var p = iso.split('-');
+  return p[2] + '/' + p[1] + '/' + p[0];
+}
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : 'Atur Jadwal Tersedia Service — Admin' }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: typeof userName !== 'undefined' ? userName : 'Admin', adminPage: 'services' }) %>
+
+  <main class="dashboard-main">
+    <div class="admin-topbar">
+      <div class="admin-topbar-left">
+        <div class="flex items-center gap-3">
+          <a href="/admin/services?tab=booking" class="admin-back-btn" title="Kembali ke Service">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          </a>
+          <div>
+            <h1 class="admin-page-title">Atur Ketersediaan &amp; Blokir Jam Service</h1>
+            <p class="admin-page-subtitle">Tutup jam atau rentang waktu tertentu per tanggal agar tidak dapat dibooking pelanggan (Patokan jam operasional: <strong><%= openTimeSafe %>–<%= closeTimeSafe %> WIB</strong>).</p>
+          </div>
+        </div>
+      </div>
+      <div class="admin-topbar-actions">
+        <a href="/admin/settings" class="btn btn-secondary btn-sm">Ubah Jam Operasional Toko</a>
+      </div>
+    </div>
+
+    <% if (isSaved) { %>
+    <div class="admin-alert mb-6" style="background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;">
+      <span>Pengaturan ketersediaan jadwal service berhasil disimpan.</span>
+    </div>
+    <% } %>
+    <% if (errMsg === 'invalid_date') { %>
+    <div class="admin-alert admin-alert-danger mb-6">
+      <span>Tanggal tidak valid. Silakan pilih tanggal dengan benar.</span>
+    </div>
+    <% } %>
+
+    <div class="grid" style="gap:var(--space-6);align-items:start;">
+      <div class="col-7">
+        <form action="/admin/services/availability" method="post" class="admin-card" id="availabilityForm">
+          <input type="hidden" name="slotsJson" id="slotsJsonInput" value="[]">
+          <input type="hidden" name="rangesJson" id="rangesJsonInput" value="[]">
+
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+            <div class="form-group" style="margin:0;min-width:210px;flex:1;">
+              <label for="availDateInput" class="form-label form-label-required">Pilih Tanggal</label>
+              <input type="date" id="availDateInput" name="date" class="input" required value="<%= selDate %>">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btnCloseAllDay" class="btn btn-secondary btn-sm">Tutup Seharian</button>
+              <button type="button" id="btnOpenAllDay" class="btn btn-ghost btn-sm">Buka Semua</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom:18px;">
+            <div class="form-label" style="margin-bottom:6px;">Klik Jam Operasional (Tersedia &harr; Tidak Tersedia)</div>
+            <p style="margin:0 0 10px;font-size:12.5px;color:var(--color-text-secondary);">Hijau = bisa dibooking pelanggan, Merah = ditutup/tidak tersedia.</p>
+            <div id="availSlotGrid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(118px, 1fr));gap:8px;"></div>
+          </div>
+
+          <div style="padding:14px;border-radius:10px;border:1px solid var(--adm-border, #e2e8f0);background:#f8fafc;margin-bottom:18px;">
+            <div class="form-label" style="margin-bottom:6px;">Atau Blokir Rentang Jam Sekaligus</div>
+            <p style="margin:0 0 10px;font-size:12px;color:var(--color-text-secondary);">Mengikuti jam operasional toko (<strong><%= openTimeSafe %> – <%= closeTimeSafe %> WIB</strong>). Contoh: <code><%= openTimeSafe %></code> sampai <code><%= defaultRangeEndSafe %></code>.</p>
+            <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+              <div class="form-group" style="margin:0;flex:1;min-width:120px;">
+                <label for="rangeStartInput" class="form-label" style="font-size:12px;">Dari Jam</label>
+                <input type="time" id="rangeStartInput" class="input" min="<%= openTimeSafe %>" max="<%= closeTimeSafe %>" value="<%= openTimeSafe %>">
+              </div>
+              <div class="form-group" style="margin:0;flex:1;min-width:120px;">
+                <label for="rangeEndInput" class="form-label" style="font-size:12px;">Sampai Jam</label>
+                <input type="time" id="rangeEndInput" class="input" min="<%= openTimeSafe %>" max="<%= closeTimeSafe %>" value="<%= defaultRangeEndSafe %>">
+              </div>
+              <button type="button" id="btnAddRange" class="btn btn-secondary btn-sm" style="min-height:40px;">+ Blokir Rentang</button>
+            </div>
+            <div id="availRangesList" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"></div>
+          </div>
+
+          <div class="form-group mb-5">
+            <label for="availNoteInput" class="form-label">Catatan Internal Admin (Opsional)</label>
+            <input type="text" id="availNoteInput" name="note" class="input" placeholder="Contoh: Teknisi kunjungan proyek luar kota">
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;">
+            <a href="/admin/services?tab=booking" class="btn btn-secondary">Kembali</a>
+            <button type="submit" class="btn btn-primary">Simpan Jadwal Tanggal Ini</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="col-5">
+        <div class="admin-card">
+          <h3 class="admin-card-title">Daftar Tanggal dengan Jam Diblokir</h3>
+          <% if (bEntries.length > 0) { %>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <% bEntries.forEach(function(entry) { %>
+            <div style="padding:12px;border:1px solid var(--adm-border, #e2e8f0);border-radius:10px;background:#fff;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                <strong style="font-size:14px;"><%= fmtDateId(entry.date) %></strong>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn btn-secondary btn-sm btn-edit-avail" data-date="<%= entry.date %>">Edit</button>
+                  <form action="/admin/services/availability/delete" method="post" style="margin:0;" onsubmit="return confirm('Hapus blokir jadwal untuk tanggal <%= fmtDateId(entry.date) %>?');">
+                    <input type="hidden" name="date" value="<%= entry.date %>">
+                    <button type="submit" class="btn btn-ghost btn-sm" style="color:#b91c1c;">Hapus</button>
+                  </form>
+                </div>
+              </div>
+              <% if (entry.ranges && entry.ranges.length > 0) { %>
+              <div style="font-size:12.5px;color:#334155;margin-bottom:4px;">
+                <strong>Rentang:</strong>
+                <%= entry.ranges.map(function(r) { return r.start + '–' + r.end; }).join(', ') %> WIB
+              </div>
+              <% } %>
+              <% if (entry.slots && entry.slots.length > 0) { %>
+              <div style="font-size:12.5px;color:#334155;margin-bottom:4px;">
+                <strong>Slot:</strong> <%= entry.slots.join(', ') %> WIB
+              </div>
+              <% } %>
+              <% if (entry.note) { %>
+              <div style="font-size:12px;color:#64748b;">Catatan: <%= entry.note %></div>
+              <% } %>
+            </div>
+            <% }); %>
+          </div>
+          <% } else { %>
+          <div class="admin-empty-state">
+            <h4>Belum ada jam yang diblokir</h4>
+            <p>Semua jam operasional pada setiap tanggal saat ini terbuka untuk booking pelanggan.</p>
+          </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function() {
+  var timeSlots = <%- JSON.stringify(slotsSafe) %>;
+  var blockedMap = <%- JSON.stringify(bMap) %>;
+  var dateInput = document.getElementById('availDateInput');
+  var slotGrid = document.getElementById('availSlotGrid');
+  var rangesList = document.getElementById('availRangesList');
+  var rangeStart = document.getElementById('rangeStartInput');
+  var rangeEnd = document.getElementById('rangeEndInput');
+  var noteInput = document.getElementById('availNoteInput');
+  var slotsJsonInput = document.getElementById('slotsJsonInput');
+  var rangesJsonInput = document.getElementById('rangesJsonInput');
+  var form = document.getElementById('availabilityForm');
+
+  var currentSlots = [];
+  var currentRanges = [];
+
+  function toMin(hhmm) {
+    var m = String(hhmm || '').match(/^(\d{2}):(\d{2})$/);
+    return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null;
+  }
+
+  function isCoveredByRange(hhmm) {
+    var val = toMin(hhmm);
+    if (val === null) return false;
+    return currentRanges.some(function(r) {
+      var s = toMin(r.start);
+      var e = toMin(r.end);
+      return s !== null && e !== null && val >= s && val <= e;
+    });
+  }
+
+  function syncHiddenInputs() {
+    if (slotsJsonInput) slotsJsonInput.value = JSON.stringify(currentSlots);
+    if (rangesJsonInput) rangesJsonInput.value = JSON.stringify(currentRanges);
+  }
+
+  function renderUI() {
+    if (slotGrid) {
+      slotGrid.innerHTML = timeSlots.map(function(slot) {
+        var inSlot = currentSlots.indexOf(slot) !== -1;
+        var inRange = isCoveredByRange(slot);
+        var blocked = inSlot || inRange;
+        return '<button type="button" class="avail-slot-btn" data-slot="' + slot + '"' +
+          ' style="padding:9px 10px;border-radius:9px;border:1px solid ' + (blocked ? '#fca5a5' : '#86efac') +
+          ';background:' + (blocked ? '#fef2f2' : '#f0fdf4') +
+          ';color:' + (blocked ? '#991b1b' : '#166534') +
+          ';font-size:13px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;">' +
+          '<span>' + slot + ' WIB</span>' +
+          '<span style="font-size:11px;font-weight:600;">' + (blocked ? 'Tidak Tersedia' : 'Tersedia') + '</span>' +
+          '</button>';
+      }).join('');
+
+      slotGrid.querySelectorAll('.avail-slot-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var s = btn.getAttribute('data-slot');
+          if (!s) return;
+          if (isCoveredByRange(s)) {
+            alert('Jam ' + s + ' masuk dalam rentang blokir di bawah. Hapus rentang tersebut terlebih dahulu jika ingin membuka jam ini.');
+            return;
+          }
+          var idx = currentSlots.indexOf(s);
+          if (idx === -1) currentSlots.push(s);
+          else currentSlots.splice(idx, 1);
+          currentSlots.sort();
+          renderUI();
+        });
+      });
+    }
+
+    if (rangesList) {
+      if (currentRanges.length === 0) {
+        rangesList.innerHTML = '<span style="font-size:12px;color:#64748b;">Belum ada rentang blokir untuk tanggal ini.</span>';
+      } else {
+        rangesList.innerHTML = currentRanges.map(function(r, idx) {
+          return '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:12.5px;font-weight:600;">' +
+            '<span>' + r.start + ' – ' + r.end + ' WIB</span>' +
+            '<button type="button" class="btn-del-range" data-idx="' + idx + '" aria-label="Hapus rentang" style="border:none;background:transparent;color:#991b1b;font-weight:700;cursor:pointer;padding:0 2px;">&times;</button>' +
+            '</span>';
+        }).join('');
+
+        rangesList.querySelectorAll('.btn-del-range').forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            var idx = parseInt(btn.getAttribute('data-idx'), 10);
+            if (!isNaN(idx)) {
+              currentRanges.splice(idx, 1);
+              renderUI();
+            }
+          });
+        });
+      }
+    }
+
+    syncHiddenInputs();
+  }
+
+  function loadDate(dateIso) {
+    var entry = blockedMap[dateIso] || { slots: [], ranges: [], note: '' };
+    currentSlots = Array.isArray(entry.slots) ? entry.slots.slice() : [];
+    currentRanges = Array.isArray(entry.ranges) ? entry.ranges.map(function(r) { return { start: r.start, end: r.end }; }) : [];
+    if (noteInput) noteInput.value = entry.note || '';
+    renderUI();
+  }
+
+  if (dateInput) {
+    dateInput.addEventListener('change', function() {
+      if (dateInput.value) loadDate(dateInput.value);
+    });
+  }
+
+  var openTime = '<%= openTimeSafe %>';
+  var closeTime = '<%= closeTimeSafe %>';
+  var btnAddRange = document.getElementById('btnAddRange');
+  if (btnAddRange) {
+    btnAddRange.addEventListener('click', function() {
+      var s = rangeStart ? rangeStart.value : '';
+      var e = rangeEnd ? rangeEnd.value : '';
+      var sMin = toMin(s);
+      var eMin = toMin(e);
+      var openMin = toMin(openTime);
+      var closeMin = toMin(closeTime);
+      if (sMin === null || eMin === null || sMin > eMin) {
+        alert('Rentang jam tidak valid. Jam mulai harus lebih kecil atau sama dengan jam selesai.');
+        return;
+      }
+      if ((openMin !== null && sMin < openMin) || (closeMin !== null && eMin > closeMin)) {
+        alert('Rentang jam harus berada dalam jam operasional toko (' + openTime + ' – ' + closeTime + ' WIB).');
+        return;
+      }
+      currentRanges.push({ start: s, end: e });
+      renderUI();
+    });
+  }
+
+  var btnCloseAll = document.getElementById('btnCloseAllDay');
+  if (btnCloseAll) {
+    btnCloseAll.addEventListener('click', function() {
+      currentSlots = timeSlots.slice();
+      currentRanges = [];
+      renderUI();
+    });
+  }
+
+  var btnOpenAll = document.getElementById('btnOpenAllDay');
+  if (btnOpenAll) {
+    btnOpenAll.addEventListener('click', function() {
+      currentSlots = [];
+      currentRanges = [];
+      if (noteInput) noteInput.value = '';
+      renderUI();
+    });
+  }
+
+  document.querySelectorAll('.btn-edit-avail').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var d = btn.getAttribute('data-date');
+      if (d && dateInput) {
+        dateInput.value = d;
+        loadDate(d);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+  });
+
+  if (form) {
+    form.addEventListener('submit', function() {
+      syncHiddenInputs();
+    });
+  }
+
+  loadDate(dateInput ? dateInput.value : '<%= selDate %>');
+})();
+</script>
+</body>
+</html>

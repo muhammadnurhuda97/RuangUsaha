@@ -1,0 +1,531 @@
+<%# Admin Create / Edit Service Form Page %>
+<%
+function formatRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
+}
+var productList = typeof products !== 'undefined' ? products : [];
+var errMsg = typeof error !== 'undefined' ? error : null;
+var isEdit = typeof service !== 'undefined' && service && service.id;
+var fallbackType = (typeof defaultServiceType !== 'undefined' && defaultServiceType === 'booking') ? 'booking' : 'outlet';
+var svc = isEdit ? service : {
+  customerName: '',
+  customerPhone: '',
+  machineType: '',
+  customerAddress: '',
+  customerLat: '',
+  customerLng: '',
+  serviceNotes: '',
+  scheduledDate: '',
+  scheduledTime: '',
+  serviceType: fallbackType,
+  servicePrice: 0,
+  transportFee: 0,
+  dpAmount: 0,
+  status: 'pending',
+  items: []
+};
+var curServiceType = svc.serviceType === 'booking' ? 'booking' : 'outlet';
+var canOpenInvoice = curServiceType !== 'booking' || svc.status === 'completed' || svc.status === 'paid';
+var formAction = isEdit ? '/admin/services/' + svc.id : '/admin/services';
+var initialItems = Array.isArray(svc.items) ? svc.items : [];
+var statuses = ['pending', 'in_progress', 'completed', 'cancelled'];
+var svcStatusLabels = {
+  pending: 'Menunggu',
+  in_progress: 'Dalam Perjalanan',
+  completed: 'Selesai',
+  cancelled: 'Dibatalkan'
+};
+var openTimeSafe = (typeof operatingOpenTime !== 'undefined' && operatingOpenTime) ? operatingOpenTime : '09:00';
+var closeTimeSafe = (typeof operatingCloseTime !== 'undefined' && operatingCloseTime) ? operatingCloseTime : '16:00';
+var wibNowAdmin = new Date(Date.now() + 7 * 3600 * 1000);
+var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (wibNowAdmin.getUTCFullYear() + '-' + String(wibNowAdmin.getUTCMonth() + 1).padStart(2, '0') + '-' + String(wibNowAdmin.getUTCDate()).padStart(2, '0'));
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : (isEdit ? 'Edit Service' : t('admin.new_service', 'Buat Service Baru')) }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: typeof userName !== 'undefined' ? userName : 'Admin', adminPage: 'services' }) %>
+
+  <main class="dashboard-main">
+    <div class="admin-topbar">
+      <div class="admin-topbar-left">
+        <div class="flex items-center gap-3">
+          <a href="/admin/services" class="admin-back-btn" title="Kembali">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          </a>
+          <div>
+            <div class="flex items-center gap-3 flex-wrap">
+              <h1 class="admin-page-title"><%= isEdit ? t('admin.edit_service', 'Edit Service') : t('admin.new_service', 'Buat Service Baru') %></h1>
+              <% if (isEdit && svc.invoiceNumber) { %>
+              <span class="badge badge-primary">#<%= svc.invoiceNumber %></span>
+              <% } %>
+            </div>
+            <p class="admin-page-subtitle"><%= isEdit ? t('admin.edit_service_subtitle', 'Perbarui data pelanggan, biaya jasa service, sparepart, atau status.') : t('admin.new_service_subtitle', 'Input data pelanggan, biaya jasa service, dan sparepart tambahan.') %></p>
+          </div>
+        </div>
+      </div>
+      <% if (isEdit && svc.invoiceNumber && canOpenInvoice) { %>
+      <div class="admin-topbar-right">
+        <a href="/<%= svc.invoiceNumber %>" target="_blank" class="btn btn-secondary btn-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span><%= t('admin.view_invoice', 'Lihat Invoice') %></span>
+        </a>
+      </div>
+      <% } %>
+    </div>
+
+    <% if (errMsg) { %>
+    <div class="admin-alert admin-alert-danger mb-6">
+      <span><%= errMsg === 'required'
+        ? 'Nama dan Nomor HP pelanggan wajib diisi.'
+        : (errMsg === 'price_required'
+          ? 'Harap isi Harga Service terlebih dahulu sebelum mengubah status ke Selesai.'
+          : (errMsg === 'past_time'
+            ? 'Tanggal atau jam kunjungan yang dipilih sudah terlewat (WIB). Silakan pilih jam berikutnya atau tanggal lain.'
+            : (errMsg === 'outside_hours'
+              ? 'Jam kunjungan harus berada di dalam jam operasional toko (' + openTimeSafe + ' – ' + closeTimeSafe + ' WIB).'
+              : (errMsg === 'slot_taken'
+                ? 'Jadwal pada tanggal dan jam tersebut sudah terisi booking lain.'
+                : errMsg)))) %></span>
+    </div>
+    <% } %>
+
+    <form action="<%= formAction %>" method="post" id="serviceForm">
+      <input type="hidden" name="itemsJson" id="itemsJsonInput" value="[]">
+
+      <div class="grid" style="gap: var(--space-6); align-items: start;">
+        <!-- Left Column: Customer, Service Price, Additional Products -->
+        <div class="col-8">
+          <div class="admin-card mb-6">
+            <h3 class="admin-card-title"><%= t('admin.customer_info', 'Data Pelanggan & Keluhan') %></h3>
+
+            <div class="admin-form-row">
+              <div class="form-group">
+                <label for="customerName" class="form-label form-label-required"><%= t('admin.customer_name', 'Nama Pelanggan') %></label>
+                <input type="text" id="customerName" name="customerName" class="input" required value="<%= svc.customerName || '' %>" placeholder="Contoh: Budi Santoso">
+              </div>
+              <div class="form-group">
+                <label for="customerPhone" class="form-label form-label-required"><%= t('admin.customer_phone', 'Nomor HP / WhatsApp') %></label>
+                <input type="tel" id="customerPhone" name="customerPhone" class="input" required value="<%= svc.customerPhone || '' %>" placeholder="081234567890">
+              </div>
+            </div>
+
+            <div class="admin-form-row mt-4">
+              <div class="form-group">
+                <label for="serviceType" class="form-label">Jenis Layanan Service</label>
+                <select id="serviceType" name="serviceType" class="select">
+                  <option value="outlet" <%= curServiceType === 'outlet' ? 'selected' : '' %>>Service di Lokasi Outlet</option>
+                  <option value="booking" <%= curServiceType === 'booking' ? 'selected' : '' %>>Service Keliling / Bookingan</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="machineType" class="form-label">Jenis Mesin</label>
+                <input type="text" id="machineType" name="machineType" class="input" value="<%= svc.machineType || '' %>" placeholder="Contoh: Mesin Jahit Juki DDL-8700, Mesin Obras...">
+              </div>
+            </div>
+
+            <div class="admin-form-row mt-4">
+              <div class="form-group">
+                <label for="scheduledDate" class="form-label">Tanggal Kunjungan (Opsional)</label>
+                <input type="date" id="scheduledDate" name="scheduledDate" class="input" <%= !isEdit ? ('min="' + todayIsoSafe + '"') : '' %> value="<%= svc.scheduledDate || '' %>">
+              </div>
+              <div class="form-group">
+                <label for="scheduledTime" class="form-label">Jam Kunjungan (Opsional)</label>
+                <input type="time" id="scheduledTime" name="scheduledTime" class="input" min="<%= openTimeSafe %>" max="<%= closeTimeSafe %>" value="<%= svc.scheduledTime || '' %>">
+                <span class="form-hint">Jam operasional: <%= openTimeSafe %> – <%= closeTimeSafe %> WIB.</span>
+                <div id="adminScheduleError" style="display:none;color:#dc2626;font-size:12.5px;font-weight:600;margin-top:6px;"></div>
+              </div>
+            </div>
+
+            <div class="form-group mt-4">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                <label for="customerAddress" class="form-label" style="margin:0;"><%= t('admin.customer_address', 'Alamat') %></label>
+                <% if (svc.customerLat && svc.customerLng) { %>
+                <a href="https://www.google.com/maps?q=<%= encodeURIComponent(svc.customerLat + ',' + svc.customerLng) %>" target="_blank" rel="noopener noreferrer" style="font-size:12.5px;font-weight:600;color:var(--color-primary);text-decoration:underline;">
+                  Lihat Titik Lokasi di Google Maps
+                </a>
+                <% } %>
+              </div>
+              <input type="hidden" name="customerLat" value="<%= svc.customerLat || '' %>">
+              <input type="hidden" name="customerLng" value="<%= svc.customerLng || '' %>">
+              <textarea id="customerAddress" name="customerAddress" class="textarea" rows="2" placeholder="Alamat lengkap pelanggan..."><%= svc.customerAddress || '' %></textarea>
+            </div>
+
+            <div class="form-group mt-4">
+              <label for="serviceNotes" class="form-label"><%= t('admin.service_notes', 'Keterangan Kerusakan / Service') %></label>
+              <textarea id="serviceNotes" name="serviceNotes" class="textarea" rows="3" placeholder="Contoh: Mesin A rusak, bearing usang dan perlu ganti sparepart"><%= svc.serviceNotes || '' %></textarea>
+            </div>
+          </div>
+
+          <div class="admin-card mb-6">
+            <h3 class="admin-card-title"><%= t('admin.service_fee_and_parts', 'Biaya Service & Additional Product (Sparepart)') %></h3>
+
+            <div class="admin-form-row mb-4">
+              <div class="form-group">
+                <label for="servicePrice" class="form-label"><%= t('admin.service_price', 'Harga Service (Rp)') %></label>
+                <input type="number" id="servicePrice" name="servicePrice" class="input" min="0" step="1000" value="<%= svc.servicePrice || 0 %>">
+              </div>
+              <div class="form-group">
+                <label for="dpAmount" class="form-label">DP / Uang Muka (Rp)</label>
+                <input type="number" id="dpAmount" name="dpAmount" class="input" min="0" step="1000" value="<%= svc.dpAmount || 0 %>" placeholder="0">
+                <span class="form-hint">Opsional. Isi jika pelanggan membayar DP di awal.</span>
+              </div>
+            </div>
+            <div class="form-group mb-6">
+              <label for="transportFee" class="form-label">Biaya Transportasi (Rp)</label>
+              <input type="number" id="transportFee" name="transportFee" class="input" min="0" step="1000" value="<%= svc.transportFee || 0 %>" placeholder="0">
+              <span class="form-hint">Opsional. Biaya transportasi teknisi ke lokasi pelanggan (untuk service keliling / panggilan).</span>
+            </div>
+
+            <div style="border-top: 1px solid var(--color-border-light); padding-top: var(--space-4);">
+              <label class="form-label"><%= t('admin.additional_products', 'Additional Product (Sparepart dari Katalog)') %></label>
+              <div class="flex gap-3 items-end mb-4" style="flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 220px;">
+                  <select id="productSelect" class="select">
+                    <option value="">-- Pilih Produk / Sparepart --</option>
+                    <% productList.forEach(function(p) { %>
+                    <option value="<%= p.id %>" data-name="<%= p.name %>" data-price="<%= p.price %>" data-stock="<%= p.stock %>">
+                      <%= p.name %> - <%= formatRp(p.price) %> (Stok: <%= p.stock %>)
+                    </option>
+                    <% }); %>
+                  </select>
+                </div>
+                <div style="width: 100px;">
+                  <input type="number" id="productQty" class="input" min="1" value="1" placeholder="Qty">
+                </div>
+                <button type="button" id="addProductBtn" class="btn btn-secondary">
+                  + Tambah Sparepart
+                </button>
+              </div>
+
+              <div class="admin-table-wrap">
+                <table class="admin-table" id="selectedProductsTable">
+                  <thead>
+                    <tr>
+                      <th>Produk / Sparepart</th>
+                      <th>Harga Satuan</th>
+                      <th style="width: 110px;">Qty</th>
+                      <th>Subtotal</th>
+                      <th style="width: 60px;"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="selectedProductsBody">
+                    <tr id="emptyProductsRow">
+                      <td colspan="5" style="text-align:center; color: var(--color-text-muted); padding: var(--space-4);">
+                        Belum ada sparepart tambahan yang dipilih.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Live Summary & Status -->
+        <div class="col-4">
+          <div class="admin-card" style="position: sticky; top: var(--space-6);">
+            <h3 class="admin-card-title"><%= t('admin.payment_summary', 'Ringkasan Biaya') %></h3>
+
+            <% if (isEdit) { %>
+            <div class="form-group mb-4">
+              <label for="serviceStatus" class="form-label"><%= t('admin.status', 'Status') %></label>
+              <select id="serviceStatus" name="status" class="select">
+                <% statuses.forEach(function(st) { %>
+                <option value="<%= st %>" <%= (svc.status === st || (svc.status === 'paid' && st === 'completed')) ? 'selected' : '' %>><%= svcStatusLabels[st] || st %></option>
+                <% }); %>
+              </select>
+              <div id="statusPriceError" style="display:none;color:#dc2626;font-size:12.5px;font-weight:600;margin-top:6px;"></div>
+            </div>
+            <% } %>
+
+            <div class="flex justify-between mb-3" style="font: var(--font-body-md);">
+              <span style="color: var(--color-text-muted);"><%= t('admin.service_price', 'Harga Service') %></span>
+              <span id="summaryServicePrice">Rp 0</span>
+            </div>
+            <div class="flex justify-between mb-3" style="font: var(--font-body-md);">
+              <span style="color: var(--color-text-muted);">Biaya Transportasi</span>
+              <span id="summaryTransportFee">Rp 0</span>
+            </div>
+            <div class="flex justify-between mb-3" style="font: var(--font-body-md);">
+              <span style="color: var(--color-text-muted);"><%= t('admin.additional_products', 'Additional Product') %></span>
+              <span id="summaryPartsPrice">Rp 0</span>
+            </div>
+            <div class="flex justify-between mb-3" style="font: var(--font-body-md); padding-top: var(--space-3); border-top: 1px dashed var(--color-border-light);">
+              <span style="color: var(--color-text-muted);"><%= t('admin.subtotal', 'Sub Total') %></span>
+              <strong id="summarySubtotal">Rp 0</strong>
+            </div>
+            <div class="flex justify-between mb-3" style="font: 700 20px/1.3 var(--font-family); padding-top: var(--space-3); border-top: 1px solid var(--color-border-light);">
+              <span><%= t('admin.total', 'Total') %></span>
+              <span id="summaryTotal" style="color: var(--color-primary);">Rp 0</span>
+            </div>
+            <div class="flex justify-between mb-2" style="font: var(--font-body-md); color: #1d4ed8; font-weight: 600;">
+              <span>DP (Dibayar)</span>
+              <span id="summaryDpAmount">Rp 0</span>
+            </div>
+            <div class="flex justify-between mb-6" style="font: var(--font-body-md); color: #b45309; font-weight: 700;">
+              <span>Sisa / Kurang</span>
+              <span id="summaryRemainingAmount">Rp 0</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-full" style="justify-content: center; gap: 8px;">
+              <% if (isEdit) { %>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              <%= t('admin.save_changes', 'Simpan Perubahan') %>
+              <% } else { %>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+              <%= t('admin.save_and_send_wa', 'Simpan & Buat Link Invoice WA') %>
+              <% } %>
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </main>
+</div>
+
+<script>
+(function() {
+  var selectedItems = <%- JSON.stringify(initialItems.map(function(i) { return { productId: i.productId, name: i.name, price: Number(i.price || 0), qty: Number(i.qty || 1) }; })) %>;
+  var servicePriceInput = document.getElementById('servicePrice');
+  var transportFeeInput = document.getElementById('transportFee');
+  var dpAmountInput = document.getElementById('dpAmount');
+  var productSelect = document.getElementById('productSelect');
+  var productQtyInput = document.getElementById('productQty');
+  var addProductBtn = document.getElementById('addProductBtn');
+  var tbody = document.getElementById('selectedProductsBody');
+  var itemsJsonInput = document.getElementById('itemsJsonInput');
+
+  function formatRp(num) {
+    return 'Rp ' + new Intl.NumberFormat('id-ID').format(num || 0);
+  }
+
+  function updateSummary() {
+    var svcPrice = Math.max(0, parseInt(servicePriceInput.value || '0', 10) || 0);
+    var transportFee = transportFeeInput ? Math.max(0, parseInt(transportFeeInput.value || '0', 10) || 0) : 0;
+    var partsTotal = selectedItems.reduce(function(sum, item) {
+      return sum + (item.price * item.qty);
+    }, 0);
+    var subtotal = svcPrice + transportFee + partsTotal;
+    var dpVal = dpAmountInput ? Math.max(0, parseInt(dpAmountInput.value || '0', 10) || 0) : 0;
+    var remainVal = Math.max(0, subtotal - dpVal);
+
+    document.getElementById('summaryServicePrice').textContent = formatRp(svcPrice);
+    var tfEl = document.getElementById('summaryTransportFee');
+    if (tfEl) tfEl.textContent = formatRp(transportFee);
+    document.getElementById('summaryPartsPrice').textContent = formatRp(partsTotal);
+    document.getElementById('summarySubtotal').textContent = formatRp(subtotal);
+    document.getElementById('summaryTotal').textContent = formatRp(subtotal);
+    var dpEl = document.getElementById('summaryDpAmount');
+    var remEl = document.getElementById('summaryRemainingAmount');
+    if (dpEl) dpEl.textContent = formatRp(dpVal);
+    if (remEl) remEl.textContent = formatRp(remainVal);
+
+    itemsJsonInput.value = JSON.stringify(selectedItems.map(function(i) {
+      return { productId: i.productId, qty: i.qty };
+    }));
+  }
+
+  function renderTable() {
+    if (selectedItems.length === 0) {
+      tbody.innerHTML = '<tr id="emptyProductsRow"><td colspan="5" style="text-align:center; color: var(--color-text-muted); padding: var(--space-4);">Belum ada sparepart tambahan yang dipilih.</td></tr>';
+      updateSummary();
+      return;
+    }
+
+    tbody.innerHTML = '';
+    selectedItems.forEach(function(item, idx) {
+      var tr = document.createElement('tr');
+
+      var tdName = document.createElement('td');
+      tdName.textContent = item.name;
+      tr.appendChild(tdName);
+
+      var tdPrice = document.createElement('td');
+      tdPrice.textContent = formatRp(item.price);
+      tr.appendChild(tdPrice);
+
+      var tdQty = document.createElement('td');
+      var qtyInput = document.createElement('input');
+      qtyInput.type = 'number';
+      qtyInput.min = '1';
+      qtyInput.value = String(item.qty);
+      qtyInput.className = 'input input-sm';
+      qtyInput.style.width = '76px';
+      qtyInput.addEventListener('change', function() {
+        var val = Math.max(1, parseInt(qtyInput.value || '1', 10) || 1);
+        selectedItems[idx].qty = val;
+        renderTable();
+      });
+      tdQty.appendChild(qtyInput);
+      tr.appendChild(tdQty);
+
+      var tdSub = document.createElement('td');
+      tdSub.style.fontWeight = '600';
+      tdSub.textContent = formatRp(item.price * item.qty);
+      tr.appendChild(tdSub);
+
+      var tdDel = document.createElement('td');
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'admin-action-btn admin-action-danger';
+      delBtn.innerHTML = '&times;';
+      delBtn.title = 'Hapus';
+      delBtn.addEventListener('click', function() {
+        selectedItems.splice(idx, 1);
+        renderTable();
+      });
+      tdDel.appendChild(delBtn);
+      tr.appendChild(tdDel);
+
+      tbody.appendChild(tr);
+    });
+
+    updateSummary();
+  }
+
+  addProductBtn.addEventListener('click', function() {
+    var opt = productSelect.options[productSelect.selectedIndex];
+    if (!opt || !opt.value) return;
+    var productId = opt.value;
+    var name = opt.getAttribute('data-name') || opt.textContent;
+    var price = parseInt(opt.getAttribute('data-price') || '0', 10) || 0;
+    var qty = Math.max(1, parseInt(productQtyInput.value || '1', 10) || 1);
+
+    var existing = selectedItems.find(function(i) { return i.productId === productId; });
+    if (existing) {
+      existing.qty += qty;
+    } else {
+      selectedItems.push({ productId: productId, name: name, price: price, qty: qty });
+    }
+
+    productSelect.value = '';
+    productQtyInput.value = '1';
+    renderTable();
+  });
+
+  var serviceStatusSelect = document.getElementById('serviceStatus');
+  var statusPriceError = document.getElementById('statusPriceError');
+  var serviceFormEl = document.getElementById('serviceForm');
+  var adminSchedDateInput = document.getElementById('scheduledDate');
+  var adminSchedTimeInput = document.getElementById('scheduledTime');
+  var adminSchedErrorEl = document.getElementById('adminScheduleError');
+  var origSchedDate = '<%= svc.scheduledDate || "" %>';
+  var origSchedTime = '<%= svc.scheduledTime || "" %>';
+  var isEditMode = <%= isEdit ? 'true' : 'false' %>;
+  var adminOpenTime = '<%= openTimeSafe %>';
+  var adminCloseTime = '<%= closeTimeSafe %>';
+
+  function parseAdminMinutes(hhmm) {
+    var m = String(hhmm || '').trim().match(/^(\d{2}):(\d{2})$/);
+    if (!m) return null;
+    return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  }
+
+  function validateAdminSchedule() {
+    if (!adminSchedDateInput || !adminSchedTimeInput) return true;
+    var dVal = String(adminSchedDateInput.value || '').trim();
+    var tVal = String(adminSchedTimeInput.value || '').trim();
+    var changed = !isEditMode || dVal !== origSchedDate || tVal !== origSchedTime;
+    var msg = '';
+
+    if (changed && (dVal || tVal)) {
+      var minM = parseAdminMinutes(adminOpenTime);
+      var maxM = parseAdminMinutes(adminCloseTime);
+      var valM = parseAdminMinutes(tVal);
+      if (tVal && (valM === null || (minM !== null && valM < minM) || (maxM !== null && valM > maxM))) {
+        msg = 'Jam kunjungan harus berada di dalam jam operasional (' + adminOpenTime + ' – ' + adminCloseTime + ' WIB).';
+      } else {
+        var wib = new Date(Date.now() + 7 * 3600 * 1000);
+        var todayWib = wib.getUTCFullYear() + '-' + String(wib.getUTCMonth() + 1).padStart(2, '0') + '-' + String(wib.getUTCDate()).padStart(2, '0');
+        var nowMin = wib.getUTCHours() * 60 + wib.getUTCMinutes();
+        if ((dVal && dVal < todayWib) || (dVal === todayWib && tVal && valM !== null && valM <= nowMin)) {
+          msg = 'Tanggal atau jam kunjungan sudah terlewat (WIB). Silakan pilih jam berikutnya atau tanggal lain.';
+        }
+      }
+    }
+
+    if (msg) {
+      adminSchedTimeInput.style.borderColor = '#dc2626';
+      adminSchedTimeInput.setCustomValidity(msg);
+      if (adminSchedErrorEl) {
+        adminSchedErrorEl.textContent = msg;
+        adminSchedErrorEl.style.display = 'block';
+      }
+      return false;
+    }
+
+    adminSchedTimeInput.style.borderColor = '';
+    adminSchedTimeInput.setCustomValidity('');
+    if (adminSchedErrorEl) {
+      adminSchedErrorEl.textContent = '';
+      adminSchedErrorEl.style.display = 'none';
+    }
+    return true;
+  }
+
+  function validateCompletedPrice() {
+    if (!serviceStatusSelect) return true;
+    var st = serviceStatusSelect.value;
+    var sp = parseInt(servicePriceInput.value || '0', 10) || 0;
+    var tf = transportFeeInput ? (parseInt(transportFeeInput.value || '0', 10) || 0) : 0;
+    var partsTotal = selectedItems.reduce(function(sum, item) {
+      return sum + (Number(item.price || 0) * Number(item.qty || 1));
+    }, 0);
+    if (st === 'completed' && sp <= 0 && tf <= 0 && partsTotal <= 0) {
+      servicePriceInput.style.borderColor = '#dc2626';
+      if (statusPriceError) {
+        statusPriceError.textContent = 'Isi Harga Service terlebih dahulu sebelum menandai service sebagai Selesai.';
+        statusPriceError.style.display = 'block';
+      }
+      return false;
+    }
+    servicePriceInput.style.borderColor = '';
+    if (statusPriceError) {
+      statusPriceError.textContent = '';
+      statusPriceError.style.display = 'none';
+    }
+    return true;
+  }
+
+  servicePriceInput.addEventListener('input', function() {
+    updateSummary();
+    validateCompletedPrice();
+  });
+  if (transportFeeInput) {
+    transportFeeInput.addEventListener('input', function() {
+      updateSummary();
+      validateCompletedPrice();
+    });
+  }
+  if (serviceStatusSelect) {
+    serviceStatusSelect.addEventListener('change', validateCompletedPrice);
+  }
+  if (adminSchedDateInput) {
+    adminSchedDateInput.addEventListener('change', validateAdminSchedule);
+  }
+  if (adminSchedTimeInput) {
+    ['input', 'change', 'blur'].forEach(function(evt) {
+      adminSchedTimeInput.addEventListener(evt, validateAdminSchedule);
+    });
+  }
+  if (serviceFormEl) {
+    serviceFormEl.addEventListener('submit', function(e) {
+      if (!validateAdminSchedule()) {
+        e.preventDefault();
+        if (adminSchedTimeInput) adminSchedTimeInput.focus();
+        return;
+      }
+      if (!validateCompletedPrice()) {
+        e.preventDefault();
+        servicePriceInput.focus();
+      }
+    });
+  }
+  if (dpAmountInput) dpAmountInput.addEventListener('input', updateSummary);
+  renderTable();
+  validateCompletedPrice();
+  validateAdminSchedule();
+})();
+</script>
+</body>
+</html>

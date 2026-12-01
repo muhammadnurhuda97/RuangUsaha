@@ -1,0 +1,209 @@
+<%
+const userNameVal = typeof userName !== 'undefined' ? userName : 'Customer';
+const addr = typeof address !== 'undefined' && address ? address : {};
+const editMode = typeof isEdit !== 'undefined' && isEdit;
+const formAction = editMode && addr.id ? ('/dashboard/addresses/' + addr.id) : '/dashboard/addresses';
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : (editMode ? 'Edit Alamat' : 'Tambah Alamat') }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: userNameVal, dashboardPage: 'addresses' }) %>
+
+  <main class="dashboard-main">
+    <div class="dashboard-header">
+      <div class="flex items-center gap-3">
+        <a href="/dashboard/addresses" class="btn btn-ghost btn-sm" title="Kembali">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </a>
+        <h2><%= editMode ? 'Edit Alamat' : 'Tambah Alamat Baru' %></h2>
+      </div>
+    </div>
+
+    <div style="background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: var(--space-6); max-width: 680px;">
+      <form action="<%= formAction %>" method="post">
+        <div class="grid resp-grid-2">
+          <div class="form-group">
+            <label for="label" class="form-label form-label-required">Label Alamat</label>
+            <input type="text" id="label" name="label" class="input" required placeholder="Rumah / Kantor / Toko" value="<%= addr.label || 'Rumah' %>">
+          </div>
+          <div class="form-group">
+            <label for="recipientName" class="form-label form-label-required">Nama Penerima</label>
+            <input type="text" id="recipientName" name="recipientName" class="input" required placeholder="Nama lengkap penerima" value="<%= addr.recipientName || addr.name || '' %>">
+          </div>
+        </div>
+
+        <div class="form-group mt-4">
+          <label for="phone" class="form-label form-label-required">Nomor Telepon / WhatsApp</label>
+          <input type="tel" id="phone" name="phone" class="input" required placeholder="0812-3456-7890" value="<%= addr.phone || '' %>">
+        </div>
+
+        <div class="form-group mt-4" style="padding:14px;border:1px solid var(--color-border-light);border-radius:12px;background:#f8fafc;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <label class="form-label" style="margin:0;">Titik Lokasi di Peta (Auto-Isi Alamat &amp; Hitung Ongkir)</label>
+            <button type="button" id="addrGpsBtn" class="btn btn-ghost btn-sm" style="border:1px solid var(--color-border);background:#fff;">Gunakan Lokasi Saya</button>
+          </div>
+          <div style="position:relative;margin-bottom:10px;">
+            <input type="text" id="addrMapSearch" class="input" placeholder="Cari nama jalan, perumahan, atau daerah..." autocomplete="off">
+            <div id="addrMapSearchResults" class="autocomplete-dropdown" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:1000;background:#fff;border:1px solid var(--color-border);border-radius:10px;box-shadow:0 10px 25px rgba(15,23,42,0.12);max-height:220px;overflow-y:auto;"></div>
+          </div>
+          <div id="addrMapPicker" style="height:240px;border-radius:10px;border:1px solid var(--color-border);z-index:1;"></div>
+          <input type="hidden" id="latitude" name="latitude" value="<%= addr.latitude || '' %>">
+          <input type="hidden" id="longitude" name="longitude" value="<%= addr.longitude || '' %>">
+          <span class="form-hint" id="addrMapStatus" style="display:block;margin-top:6px;">Klik peta atau tekan "Gunakan Lokasi Saya" untuk mengisi alamat otomatis.</span>
+        </div>
+
+        <div class="form-group mt-4">
+          <label for="addressLine" class="form-label form-label-required">Alamat Lengkap</label>
+          <textarea id="addressLine" name="addressLine" class="textarea" rows="3" required placeholder="Nama jalan, nomor rumah, RT/RW, patokan..."><%= addr.addressLine || addr.address || '' %></textarea>
+        </div>
+
+        <div class="grid resp-grid-city mt-4">
+          <div class="form-group">
+            <label for="city" class="form-label form-label-required">Kota / Kabupaten</label>
+            <input type="text" id="city" name="city" class="input" required placeholder="Contoh: Surabaya" value="<%= addr.city || '' %>">
+          </div>
+          <div class="form-group">
+            <label for="province" class="form-label">Provinsi</label>
+            <input type="text" id="province" name="province" class="input" placeholder="Contoh: Jawa Timur" value="<%= addr.province || addr.state || '' %>">
+          </div>
+          <div class="form-group">
+            <label for="postalCode" class="form-label">Kode Pos</label>
+            <input type="text" id="postalCode" name="postalCode" class="input" placeholder="60111" value="<%= addr.postalCode || '' %>">
+          </div>
+        </div>
+
+        <div class="form-group mt-4">
+          <label class="checkbox-group" for="isDefault">
+            <input type="checkbox" id="isDefault" name="isDefault" value="1" class="checkbox" <%= addr.isDefault ? 'checked' : '' %>>
+            <span class="checkbox-label">Jadikan alamat utama</span>
+          </label>
+        </div>
+
+        <div class="flex gap-3 mt-6">
+          <button type="submit" class="btn btn-primary">Simpan Alamat</button>
+          <a href="/dashboard/addresses" class="btn btn-ghost">Batal</a>
+        </div>
+      </form>
+    </div>
+  </main>
+</div>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(function() {
+  var mapEl = document.getElementById('addrMapPicker');
+  var latInput = document.getElementById('latitude');
+  var lngInput = document.getElementById('longitude');
+  var gpsBtn = document.getElementById('addrGpsBtn');
+  var searchInput = document.getElementById('addrMapSearch');
+  var searchRes = document.getElementById('addrMapSearchResults');
+  var statusEl = document.getElementById('addrMapStatus');
+  var addrLineEl = document.getElementById('addressLine');
+  var cityEl = document.getElementById('city');
+  var provEl = document.getElementById('province');
+  var postalEl = document.getElementById('postalCode');
+  if (!mapEl || typeof L === 'undefined') return;
+
+  var initLat = parseFloat(latInput.value) || -8.1335;
+  var initLng = parseFloat(lngInput.value) || 113.2248;
+  var map = L.map(mapEl).setView([initLat, initLng], latInput.value ? 16 : 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+  var marker = L.marker([initLat, initLng], { draggable: true }).addTo(map);
+
+  function fillFromAddress(a) {
+    if (!a) return;
+    if (addrLineEl && a.addressLine) addrLineEl.value = a.addressLine;
+    if (cityEl && a.city) cityEl.value = a.city;
+    if (provEl && a.province) provEl.value = a.province;
+    if (postalEl && a.postalCode) postalEl.value = a.postalCode;
+  }
+
+  function applyCoords(lat, lng, shouldReverse, pan) {
+    latInput.value = Number(lat).toFixed(6);
+    lngInput.value = Number(lng).toFixed(6);
+    marker.setLatLng([lat, lng]);
+    if (pan) map.setView([lat, lng], 16);
+    if (!shouldReverse) return;
+    if (statusEl) statusEl.textContent = 'Mengambil detail alamat dari titik peta...';
+    fetch('/api/geo/reverse?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng))
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data && data.ok && data.address) {
+          fillFromAddress(data.address);
+          if (statusEl) statusEl.textContent = 'Alamat terisi otomatis dari pin lokasi. Anda dapat melengkapi detail patokan.';
+        } else if (statusEl) {
+          statusEl.textContent = 'Titik koordinat tersimpan.';
+        }
+      })
+      .catch(function() {
+        if (statusEl) statusEl.textContent = 'Titik koordinat tersimpan.';
+      });
+  }
+
+  marker.on('dragend', function() {
+    var pos = marker.getLatLng();
+    applyCoords(pos.lat, pos.lng, true, false);
+  });
+  map.on('click', function(e) {
+    applyCoords(e.latlng.lat, e.latlng.lng, true, false);
+  });
+
+  if (gpsBtn && navigator.geolocation) {
+    gpsBtn.addEventListener('click', function() {
+      gpsBtn.disabled = true;
+      gpsBtn.textContent = 'Mencari lokasi...';
+      navigator.geolocation.getCurrentPosition(function(pos) {
+        applyCoords(pos.coords.latitude, pos.coords.longitude, true, true);
+        gpsBtn.disabled = false;
+        gpsBtn.textContent = 'Gunakan Lokasi Saya';
+      }, function() {
+        gpsBtn.disabled = false;
+        gpsBtn.textContent = 'Gunakan Lokasi Saya';
+        alert('Gagal mengakses lokasi GPS browser. Pastikan izin lokasi aktif.');
+      }, { enableHighAccuracy: true, timeout: 8000 });
+    });
+  }
+
+  if (searchInput && searchRes) {
+    var t = null;
+    searchInput.addEventListener('input', function() {
+      clearTimeout(t);
+      var q = searchInput.value.trim();
+      if (q.length < 2) { searchRes.style.display = 'none'; return; }
+      t = setTimeout(function() {
+        fetch('/api/geo/search?q=' + encodeURIComponent(q))
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            var list = (data && data.results) || [];
+            if (!list.length) {
+              searchRes.innerHTML = '<div style="padding:10px 12px;font-size:13px;color:#64748b;">Lokasi tidak ditemukan</div>';
+              searchRes.style.display = 'block';
+              return;
+            }
+            searchRes.innerHTML = list.map(function(item, idx) {
+              return '<div class="addr-geo-item" data-idx="' + idx + '" style="padding:10px 12px;cursor:pointer;border-bottom:1px solid #f1f5f9;font-size:13px;">' + item.displayName + '</div>';
+            }).join('');
+            searchRes.style.display = 'block';
+            searchRes.querySelectorAll('.addr-geo-item').forEach(function(el) {
+              el.addEventListener('click', function() {
+                var chosen = list[parseInt(el.getAttribute('data-idx'), 10)];
+                if (chosen) {
+                  searchInput.value = chosen.displayName;
+                  fillFromAddress(chosen);
+                  applyCoords(parseFloat(chosen.lat), parseFloat(chosen.lng), false, true);
+                  if (statusEl) statusEl.textContent = 'Alamat & pin dipilih dari hasil pencarian.';
+                }
+                searchRes.style.display = 'none';
+              });
+            });
+          });
+      }, 350);
+    });
+    document.addEventListener('click', function(e) {
+      if (!searchRes.contains(e.target) && e.target !== searchInput) searchRes.style.display = 'none';
+    });
+  }
+})();
+</script>
+</body>
+</html>

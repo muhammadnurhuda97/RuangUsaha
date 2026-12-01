@@ -1,0 +1,699 @@
+<%# Storefront Service ke Lokasi Booking Page %>
+<%
+  const brandNameSafe = (typeof storeName !== 'undefined' && storeName) ? storeName : 'OpenUMKM';
+  const curUser = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : { name: '', phone: '' };
+  const errMsg = typeof error !== 'undefined' ? error : null;
+  const created = (typeof createdService !== 'undefined' && createdService) ? createdService : null;
+  const cancelledInv = (typeof cancelledCode !== 'undefined' && cancelledCode) ? cancelledCode : null;
+  const openTimeSafe = (typeof operatingOpenTime !== 'undefined' && operatingOpenTime) ? operatingOpenTime : '09:00';
+  const closeTimeSafe = (typeof operatingCloseTime !== 'undefined' && operatingCloseTime) ? operatingCloseTime : '16:00';
+  const timeSlotsSafe = (typeof serviceTimeSlots !== 'undefined' && Array.isArray(serviceTimeSlots) && serviceTimeSlots.length > 0)
+    ? serviceTimeSlots
+    : ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'];
+  const initBookedSafe = (typeof initialBookedSchedule !== 'undefined' && initialBookedSchedule) ? initialBookedSchedule : {};
+  const initBlockedSafe = (typeof initialBlockedSchedule !== 'undefined' && initialBlockedSchedule) ? initialBlockedSchedule : {};
+  const initBlockedRangesSafe = (typeof initialBlockedRanges !== 'undefined' && initialBlockedRanges) ? initialBlockedRanges : {};
+  const initLat = parseFloat(typeof storeLat !== 'undefined' && storeLat ? storeLat : '') || -8.1335;
+  const initLng = parseFloat(typeof storeLng !== 'undefined' && storeLng ? storeLng : '') || 113.2248;
+  const wibNowDate = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const todayIso = wibNowDate.getUTCFullYear() + '-' +
+    String(wibNowDate.getUTCMonth() + 1).padStart(2, '0') + '-' +
+    String(wibNowDate.getUTCDate()).padStart(2, '0');
+  const nowWibMinutes = wibNowDate.getUTCHours() * 60 + wibNowDate.getUTCMinutes();
+  const initTodayTaken = Array.isArray(initBookedSafe[todayIso]) ? initBookedSafe[todayIso] : [];
+  const initTodayBlocked = Array.isArray(initBlockedSafe[todayIso]) ? initBlockedSafe[todayIso] : [];
+  function parseSlotMinutesEjs(hhmm) {
+    const m = String(hhmm || '').trim().match(/^(\d{2}):(\d{2})$/);
+    return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null;
+  }
+  const initialSelectedTime = timeSlotsSafe.find(function(slot) {
+    const m = parseSlotMinutesEjs(slot);
+    return initTodayTaken.indexOf(slot) === -1 && initTodayBlocked.indexOf(slot) === -1 && m !== null && m > nowWibMinutes;
+  }) || '';
+%>
+<%- include('../partials/head.ejs', { pageTitle, metaDescription }) %>
+<body class="sf-body">
+<%- include('../partials/header.ejs', { isLoggedIn, isAdmin: typeof isAdmin !== 'undefined' ? isAdmin : false, cartCount, currentPage: 'service' }) %>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+  .sf-cal-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .sf-cal-nav-btn { width:30px; height:30px; border-radius:8px; border:1px solid var(--sf-border-strong, #cbd5e1); background:#fff; cursor:pointer; font-weight:700; display:inline-flex; align-items:center; justify-content:center; color:var(--sf-ink); }
+  .sf-cal-nav-btn:hover { background:#f8fafc; }
+  .sf-cal-weekdays, .sf-cal-grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; text-align:center; }
+  .sf-cal-weekdays { font-size:11px; font-weight:700; color:var(--sf-muted); margin-bottom:6px; }
+  .sf-cal-day { position:relative; padding:7px 2px 11px; border-radius:9px; border:1px solid transparent; background:#fff; font-size:12.5px; font-weight:600; color:var(--sf-ink); cursor:pointer; transition:all 0.15s ease; }
+  .sf-cal-day:hover:not(:disabled) { border-color:var(--sf-accent, #0066cc); background:#f0f7ff; }
+  .sf-cal-day.is-selected { background:var(--sf-accent, #0066cc); color:#fff; border-color:var(--sf-accent, #0066cc); }
+  .sf-cal-day:disabled { color:#cbd5e1; cursor:not-allowed; background:transparent; }
+  .sf-cal-dot { position:absolute; bottom:4px; left:50%; transform:translateX(-50%); width:5px; height:5px; border-radius:999px; }
+  .sf-cal-dot--free { background:#16a34a; }
+  .sf-cal-dot--partial { background:#f59e0b; }
+  .sf-cal-dot--full { background:#dc2626; }
+  .sf-cal-day.is-selected .sf-cal-dot { background:#fff; }
+  .sf-slot-list { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:7px; margin-top:10px; }
+  @media (max-width: 400px) { .sf-slot-list { grid-template-columns: 1fr; } }
+  .sf-slot-btn { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:7px 10px; border-radius:9px; border:1px solid var(--sf-border-strong, #cbd5e1); background:#fff; font-size:12.5px; font-weight:600; color:var(--sf-ink); cursor:pointer; }
+  .sf-slot-btn:hover:not(:disabled) { border-color:var(--sf-accent, #0066cc); background:#eff6ff; }
+  .sf-slot-btn.is-active { border-color:var(--sf-accent, #0066cc); background:#eff6ff; color:#1d4ed8; }
+  .sf-slot-btn:disabled { background:#f8fafc; color:#94a3b8; border-color:#e2e8f0; cursor:not-allowed; }
+  .sf-slot-badge { font-size:10.5px; font-weight:700; padding:2px 6px; border-radius:999px; }
+  .sf-slot-badge--free { background:#dcfce7; color:#15803d; }
+  .sf-slot-badge--taken { background:#fee2e2; color:#b91c1c; }
+</style>
+
+<main class="sf-main" style="padding-top: calc(68px + 32px); padding-bottom: 72px;">
+  <div class="container" style="max-width: 1080px;">
+    <div style="margin-bottom: 24px;">
+      <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:var(--sf-accent-tint, #eff6ff);color:var(--sf-accent, #0066cc);font-size:12px;font-weight:700;margin-bottom:10px;">
+        Layanan Teknisi ke Lokasi · Jam Operasional <%= openTimeSafe %> – <%= closeTimeSafe %> WIB
+      </span>
+      <h1 style="margin:0 0 8px;font-size:clamp(26px, 4vw, 34px);font-weight:700;color:var(--sf-ink, #1d1d1f);letter-spacing:-0.02em;">
+        Booking Service ke Lokasi
+      </h1>
+      <p style="margin:0;color:var(--sf-ink-2, #515154);font-size:15px;max-width:660px;">
+        Isi data kontak, jenis mesin, alamat lengkap (bisa deteksi GPS otomatis), keluhan kerusakan, serta jadwal kunjungan teknisi <%= brandNameSafe %>.
+      </p>
+    </div>
+
+    <% if (errMsg) { %>
+    <div style="margin-bottom:20px;padding:14px 16px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:14px;font-weight:500;">
+      <% if (errMsg === 'required') { %>
+        Nama Pelanggan, Nomor HP/WhatsApp, Jenis Mesin, Alamat Lokasi, Tanggal, dan Jam Kunjungan wajib diisi.
+      <% } else if (errMsg === 'outside_hours') { %>
+        Jam kunjungan harus berada di dalam jam operasional toko (<%= openTimeSafe %> – <%= closeTimeSafe %> WIB).
+      <% } else if (errMsg === 'past_time') { %>
+        Tanggal atau jam kunjungan yang dipilih sudah terlewat. Silakan pilih jam yang masih tersedia atau tanggal berikutnya.
+      <% } else if (errMsg === 'slot_blocked') { %>
+        Jam kunjungan yang dipilih sedang ditutup / tidak tersedia oleh teknisi. Silakan pilih jam lain yang tersedia.
+      <% } else if (errMsg === 'slot_taken') { %>
+        Jadwal pada tanggal dan jam tersebut bentrok dengan booking pelanggan lain (durasi 1 jam per sesi). Silakan pilih slot jam lain yang masih tersedia di kalender.
+      <% } else if (errMsg === 'cancel_not_allowed') { %>
+        Booking tidak dapat dibatalkan karena teknisi sudah dalam perjalanan, selesai, atau data tidak sesuai.
+      <% } else { %>
+        Layanan booking service sedang tidak tersedia. Silakan hubungi admin.
+      <% } %>
+    </div>
+    <% } %>
+
+    <% if (cancelledInv) { %>
+    <div style="margin-bottom:20px;padding:14px 16px;border-radius:12px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:14px;font-weight:500;">
+      Booking service <strong>#<%= cancelledInv %></strong> berhasil dibatalkan. Slot jam tersebut kini terbuka kembali.
+    </div>
+    <% } %>
+
+    <% if (created) { %>
+    <section class="sf-card" style="padding:28px;margin-bottom:24px;border:1.5px solid #bbf7d0;background:#f0fdf4;">
+      <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+        <div style="width:44px;height:44px;border-radius:12px;background:#16a34a;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div style="flex:1;min-width:240px;">
+          <h2 style="margin:0 0 6px;font-size:20px;color:#14532d;">Permintaan Service Berhasil Dijadwalkan!</h2>
+          <p style="margin:0 0 14px;font-size:14px;color:#166534;">
+            Jadwal kunjungan Anda telah diterima dengan nomor booking <strong>#<%= created.invoiceNumber %></strong>. Invoice resmi beserta rincian biaya akan diterbitkan setelah teknisi selesai melakukan pengerjaan dan admin mengonfirmasi selesai.
+          </p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:10px;background:#fff;padding:14px;border-radius:12px;border:1px solid #dcfce7;margin-bottom:16px;font-size:13.5px;">
+            <div>
+              <div style="color:#64748b;font-size:12px;">Nama Pelanggan</div>
+              <div style="font-weight:600;color:#0f172a;"><%= created.customerName %></div>
+            </div>
+            <div>
+              <div style="color:#64748b;font-size:12px;">Jenis Mesin</div>
+              <div style="font-weight:600;color:#0f172a;"><%= created.machineType || '-' %></div>
+            </div>
+            <div>
+              <div style="color:#64748b;font-size:12px;">Jadwal Kunjungan</div>
+              <div style="font-weight:600;color:#0f172a;"><%= created.scheduledDate || '-' %> · <%= created.scheduledTime || '-' %> WIB</div>
+            </div>
+            <div>
+              <div style="color:#64748b;font-size:12px;">Alamat Lokasi</div>
+              <div style="font-weight:600;color:#0f172a;"><%= created.customerAddress || '-' %></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <a href="/service" class="btn btn-primary">Buat Permintaan Baru</a>
+            <% if (isLoggedIn) { %>
+            <a href="/dashboard/services" class="btn btn-ghost" style="background:#fff;border:1px solid #cbd5e1;">Riwayat Booking Saya</a>
+            <% } %>
+            <a href="/" class="btn btn-ghost" style="background:#fff;border:1px solid #cbd5e1;">Kembali ke Beranda</a>
+            <% if (created.status === 'pending') { %>
+            <form method="post" action="/service/<%= encodeURIComponent(created.invoiceNumber) %>/cancel" style="margin:0;" onsubmit="return confirm('Batalkan booking service #<%= created.invoiceNumber %>?');">
+              <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+              <input type="hidden" name="customerPhone" value="<%= created.customerPhone || '' %>">
+              <button type="submit" class="btn btn-ghost" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;">Batalkan Booking</button>
+            </form>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </section>
+    <% } %>
+
+    <div class="grid" style="gap:24px;align-items:start;">
+      <div class="col-8 md:col-6">
+        <form action="/service" method="post" class="sf-card" style="padding:26px;" id="storefrontServiceForm">
+          <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+          <h2 style="margin:0 0 18px;font-size:18px;font-weight:700;color:var(--sf-ink);">Data Pelanggan &amp; Jadwal Kunjungan</h2>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="customerName" class="form-label form-label-required">Nama Pelanggan</label>
+              <input type="text" id="customerName" name="customerName" class="input" required value="<%= curUser.name %>" placeholder="Contoh: Budi Santoso">
+            </div>
+            <div class="form-group">
+              <label for="customerPhone" class="form-label form-label-required">Nomor HP / WhatsApp</label>
+              <input type="tel" id="customerPhone" name="customerPhone" class="input" required value="<%= curUser.phone %>" placeholder="081234567890">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="machineType" class="form-label form-label-required">Jenis Mesin</label>
+            <input type="text" id="machineType" name="machineType" class="input" required placeholder="Contoh: Mesin Jahit Juki DDL-8700, Mesin Obras, Printer Epson L3210...">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="scheduledDate" class="form-label form-label-required">Tanggal Kunjungan</label>
+              <input type="date" id="scheduledDate" name="scheduledDate" class="input" required min="<%= todayIso %>" value="<%= todayIso %>">
+              <span class="form-hint">Pilih tanggal untuk melihat slot kosong di kalender samping.</span>
+            </div>
+            <div class="form-group">
+              <label for="scheduledTime" class="form-label form-label-required">Jam Kunjungan</label>
+              <input type="time" id="scheduledTime" name="scheduledTime" class="input" required min="<%= openTimeSafe %>" max="<%= closeTimeSafe %>" value="<%= initialSelectedTime %>">
+              <span class="form-hint">Jam operasional toko: <strong><%= openTimeSafe %> – <%= closeTimeSafe %> WIB</strong>.</span>
+              <div id="scheduledTimeError" style="display:none;color:#dc2626;font-size:12.5px;font-weight:600;margin-top:6px;"></div>
+              <div id="formTimeChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div>
+            </div>
+          </div>
+
+          <div class="form-group" style="padding:14px;border:1px solid var(--sf-border, #e2e8f0);border-radius:12px;background:#f8fafc;margin-bottom:16px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+              <label class="form-label" style="margin:0;">Deteksi Lokasi GPS / Pin Peta (Check-in Lokasi)</label>
+              <button type="button" id="serviceGpsBtn" class="btn btn-sm" style="border:1px solid #cbd5e1;background:#fff;color:#0f172a;padding:6px 12px;border-radius:8px;font-weight:600;cursor:pointer;">Gunakan Lokasi Saya (GPS)</button>
+            </div>
+            <div style="position:relative;margin-bottom:10px;">
+              <input type="text" id="serviceMapSearch" class="input" placeholder="Cari jalan, perumahan, atau kecamatan..." autocomplete="off">
+              <div id="serviceMapSearchResults" class="autocomplete-dropdown" style="display:none;"></div>
+            </div>
+            <div id="serviceMapPicker" style="width:100%;max-width:100%;height:220px;border-radius:10px;border:1px solid #cbd5e1;z-index:1;"></div>
+            <input type="hidden" id="customerLat" name="customerLat" value="">
+            <input type="hidden" id="customerLng" name="customerLng" value="">
+            <span class="form-hint" id="serviceMapStatus">Klik "Gunakan Lokasi Saya (GPS)" atau geser pin di peta untuk mengisi alamat otomatis.</span>
+          </div>
+
+          <div class="form-group">
+            <label for="customerAddress" class="form-label form-label-required">Alamat Lengkap Lokasi Service</label>
+            <textarea id="customerAddress" name="customerAddress" class="textarea" rows="3" required placeholder="Tuliskan jalan, nomor rumah, RT/RW, patokan lokasi teknisi..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="serviceNotes" class="form-label form-label-required">Keterangan Kerusakan / Service</label>
+            <textarea id="serviceNotes" name="serviceNotes" class="textarea" rows="4" required placeholder="Contoh: Mesin jahit macet, keluar suara kasar saat diinjak pedal, perlu cek dan ganti sparepart bila perlu..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg w-full" id="serviceSubmitBtn" style="margin-top:8px;">
+            Jadwalkan Kunjungan Teknisi
+          </button>
+        </form>
+      </div>
+
+      <aside class="col-4 md:col-6" style="display:flex;flex-direction:column;gap:20px;">
+        <div class="sf-card" style="padding:22px;" id="serviceScheduleCard">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+            <h3 style="margin:0;font-size:16px;font-weight:700;color:var(--sf-ink);">Jadwal Ketersediaan Petugas</h3>
+          </div>
+          <p style="margin:0 0 14px;font-size:12.5px;color:var(--sf-muted);">
+            Jam kerja: <strong><%= openTimeSafe %> – <%= closeTimeSafe %> WIB</strong>. Pilih tanggal untuk melihat jam kosong atau yang sudah terisi.
+          </p>
+
+          <div class="sf-cal-header">
+            <button type="button" class="sf-cal-nav-btn" id="calPrevBtn" aria-label="Bulan sebelumnya">&lsaquo;</button>
+            <strong id="calMonthLabel" style="font-size:14px;color:var(--sf-ink);"></strong>
+            <button type="button" class="sf-cal-nav-btn" id="calNextBtn" aria-label="Bulan berikutnya">&rsaquo;</button>
+          </div>
+          <div class="sf-cal-weekdays">
+            <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+          </div>
+          <div class="sf-cal-grid" id="serviceCalendarGrid"></div>
+
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--sf-border, #e2e8f0);font-size:11.5px;color:var(--sf-muted);">
+            <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:999px;background:#16a34a;"></span>Tersedia</span>
+            <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:999px;background:#f59e0b;"></span>Sebagian Terisi</span>
+            <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:999px;background:#dc2626;"></span>Penuh</span>
+          </div>
+
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--sf-border, #e2e8f0);">
+            <div style="font-size:12.5px;font-weight:700;color:var(--sf-ink);" id="slotDateHeading">Jadwal Terisi</div>
+            <div class="sf-slot-list" id="serviceSlotList"></div>
+          </div>
+        </div>
+
+        <div class="sf-card" style="padding:22px;">
+          <h3 style="margin:0 0 14px;font-size:16px;font-weight:700;color:var(--sf-ink);">Alur Layanan Service</h3>
+          <ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:12px;font-size:13.5px;color:var(--sf-ink-2);line-height:1.5;">
+            <li><strong>Isi Form &amp; Pilih Jadwal</strong><br>Tentukan jenis mesin, lokasi GPS, tanggal, dan jam kedatangan petugas (<%= openTimeSafe %>–<%= closeTimeSafe %> WIB).</li>
+            <li><strong>Konfirmasi Petugas</strong><br>Tim kami menerima data di sistem &amp; menghubungi nomor WhatsApp Anda sebelum berangkat.</li>
+            <li><strong>Pengecekan di Lokasi</strong><br>Teknisi datang ke alamat Anda, memeriksa kerusakan, dan menginfokan estimasi biaya jasa/sparepart.</li>
+            <li><strong>Invoice Digital</strong><br>Rincian biaya jasa, biaya transportasi, &amp; sparepart tercatat otomatis pada link invoice resmi setelah pengerjaan selesai.</li>
+          </ol>
+          <div style="margin-top:14px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid var(--sf-border, #e2e8f0);font-size:12.5px;color:var(--sf-ink-2);line-height:1.5;">
+            <strong>Catatan Biaya Transportasi:</strong> Untuk layanan service ke lokasi, tersedia biaya transportasi teknisi sesuai jarak/wilayah yang akan diinformasikan dan dicantumkan pada invoice.
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(function() {
+  var openTime = '<%= openTimeSafe %>';
+  var closeTime = '<%= closeTimeSafe %>';
+  var timeSlots = <%- JSON.stringify(timeSlotsSafe) %>;
+  var scheduleCache = {};
+  var blockedCache = {};
+  var blockedRangesCache = {};
+  var initMonth = '<%= todayIso.slice(0, 7) %>';
+  scheduleCache[initMonth] = <%- JSON.stringify(initBookedSafe) %>;
+  blockedCache[initMonth] = <%- JSON.stringify(initBlockedSafe) %>;
+  blockedRangesCache[initMonth] = <%- JSON.stringify(initBlockedRangesSafe) %>;
+
+  var dateInput = document.getElementById('scheduledDate');
+  var timeInput = document.getElementById('scheduledTime');
+  var timeErrorEl = document.getElementById('scheduledTimeError');
+  var formTimeChips = document.getElementById('formTimeChips');
+
+  function toMinutes(hhmm) {
+    var m = String(hhmm || '').trim().match(/^(\d{2}):(\d{2})$/);
+    if (!m) return null;
+    return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  }
+
+  function getNowWib() {
+    var wib = new Date(Date.now() + 7 * 3600 * 1000);
+    var y = wib.getUTCFullYear();
+    var mo = String(wib.getUTCMonth() + 1).padStart(2, '0');
+    var da = String(wib.getUTCDate()).padStart(2, '0');
+    return {
+      date: y + '-' + mo + '-' + da,
+      minutes: wib.getUTCHours() * 60 + wib.getUTCMinutes()
+    };
+  }
+
+  function isPastTime(dateStr, hhmm) {
+    var now = getNowWib();
+    if (!dateStr) return false;
+    if (dateStr < now.date) return true;
+    if (dateStr > now.date) return false;
+    var m = toMinutes(hhmm);
+    if (m === null) return false;
+    return m <= now.minutes;
+  }
+
+  function isSlotBlocked(dateStr, hhmm) {
+    if (!dateStr || !hhmm) return false;
+    var mKey = dateStr.slice(0, 7);
+    var blockedList = (blockedCache[mKey] && blockedCache[mKey][dateStr]) || [];
+    if (blockedList.indexOf(hhmm) !== -1) return true;
+    var ranges = (blockedRangesCache[mKey] && blockedRangesCache[mKey][dateStr]) || [];
+    var valM = toMinutes(hhmm);
+    if (valM === null) return false;
+    return ranges.some(function(r) {
+      var sM = toMinutes(r.start);
+      var eM = toMinutes(r.end);
+      return sM !== null && eM !== null && valM >= sM && valM <= eM;
+    });
+  }
+
+  function findConflictingBooking(dateStr, timeStr) {
+    if (!dateStr || !timeStr) return null;
+    var mKey = dateStr.slice(0, 7);
+    var taken = (scheduleCache[mKey] && scheduleCache[mKey][dateStr]) || [];
+    var valM = toMinutes(timeStr);
+    for (var i = 0; i < taken.length; i++) {
+      var bTime = taken[i];
+      if (bTime === timeStr) return bTime;
+      var bM = toMinutes(bTime);
+      if (valM !== null && bM !== null && Math.abs(valM - bM) < 60) {
+        return bTime;
+      }
+    }
+    return null;
+  }
+
+  function validateScheduledTime() {
+    if (!timeInput) return true;
+    var tVal = String(timeInput.value || '').trim();
+    var minM = toMinutes(openTime);
+    var maxM = toMinutes(closeTime);
+    var valM = toMinutes(tVal);
+    var msg = '';
+
+    if (tVal && (valM === null || (minM !== null && valM < minM) || (maxM !== null && valM > maxM))) {
+      msg = 'Jam kunjungan di luar jam operasional toko (' + openTime + ' – ' + closeTime + ' WIB). Maksimal jam ' + closeTime + ' WIB.';
+    } else if (tVal && isPastTime(selectedDate, tVal)) {
+      msg = 'Jam kunjungan sudah terlewat untuk hari ini. Silakan pilih jam berikutnya atau tanggal lain.';
+    } else if (tVal && isSlotBlocked(selectedDate, tVal)) {
+      msg = 'Jam kunjungan ' + tVal + ' WIB pada tanggal tersebut sedang tidak tersedia. Silakan pilih jam lain yang tersedia.';
+    } else if (tVal) {
+      var conflictTime = findConflictingBooking(selectedDate, tVal);
+      if (conflictTime) {
+        msg = 'Jam ' + tVal + ' WIB bentrok dengan booking pukul ' + conflictTime + ' WIB (durasi layanan 1 jam). Silakan pilih jam lain.';
+      }
+    }
+
+    if (msg) {
+      timeInput.style.borderColor = '#dc2626';
+      timeInput.setCustomValidity(msg);
+      if (timeErrorEl) {
+        timeErrorEl.textContent = msg;
+        timeErrorEl.style.display = 'block';
+      }
+      return false;
+    }
+
+    timeInput.style.borderColor = '';
+    timeInput.setCustomValidity('');
+    if (timeErrorEl) {
+      timeErrorEl.textContent = '';
+      timeErrorEl.style.display = 'none';
+    }
+    return true;
+  }
+  var calGrid = document.getElementById('serviceCalendarGrid');
+  var calMonthLabel = document.getElementById('calMonthLabel');
+  var calPrevBtn = document.getElementById('calPrevBtn');
+  var calNextBtn = document.getElementById('calNextBtn');
+  var slotDateHeading = document.getElementById('slotDateHeading');
+  var serviceSlotList = document.getElementById('serviceSlotList');
+
+  var todayStr = '<%= todayIso %>';
+  var selectedDate = (dateInput && dateInput.value) ? dateInput.value : todayStr;
+  var viewYear = parseInt(selectedDate.slice(0, 4), 10);
+  var viewMonth = parseInt(selectedDate.slice(5, 7), 10) - 1;
+  var monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+  function toMonthKey(y, mZero) {
+    return y + '-' + String(mZero + 1).padStart(2, '0');
+  }
+
+  function fetchMonthSchedule(monthKey, cb) {
+    if (scheduleCache[monthKey]) {
+      if (cb) cb(scheduleCache[monthKey]);
+      return;
+    }
+    fetch('/api/service/schedule?month=' + encodeURIComponent(monthKey))
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        scheduleCache[monthKey] = (data && data.booked) ? data.booked : {};
+        blockedCache[monthKey] = (data && data.blocked) ? data.blocked : {};
+        blockedRangesCache[monthKey] = (data && data.blockedRanges) ? data.blockedRanges : {};
+        if (cb) cb(scheduleCache[monthKey]);
+      })
+      .catch(function() {
+        scheduleCache[monthKey] = {};
+        blockedCache[monthKey] = {};
+        blockedRangesCache[monthKey] = {};
+        if (cb) cb({});
+      });
+  }
+
+  function renderSlotsForSelectedDate() {
+    var mKey = selectedDate.slice(0, 7);
+    var bookedMap = scheduleCache[mKey] || {};
+    var blockedMap = blockedCache[mKey] || {};
+    var takenList = Array.isArray(bookedMap[selectedDate]) ? bookedMap[selectedDate] : [];
+    var blockedList = Array.isArray(blockedMap[selectedDate]) ? blockedMap[selectedDate] : [];
+
+    if (slotDateHeading) {
+      var parts = selectedDate.split('-');
+      slotDateHeading.textContent = 'Jadwal Terisi & Tutup · ' + parts[2] + '/' + parts[1] + '/' + parts[0];
+    }
+
+    var currentVal = timeInput ? timeInput.value : '';
+    if (Boolean(findConflictingBooking(selectedDate, currentVal)) || isSlotBlocked(selectedDate, currentVal) || isPastTime(selectedDate, currentVal)) {
+      var firstFree = timeSlots.find(function(s) {
+        return !findConflictingBooking(selectedDate, s) && !isSlotBlocked(selectedDate, s) && !isPastTime(selectedDate, s);
+      });
+      if (timeInput) {
+        timeInput.value = firstFree || '';
+        currentVal = firstFree || '';
+      }
+    }
+
+    if (formTimeChips) {
+      formTimeChips.innerHTML = timeSlots.map(function(slot) {
+        var isTaken = Boolean(findConflictingBooking(selectedDate, slot));
+        var isBlocked = isSlotBlocked(selectedDate, slot);
+        var isPast = isPastTime(selectedDate, slot);
+        var isDisabled = isTaken || isBlocked || isPast;
+        var isActive = !isDisabled && currentVal === slot;
+        var label = isTaken
+          ? (slot + ' (Terisi)')
+          : (isBlocked ? (slot + ' (Tidak Tersedia)') : (isPast ? (slot + ' (Lewat)') : slot));
+        var titleAttr = isTaken ? 'Sudah terisi' : (isBlocked ? 'Tidak tersedia' : (isPast ? 'Jam sudah lewat' : ''));
+        return '<button type="button" class="sf-time-chip" data-time="' + slot + '"' + (isDisabled ? ' disabled title="' + titleAttr + '"' : '') +
+          ' style="padding:4px 10px;border-radius:999px;border:1px solid ' + (isActive ? '#0066cc' : '#cbd5e1') +
+          ';background:' + (isDisabled ? '#f1f5f9' : (isActive ? '#eff6ff' : '#fff')) +
+          ';color:' + (isDisabled ? '#94a3b8' : (isActive ? '#1d4ed8' : '#334155')) +
+          ';font-size:12px;font-weight:600;cursor:' + (isDisabled ? 'not-allowed' : 'pointer') + ';">' +
+          label + '</button>';
+      }).join('');
+    }
+
+    if (serviceSlotList) {
+      var unavailableItems = [];
+      timeSlots.forEach(function(slot) {
+        if (findConflictingBooking(selectedDate, slot)) {
+          unavailableItems.push({ slot: slot, badge: 'Terisi', bg: '#fef2f2', border: '#fecaca', color: '#991b1b', badgeCls: 'sf-slot-badge--taken' });
+        } else if (isSlotBlocked(selectedDate, slot)) {
+          unavailableItems.push({ slot: slot, badge: 'Tidak Tersedia', bg: '#f8fafc', border: '#e2e8f0', color: '#475569', badgeCls: '' });
+        }
+      });
+      if (unavailableItems.length === 0) {
+        serviceSlotList.innerHTML = '<div style="grid-column:1/-1;padding:10px 12px;border-radius:9px;background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;font-size:12.5px;font-weight:500;">Belum ada jadwal terisi atau ditutup pada tanggal ini. Semua jam operasional (' + openTime + ' – ' + closeTime + ' WIB) masih tersedia.</div>';
+      } else {
+        serviceSlotList.innerHTML = unavailableItems.map(function(u) {
+          var badgeStyle = u.badgeCls ? '' : ' style="background:#e2e8f0;color:#475569;"';
+          return '<div class="sf-slot-btn" style="background:' + u.bg + ';border-color:' + u.border + ';color:' + u.color + ';cursor:default;">' +
+            '<span>' + u.slot + ' WIB</span>' +
+            '<span class="sf-slot-badge ' + u.badgeCls + '"' + badgeStyle + '>' + u.badge + '</span>' +
+            '</div>';
+        }).join('');
+      }
+    }
+
+    document.querySelectorAll('.sf-time-chip:not(:disabled)').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var chosen = btn.getAttribute('data-time');
+        if (dateInput) dateInput.value = selectedDate;
+        if (timeInput && chosen) timeInput.value = chosen;
+        validateScheduledTime();
+        renderSlotsForSelectedDate();
+      });
+    });
+    validateScheduledTime();
+  }
+
+  function renderCalendar() {
+    if (!calGrid || !calMonthLabel) return;
+    var mKey = toMonthKey(viewYear, viewMonth);
+    calMonthLabel.textContent = monthNames[viewMonth] + ' ' + viewYear;
+
+    fetchMonthSchedule(mKey, function(bookedMap) {
+      var firstDay = new Date(viewYear, viewMonth, 1).getDay();
+      var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      var html = '';
+      for (var i = 0; i < firstDay; i++) {
+        html += '<div></div>';
+      }
+      for (var d = 1; d <= daysInMonth; d++) {
+        var dayStr = mKey + '-' + String(d).padStart(2, '0');
+        var isPast = dayStr < todayStr;
+        var isSel = dayStr === selectedDate;
+        var takenArr = Array.isArray(bookedMap[dayStr]) ? bookedMap[dayStr] : [];
+        var blockedArr = (blockedCache[mKey] && Array.isArray(blockedCache[mKey][dayStr])) ? blockedCache[mKey][dayStr] : [];
+        var unavailableSet = {};
+        takenArr.forEach(function(t) { unavailableSet[t] = true; });
+        blockedArr.forEach(function(b) { unavailableSet[b] = true; });
+        var takenCount = Object.keys(unavailableSet).length;
+        var dotCls = takenCount >= timeSlots.length
+          ? 'sf-cal-dot--full'
+          : (takenCount > 0 ? 'sf-cal-dot--partial' : 'sf-cal-dot--free');
+        html += '<button type="button" class="sf-cal-day' + (isSel ? ' is-selected' : '') + '" data-date="' + dayStr + '"' + (isPast ? ' disabled' : '') + '>' +
+          d + (isPast ? '' : '<span class="sf-cal-dot ' + dotCls + '"></span>') +
+          '</button>';
+      }
+      calGrid.innerHTML = html;
+      calGrid.querySelectorAll('.sf-cal-day:not(:disabled)').forEach(function(dayBtn) {
+        dayBtn.addEventListener('click', function() {
+          selectedDate = dayBtn.getAttribute('data-date') || todayStr;
+          if (dateInput) dateInput.value = selectedDate;
+          renderCalendar();
+          renderSlotsForSelectedDate();
+        });
+      });
+      renderSlotsForSelectedDate();
+    });
+  }
+
+  if (calPrevBtn) {
+    calPrevBtn.addEventListener('click', function() {
+      viewMonth--;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      renderCalendar();
+    });
+  }
+  if (calNextBtn) {
+    calNextBtn.addEventListener('click', function() {
+      viewMonth++;
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      renderCalendar();
+    });
+  }
+  if (dateInput) {
+    dateInput.addEventListener('change', function() {
+      if (!dateInput.value) return;
+      selectedDate = dateInput.value;
+      viewYear = parseInt(selectedDate.slice(0, 4), 10);
+      viewMonth = parseInt(selectedDate.slice(5, 7), 10) - 1;
+      renderCalendar();
+    });
+  }
+  if (timeInput) {
+    ['input', 'change', 'blur'].forEach(function(evt) {
+      timeInput.addEventListener(evt, function() {
+        validateScheduledTime();
+        if (evt === 'change') renderSlotsForSelectedDate();
+      });
+    });
+  }
+  renderCalendar();
+  setInterval(renderSlotsForSelectedDate, 30000);
+
+  // ── GPS & Leaflet Map Picker (Check-in Lokasi Service) ──
+  var mapEl = document.getElementById('serviceMapPicker');
+  var gpsBtn = document.getElementById('serviceGpsBtn');
+  var searchInput = document.getElementById('serviceMapSearch');
+  var searchResults = document.getElementById('serviceMapSearchResults');
+  var statusEl = document.getElementById('serviceMapStatus');
+  var addrInput = document.getElementById('customerAddress');
+  var latInput = document.getElementById('customerLat');
+  var lngInput = document.getElementById('customerLng');
+
+  if (mapEl && typeof L !== 'undefined') {
+    var initLat = <%= initLat %>;
+    var initLng = <%= initLng %>;
+    var map = L.map(mapEl).setView([initLat, initLng], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+    var marker = L.marker([initLat, initLng], { draggable: true }).addTo(map);
+
+    function applyServiceCoords(lat, lng, shouldReverse, pan) {
+      if (latInput) latInput.value = Number(lat).toFixed(6);
+      if (lngInput) lngInput.value = Number(lng).toFixed(6);
+      marker.setLatLng([lat, lng]);
+      if (pan) map.setView([lat, lng], 16);
+      if (!shouldReverse) return;
+      if (statusEl) statusEl.textContent = 'Mengambil alamat otomatis dari lokasi GPS...';
+      fetch('/api/geo/reverse?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng))
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data && data.ok && data.address && addrInput) {
+            var parts = [data.address.addressLine, data.address.city, data.address.province, data.address.postalCode].filter(Boolean);
+            addrInput.value = parts.join(', ');
+            if (statusEl) statusEl.textContent = 'Alamat terdeteksi otomatis. Anda dapat melengkapi patokan bila perlu.';
+          } else if (statusEl) {
+            statusEl.textContent = 'Titik koordinat lokasi berhasil disimpan.';
+          }
+        })
+        .catch(function() {
+          if (statusEl) statusEl.textContent = 'Titik koordinat lokasi berhasil disimpan.';
+        });
+    }
+
+    marker.on('dragend', function() {
+      var pos = marker.getLatLng();
+      applyServiceCoords(pos.lat, pos.lng, true, false);
+    });
+    map.on('click', function(e) {
+      applyServiceCoords(e.latlng.lat, e.latlng.lng, true, false);
+    });
+
+    if (gpsBtn && navigator.geolocation) {
+      gpsBtn.addEventListener('click', function() {
+        gpsBtn.disabled = true;
+        gpsBtn.textContent = 'Mendeteksi lokasi...';
+        navigator.geolocation.getCurrentPosition(function(pos) {
+          applyServiceCoords(pos.coords.latitude, pos.coords.longitude, true, true);
+          gpsBtn.disabled = false;
+          gpsBtn.textContent = 'Gunakan Lokasi Saya (GPS)';
+        }, function() {
+          gpsBtn.disabled = false;
+          gpsBtn.textContent = 'Gunakan Lokasi Saya (GPS)';
+          alert('Gagal mendeteksi lokasi GPS. Pastikan izin lokasi browser aktif.');
+        }, { enableHighAccuracy: true, timeout: 8000 });
+      });
+    }
+
+    if (searchInput && searchResults) {
+      var geoTimer = null;
+      searchInput.addEventListener('input', function() {
+        clearTimeout(geoTimer);
+        var q = searchInput.value.trim();
+        if (q.length < 2) { searchResults.style.display = 'none'; return; }
+        geoTimer = setTimeout(function() {
+          fetch('/api/geo/search?q=' + encodeURIComponent(q))
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+              var list = (data && data.results) || [];
+              if (!list.length) {
+                searchResults.innerHTML = '<div class="autocomplete-item text-muted">Lokasi tidak ditemukan</div>';
+                searchResults.style.display = 'block';
+                return;
+              }
+              searchResults.innerHTML = list.map(function(item, idx) {
+                return '<div class="autocomplete-item" data-idx="' + idx + '">' + item.displayName + '</div>';
+              }).join('');
+              searchResults.style.display = 'block';
+              searchResults.querySelectorAll('.autocomplete-item').forEach(function(el) {
+                el.addEventListener('click', function() {
+                  var chosen = list[parseInt(el.getAttribute('data-idx'), 10)];
+                  if (chosen) {
+                    searchInput.value = chosen.displayName;
+                    if (addrInput) addrInput.value = chosen.displayName;
+                    applyServiceCoords(parseFloat(chosen.lat), parseFloat(chosen.lng), false, true);
+                    if (statusEl) statusEl.textContent = 'Lokasi & pin dipilih dari hasil pencarian.';
+                  }
+                  searchResults.style.display = 'none';
+                });
+              });
+            });
+        }, 350);
+      });
+      document.addEventListener('click', function(e) {
+        if (!searchResults.contains(e.target) && e.target !== searchInput) searchResults.style.display = 'none';
+      });
+    }
+  }
+
+  var form = document.getElementById('storefrontServiceForm');
+  var submitBtn = document.getElementById('serviceSubmitBtn');
+  if (form && submitBtn) {
+    form.addEventListener('submit', function(e) {
+      if (!validateScheduledTime()) {
+        e.preventDefault();
+        if (timeInput && typeof timeInput.focus === 'function') timeInput.focus();
+        return;
+      }
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Mengirim jadwal...';
+    });
+  }
+})();
+</script>
+
+<%- include('../partials/footer.ejs') %>
+</body>
+</html>

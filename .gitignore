@@ -1,0 +1,32 @@
+node_modules/
+dist/
+uploads/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+rajaongkir-postman.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Kiro
+.kiro/
+
+# Test coverage
+coverage/
+
+# opencode AI config
+.opencode/
+opencode.json

@@ -1,0 +1,672 @@
+<%
+function formatRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
+}
+var shippingCost = typeof shipping !== 'undefined' ? shipping : 0;
+var taxAmount = typeof tax !== 'undefined' ? tax : 0;
+var totalAmount = typeof total !== 'undefined' ? total : ((typeof subtotal !== 'undefined' ? subtotal : 0) + shippingCost + taxAmount);
+var banks = typeof bankAccounts !== 'undefined' ? bankAccounts : [];
+var savedAddrs = typeof savedAddresses !== 'undefined' ? savedAddresses : [];
+var hasSavedAddrs = savedAddrs.length > 0;
+var shippingReady = typeof rajaOngkirReady !== 'undefined' ? rajaOngkirReady : true;
+var _shippingMode = typeof shippingMode !== 'undefined' ? shippingMode : 'custom';
+var _deliveryEnabled = typeof deliveryEnabled !== 'undefined' ? deliveryEnabled : true;
+var _isWhatsAppOrder = typeof isWhatsAppOrder !== 'undefined' ? isWhatsAppOrder : false;
+var _pickupAddress = typeof pickupStoreAddress !== 'undefined' ? pickupStoreAddress : '';
+var _storeMapsUrl = typeof storeMapsUrl !== 'undefined' ? storeMapsUrl : '';
+var _localDeliveryEnabled = typeof localDeliveryEnabled !== 'undefined' ? localDeliveryEnabled : false;
+var _rajaOngkirActive = typeof rajaOngkirActive !== 'undefined' ? rajaOngkirActive : false;
+var _rajaOngkirConfigured = typeof rajaOngkirConfigured !== 'undefined' ? rajaOngkirConfigured : false;
+var _storeLat = typeof storeLat !== 'undefined' ? storeLat : '';
+var _storeLng = typeof storeLng !== 'undefined' ? storeLng : '';
+var _waNumber = typeof whatsAppNumber !== 'undefined' ? whatsAppNumber : '';
+var _currentUser = typeof currentUser !== 'undefined' && currentUser ? currentUser : null;
+var defaultAddrIdx = savedAddrs.findIndex(function(a) { return a.isDefault; });
+if (defaultAddrIdx < 0) defaultAddrIdx = 0;
+var useSavedByDefault = isLoggedIn && hasSavedAddrs;
+%>
+<!DOCTYPE html>
+<html lang="<%= typeof currentLang !== 'undefined' ? currentLang : 'en' %>">
+<%- include('../partials/head.ejs', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : t('storefront.checkout_title') }) %>
+<body class="sf-body">
+<%- include('../partials/header.ejs', { isLoggedIn, isAdmin: typeof isAdmin !== 'undefined' ? isAdmin : false, cartCount, currentPage: 'checkout' }) %>
+
+<main class="checkout-page">
+  <div class="container">
+    <nav class="sf-stepper" aria-label="Tahapan checkout">
+      <a href="/cart" class="sf-step done">
+        <span class="sf-step-num" aria-hidden="true">✓</span>
+        <span>Keranjang</span>
+      </a>
+      <div class="sf-step-sep" aria-hidden="true"></div>
+      <div class="sf-step active" aria-current="step">
+        <span class="sf-step-num">2</span>
+        <span>Pengiriman &amp; Pembayaran</span>
+      </div>
+      <div class="sf-step-sep" aria-hidden="true"></div>
+      <div class="sf-step">
+        <span class="sf-step-num">3</span>
+        <span>Konfirmasi</span>
+      </div>
+    </nav>
+
+    <div class="checkout-header">
+      <h1 style="font-size:clamp(1.75rem,3vw,2.25rem);letter-spacing:-0.025em;"><%= t('storefront.checkout_title') %></h1>
+    </div>
+
+    <% if (typeof checkoutError !== 'undefined' && checkoutError) { %>
+    <div style="margin-bottom:20px;padding:14px 16px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:14px;font-weight:500;">
+      <%= checkoutError %>
+    </div>
+    <% } %>
+
+    <div class="grid">
+      <div class="col-8 md:col-6">
+        <div class="checkout-form">
+          <form action="/checkout/submit" method="post" id="checkoutForm" novalidate>
+
+            <section class="checkout-section">
+              <div class="checkout-section-header">
+                <div class="checkout-section-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                </div>
+                <h3><%= _deliveryEnabled ? 'Metode Pengambilan / Pengiriman' : 'Pengambilan di Outlet / Toko' %></h3>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(220px, 100%), 1fr));gap:12px;">
+                <% if (_deliveryEnabled) { %>
+                <label class="address-card fulfillment-card selected" style="margin:0;cursor:pointer;">
+                  <input type="radio" name="fulfillmentMethod" value="delivery" checked>
+                  <div class="address-card-check">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  </div>
+                  <div class="address-card-content">
+                    <p class="address-card-label">Dikirim ke Alamat</p>
+                    <p class="address-card-detail">Pesanan dikirim melalui kurir ke alamat tujuan Anda</p>
+                  </div>
+                </label>
+                <% } %>
+                <label class="address-card fulfillment-card<%= !_deliveryEnabled ? ' selected' : '' %>" style="margin:0;cursor:pointer;">
+                  <input type="radio" name="fulfillmentMethod" value="pickup" <%= !_deliveryEnabled ? 'checked' : '' %>>
+                  <div class="address-card-check">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  </div>
+                  <div class="address-card-content">
+                    <p class="address-card-label">Ambil di Outlet / Toko</p>
+                    <p class="address-card-detail">Ambil langsung di outlet toko tanpa ongkos kirim</p>
+                  </div>
+                </label>
+              </div>
+              <div id="pickupInfoBox" style="<%= !_deliveryEnabled ? '' : 'display:none;' %>margin-top:14px;padding:14px 16px;border-radius:12px;background:#f0fdf4;border:1px solid #86efac;">
+                <div style="font-size:13.5px;font-weight:600;color:#15803d;margin-bottom:4px;">Lokasi Pengambilan (Outlet Toko)</div>
+                <p style="margin:0;font-size:13.5px;color:#166534;line-height:1.5;"><%= _pickupAddress || 'Silakan ambil pesanan langsung di outlet toko kami.' %></p>
+                <% if (_storeMapsUrl) { %>
+                <a href="<%= _storeMapsUrl %>" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:600;color:#15803d;text-decoration:underline;">Buka Lokasi di Google Maps</a>
+                <% } %>
+              </div>
+            </section>
+
+            <section class="checkout-section">
+              <div class="checkout-section-header" style="justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:12px;">
+                  <div class="checkout-section-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </div>
+                  <h3><%= t('storefront.contact_info', 'Informasi Kontak') %></h3>
+                </div>
+                <% if (isLoggedIn && _currentUser) { %>
+                <a href="/dashboard/profile" style="font-size:13px;font-weight:600;color:var(--sf-accent);text-decoration:none;">Ubah Profil</a>
+                <% } %>
+              </div>
+
+              <% if (isLoggedIn && _currentUser) { %>
+              <div style="background:var(--sf-surface-2, #f8fafc);border:1px solid var(--sf-border, #e2e8f0);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit, minmax(min(180px, 100%), 1fr));gap:12px;">
+                <div>
+                  <div style="font-size:12px;color:var(--sf-ink-3, #64748b);margin-bottom:2px;">Nama</div>
+                  <div style="font-size:14px;font-weight:600;color:var(--sf-ink-1, #0f172a);"><%= _currentUser.name || '-' %></div>
+                </div>
+                <div>
+                  <div style="font-size:12px;color:var(--sf-ink-3, #64748b);margin-bottom:2px;">Email</div>
+                  <div style="font-size:14px;font-weight:500;color:var(--sf-ink-1, #0f172a);word-break:break-word;"><%= _currentUser.email || '-' %></div>
+                </div>
+                <div>
+                  <div style="font-size:12px;color:var(--sf-ink-3, #64748b);margin-bottom:2px;">No. Telepon / WhatsApp</div>
+                  <div style="font-size:14px;font-weight:500;color:var(--sf-ink-1, #0f172a);"><%= _currentUser.phone || '-' %></div>
+                </div>
+              </div>
+              <input type="hidden" id="name" name="name" value="<%= _currentUser.name %>">
+              <input type="hidden" id="email" name="email" value="<%= _currentUser.email %>">
+              <input type="hidden" id="phone" name="phone" value="<%= _currentUser.phone %>">
+              <% } else { %>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:16px;">
+                <div>
+                  <div style="font-size:13.5px;font-weight:600;color:#0f172a;">Sudah punya akun atau belum?</div>
+                  <div style="font-size:12.5px;color:#475569;">Masuk jika sudah punya akun agar kontak &amp; alamat tersimpan otomatis terisi.</div>
+                </div>
+                <a href="/auth/login?redirect=/checkout" class="btn btn-sm" style="background:var(--sf-accent, #2563eb);color:#fff;padding:8px 14px;border-radius:8px;font-weight:600;text-decoration:none;white-space:nowrap;">Masuk ke Akun</a>
+              </div>
+              <div class="mb-5">
+                <div class="resp-grid-2" style="gap:12px;margin-bottom:10px;">
+                  <label class="address-card selected" style="margin:0;cursor:pointer;">
+                    <input type="radio" name="checkoutMode" value="guest" checked>
+                    <div class="address-card-check">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    </div>
+                    <div class="address-card-content">
+                      <p class="address-card-label">Checkout Biasa</p>
+                      <p class="address-card-detail">Cepat tanpa perlu buat password</p>
+                    </div>
+                  </label>
+                  <label class="address-card" style="margin:0;cursor:pointer;">
+                    <input type="radio" name="checkoutMode" value="register">
+                    <div class="address-card-check">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    </div>
+                    <div class="address-card-content">
+                      <p class="address-card-label">Daftar Akun</p>
+                      <p class="address-card-detail">Sekalian buat akun pelanggan</p>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="checkout-fields">
+                <div class="form-group">
+                  <label for="name" class="form-label form-label-required"><%= t('storefront.checkout_recipient') %></label>
+                  <div class="input-icon-wrap">
+                    <span class="input-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                    <input type="text" id="name" name="name" class="input" required placeholder="<%= t('storefront.name_placeholder', 'Full name') %>">
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="email" class="form-label"><%= t('storefront.checkout_email') %> <span class="text-muted">(<%= t('storefront.optional', 'optional') %>)</span></label>
+                    <div class="input-icon-wrap">
+                      <span class="input-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span>
+                      <input type="email" id="email" name="email" class="input" placeholder="you@example.com">
+                    </div>
+                    <div id="accountDetectedBanner" style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12.5px;color:#1e40af;">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                        <span>Email ini sudah terdaftar sebagai akun. Masuk sekarang agar kontak &amp; alamat tersimpan digunakan otomatis.</span>
+                        <a id="accountDetectedLoginLink" href="/auth/login?redirect=/checkout" style="font-weight:700;color:#1d4ed8;text-decoration:underline;white-space:nowrap;">Masuk Sekarang</a>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="phone" class="form-label form-label-required"><%= t('storefront.checkout_phone') %></label>
+                    <div class="input-icon-wrap">
+                      <span class="input-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>
+                      <input type="tel" id="phone" name="phone" class="input" required placeholder="0812-3456-7890">
+                    </div>
+                    <span class="form-hint">Nomor WhatsApp aktif untuk update status pesanan</span>
+                  </div>
+                </div>
+                <div class="form-group" id="registerPasswordWrap" style="display:none;">
+                  <label for="accountPassword" class="form-label form-label-required">Password Akun Baru</label>
+                  <input type="password" id="accountPassword" name="password" class="input" minlength="6" placeholder="Minimal 6 karakter">
+                  <span class="form-hint">Gunakan email & password ini untuk login berikutnya dan menikmati status grosiran bila diaktifkan admin.</span>
+                </div>
+              </div>
+              <% } %>
+            </section>
+
+            <% if (_deliveryEnabled) { %>
+            <%
+              var _prodCustomShip = typeof productCustomShipping !== 'undefined' && productCustomShipping
+                ? productCustomShipping
+                : { active: false, price: 0, productNames: [] };
+              var _localCourierName = typeof localDeliveryName !== 'undefined' && localDeliveryName ? localDeliveryName : 'Kurir Toko';
+            %>
+            <div id="deliveryFlowWrap">
+            <% if (isLoggedIn && hasSavedAddrs) { %>
+            <section class="checkout-section">
+              <div class="checkout-section-header" style="justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:12px;">
+                  <div class="checkout-section-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  </div>
+                  <h3><%= t('storefront.saved_addresses', 'Pilih Alamat Pengiriman') %></h3>
+                </div>
+                <a href="/dashboard/addresses" style="font-size:13px;font-weight:600;color:var(--sf-accent);text-decoration:none;">Kelola Alamat</a>
+              </div>
+              <div class="saved-addresses-list">
+                <% savedAddrs.forEach(function(addr, idx) { %>
+                <label class="address-card<%= idx === defaultAddrIdx ? ' selected' : '' %>">
+                  <input type="radio" name="savedAddressId" value="<%= addr.id %>" <%= idx === defaultAddrIdx ? 'checked' : '' %>>
+                  <div class="address-card-check">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  </div>
+                  <div class="address-card-content">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <p class="address-card-label" style="margin:0;"><%= addr.label %></p>
+                      <% if (addr.isDefault) { %>
+                      <span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#eef2ff;color:#4f46e5;">Utama</span>
+                      <% } %>
+                    </div>
+                    <p class="address-card-detail"><%= addr.recipientName %> · <%= addr.phone %></p>
+                    <p class="address-card-detail"><%= addr.addressLine %>, <%= addr.city %><% if (addr.province) { %>, <%= addr.province %><% } %><% if (addr.postalCode) { %> <%= addr.postalCode %><% } %></p>
+                  </div>
+                </label>
+                <% }); %>
+                <label class="address-card address-card-new">
+                  <input type="radio" name="savedAddressId" value="">
+                  <div class="address-card-check">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  </div>
+                  <div class="address-card-content">
+                    <p class="address-card-label"><%= t('storefront.enter_new_address', 'Gunakan Alamat Baru') %></p>
+                    <p class="address-card-detail">Isi alamat pengiriman lain dan simpan ke buku alamat akun</p>
+                  </div>
+                </label>
+              </div>
+            </section>
+            <% } %>
+
+              <% if (shippingReady) { %>
+              <section class="checkout-section" id="shippingNewAddressSection" style="<%= useSavedByDefault ? 'display:none;' : '' %>">
+                <div class="checkout-section-header">
+                  <div class="checkout-section-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                  </div>
+                  <h3><%= t('storefront.checkout_shipping', 'Alamat Pengiriman') %></h3>
+                </div>
+                <div class="checkout-fields">
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label for="addressLabel" class="form-label form-label-required">Label Alamat</label>
+                      <input type="text" id="addressLabel" name="addressLabel" class="input" data-required="true" <%= useSavedByDefault ? '' : 'required' %> placeholder="Rumah / Kantor / Toko" value="Rumah">
+                    </div>
+                    <div class="form-group">
+                      <label for="recipientName" class="form-label form-label-required">Nama Penerima</label>
+                      <input type="text" id="recipientName" name="recipientName" class="input" data-required="true" <%= useSavedByDefault ? '' : 'required' %> placeholder="Nama lengkap penerima" value="<%= _currentUser ? _currentUser.name : '' %>">
+                    </div>
+                  </div>
+                  <% if (isLoggedIn && _currentUser) { %>
+                  <div class="form-group">
+                    <label for="recipientPhone" class="form-label form-label-required">Nomor Telepon / WhatsApp Penerima</label>
+                    <input type="tel" id="recipientPhone" name="recipientPhone" class="input" data-required="true" <%= useSavedByDefault ? '' : 'required' %> placeholder="0812-3456-7890" value="<%= _currentUser.phone %>">
+                  </div>
+                  <% } %>
+                  <div class="form-group" style="padding:14px;border:1px solid var(--sf-border, #e2e8f0);border-radius:12px;background:var(--sf-surface-2, #f8fafc);">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+                      <label class="form-label" style="margin:0;">Pin Lokasi di Peta (Auto-Isi Alamat &amp; Hitung Ongkir)</label>
+                      <button type="button" id="checkoutGpsBtn" class="btn btn-sm" style="border:1px solid var(--sf-border, #cbd5e1);background:#fff;color:#0f172a;padding:6px 12px;border-radius:8px;font-weight:600;cursor:pointer;">Gunakan Lokasi Saya</button>
+                    </div>
+                    <div style="position:relative;margin-bottom:10px;">
+                      <input type="text" id="checkoutMapSearch" class="input" placeholder="Cari jalan, perumahan, atau kecamatan..." autocomplete="off">
+                      <div id="checkoutMapSearchResults" class="autocomplete-dropdown" style="display:none;"></div>
+                    </div>
+                    <div id="checkoutMapPicker" style="width:100%;max-width:100%;height:230px;border-radius:10px;border:1px solid var(--sf-border, #cbd5e1);z-index:1;"></div>
+                    <input type="hidden" id="latitude" name="latitude" value="">
+                    <input type="hidden" id="longitude" name="longitude" value="">
+                    <span class="form-hint" id="checkoutMapStatus">Klik peta atau tekan "Gunakan Lokasi Saya" untuk mengisi alamat &amp; menghitung ongkir jarak.</span>
+                  </div>
+                  <div class="form-group">
+                    <label for="address" class="form-label form-label-required">Alamat Lengkap</label>
+                    <textarea id="address" name="addressLine" class="textarea" rows="3" data-required="true" <%= useSavedByDefault ? '' : 'required' %> placeholder="Nama jalan, nomor rumah, RT/RW, patokan..."></textarea>
+                    <span class="form-hint">Tuliskan alamat selengkap mungkin agar kurir mudah menemukan lokasi Anda.</span>
+                  </div>
+                  <% if (!_prodCustomShip.active && (_shippingMode === 'rajaongkir' || _shippingMode === 'both')) { %>
+                  <div class="form-group">
+                    <label for="destinationSearch" class="form-label form-label-required"><%= t('storefront.checkout_city') %> / <%= t('storefront.district', 'Kecamatan') %></label>
+                    <div class="input-icon-wrap">
+                      <span class="input-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+                      <input type="text" id="destinationSearch" class="input" placeholder="<%= t('storefront.city_search_ph', 'Ketik untuk cari kota atau kecamatan...') %>" autocomplete="off">
+                    </div>
+                    <input type="hidden" id="destinationId" name="destinationId" value="">
+                    <div id="destinationResults" class="autocomplete-dropdown" style="display:none;"></div>
+                    <span class="form-hint" id="destinationLabel"></span>
+                  </div>
+                  <% } %>
+                  <div class="form-row resp-grid-city">
+                    <div class="form-group">
+                      <label for="city" class="form-label form-label-required">Kota / Kabupaten</label>
+                      <input type="text" id="city" name="city" class="input" data-required="true" <%= useSavedByDefault ? '' : 'required' %> placeholder="Contoh: Surabaya">
+                    </div>
+                    <div class="form-group">
+                      <label for="province" class="form-label">Provinsi</label>
+                      <input type="text" id="province" name="province" class="input" placeholder="Contoh: Jawa Timur">
+                    </div>
+                    <div class="form-group">
+                      <label for="postalCode" class="form-label">Kode Pos</label>
+                      <input type="text" id="postalCode" name="postalCode" class="input" placeholder="60111">
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <% } else { %>
+              <section class="checkout-section checkout-section--blocked">
+                <div class="checkout-section-header">
+                  <div class="checkout-section-icon checkout-section-icon--muted">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                  </div>
+                  <h3><%= t('storefront.checkout_shipping', 'Shipping Information') %></h3>
+                </div>
+                <div class="checkout-blocked-msg">
+                  <div class="checkout-blocked-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </div>
+                  <h4 class="checkout-blocked-title"><%= t('storefront.shipping_unavailable_title', 'Shipping Information Unavailable') %></h4>
+                  <p class="checkout-blocked-text"><%= t('storefront.shipping_unavailable_msg', 'The seller has not configured the RajaOngkir API yet. Please contact the seller to enable shipping services.') %></p>
+                </div>
+              </section>
+              <% } %>
+
+              <% if (shippingReady) { %>
+              <section class="checkout-section">
+                <div class="checkout-section-header">
+                  <div class="checkout-section-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+                  </div>
+                  <h3><%= t('storefront.shipping_method', 'Shipping Method') %></h3>
+                </div>
+                <% if (!_prodCustomShip.active && _localDeliveryEnabled && _rajaOngkirActive) { %>
+                <div id="shippingProviderTabs" class="resp-grid-2" style="gap:10px;margin-bottom:14px;">
+                  <button type="button" class="shipping-provider-tab active" data-provider="local" style="padding:10px 12px;border-radius:10px;border:1.5px solid var(--sf-accent, #2563eb);background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:13.5px;cursor:pointer;">
+                    <%= _localCourierName %>
+                  </button>
+                  <button type="button" class="shipping-provider-tab" data-provider="expedition" style="padding:10px 12px;border-radius:10px;border:1.5px solid var(--sf-border, #e2e8f0);background:#fff;color:var(--sf-ink-2, #475569);font-weight:600;font-size:13.5px;cursor:pointer;">
+                    Ekspedisi / Paket Kurir
+                  </button>
+                </div>
+                <% } %>
+                <div class="shipping-methods" id="shippingMethods">
+                  <% if (_prodCustomShip.active) { %>
+                  <div id="productCustomShippingBanner" style="padding:11px 14px;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1e40af;font-size:13px;margin-bottom:12px;">
+                    <div style="font-weight:700;margin-bottom:2px;">
+                      Tarif Ongkir Custom Produk Aktif: <%= _prodCustomShip.price === 0 ? 'Gratis Ongkir' : formatRp(_prodCustomShip.price) %> (Flat)
+                    </div>
+                    <div style="font-size:12px;color:#1e3a8a;">
+                      Pengiriman produk ini hanya tersedia melalui <strong><%= _localCourierName %></strong> (ekspedisi RajaOngkir &amp; kurir lain tidak tersedia) atau Ambil di Outlet.
+                    </div>
+                  </div>
+                  <% } %>
+                  <div id="localDistanceMethodWrap"></div>
+                  <div id="expeditionMethodsWrap" style="<%= _localDeliveryEnabled && _rajaOngkirActive && !_prodCustomShip.active ? 'display:none;' : '' %>">
+                  <% if (_prodCustomShip.active) { %>
+                    <% if (_localDeliveryEnabled) { %>
+                    <div class="shipping-placeholder" id="shippingPlaceholder">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                      <p>Pilih alamat tersimpan atau tentukan pin lokasi di peta untuk mengaktifkan pengiriman <strong><%= _localCourierName %></strong> (Tarif Custom Produk).</p>
+                    </div>
+                    <% } else { %>
+                    <label class="shipping-method selected">
+                      <input type="radio" name="shippingOption" value="<%= _prodCustomShip.price %>" data-courier="<%= _localCourierName %>" data-service="Tarif Custom Produk" checked>
+                      <div class="shipping-method-content">
+                        <p class="shipping-method-name"><%= _localCourierName %></p>
+                        <p class="shipping-method-desc">Tarif Custom Produk (Flat)</p>
+                      </div>
+                      <span class="shipping-method-price"><%= _prodCustomShip.price === 0 ? 'Gratis' : formatRp(_prodCustomShip.price) %></span>
+                    </label>
+                    <% } %>
+                  <% } else if (typeof customShippingMethods !== 'undefined' && customShippingMethods.length > 0) { %>
+                  <% customShippingMethods.forEach(function(m, idx) { %>
+                  <label class="shipping-method<%= idx === 0 ? ' selected' : '' %>">
+                    <input type="radio" name="shippingOption" value="<%= m.cost %>" data-courier="<%= m.name %>" data-service="<%= m.description || m.name %>" <%= idx === 0 ? 'checked' : '' %>>
+                    <div class="shipping-method-content">
+                      <p class="shipping-method-name"><%= m.name %></p>
+                      <p class="shipping-method-desc"><%= m.description || '' %></p>
+                    </div>
+                    <span class="shipping-method-price"><%= m.cost === 0 ? t('admin.free', 'Free') : formatRp(m.cost) %></span>
+                  </label>
+                  <% }); %>
+                  <% } else if (_rajaOngkirActive && !_rajaOngkirConfigured) { %>
+                  <div class="shipping-placeholder" id="shippingPlaceholder" style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:12px 14px;color:#92400e;">
+                    <p style="margin:0 0 8px 0;font-size:13px;">Pengiriman Ekspedisi (RajaOngkir) sudah diaktifkan, namun <strong>API Key RajaOngkir</strong> atau <strong>Kota Asal toko</strong> belum diisi di Pengaturan → Kunci API.</p>
+                    <button type="button" id="expSwitchToPickupBtn" style="background:#fff;border:1px solid #f59e0b;color:#92400e;padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;">Ganti ke Ambil di Outlet</button>
+                  </div>
+                  <% } else { %>
+                  <div class="shipping-placeholder" id="shippingPlaceholder">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                    <p><%= _localDeliveryEnabled && !_rajaOngkirActive ? 'Pilih alamat tersimpan atau tentukan pin lokasi di peta untuk menghitung ongkir Kurir Toko.' : t('storefront.select_city_first', 'Select a city above to see shipping options.') %></p>
+                  </div>
+                  <% } %>
+                  </div>
+                </div>
+              </section>
+              <% } %>
+            </div>
+            <% } %>
+
+            <input type="hidden" name="shippingCost" id="shippingCostInput" value="<%= _deliveryEnabled && _prodCustomShip.active ? _prodCustomShip.price : (_deliveryEnabled && shippingReady && typeof customShippingMethods !== 'undefined' && customShippingMethods.length > 0 ? customShippingMethods[0].cost : 0) %>">
+            <input type="hidden" name="courier" id="courierInput" value="<%= _deliveryEnabled ? (_prodCustomShip.active ? _localCourierName : (shippingReady && typeof customShippingMethods !== 'undefined' && customShippingMethods.length > 0 ? customShippingMethods[0].name : '')) : 'pickup' %>">
+            <input type="hidden" name="courierService" id="courierServiceInput" value="<%= _deliveryEnabled ? (_prodCustomShip.active ? 'Tarif Custom Produk' : (shippingReady && typeof customShippingMethods !== 'undefined' && customShippingMethods.length > 0 ? (customShippingMethods[0].description || customShippingMethods[0].name) : '')) : 'Ambil di Toko / Outlet' %>">
+
+            <section class="checkout-section">
+              <div class="checkout-section-header">
+                <div class="checkout-section-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                </div>
+                <h3><%= t('storefront.checkout_payment') %></h3>
+              </div>
+
+              <%
+                var _xenditOn = typeof xenditEnabled !== 'undefined' && xenditEnabled;
+                var _manualOn = typeof manualEnabled !== 'undefined' && manualEnabled;
+                var _dpEligible = typeof dpEligible !== 'undefined' && dpEligible;
+              %>
+              <% if (_dpEligible) { %>
+              <div class="dp-scheme-box" style="margin-bottom:18px;padding:14px 16px;border-radius:12px;background:var(--sf-surface-2, #f8fafc);border:1px solid var(--sf-border, #e2e8f0);">
+                <label class="form-label" style="display:block;margin-bottom:10px;font-weight:700;">Skema Pembayaran</label>
+                <div class="resp-grid-2" style="gap:10px;">
+                  <label class="address-card dp-scheme-card selected" style="margin:0;cursor:pointer;">
+                    <input type="radio" name="paymentScheme" value="full" checked>
+                    <div class="address-card-check">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    </div>
+                    <div class="address-card-content">
+                      <p class="address-card-label">Bayar Penuh (Total)</p>
+                      <p class="address-card-detail">Lunasi seluruh tagihan sekarang</p>
+                    </div>
+                  </label>
+                  <label class="address-card dp-scheme-card" style="margin:0;cursor:pointer;">
+                    <input type="radio" name="paymentScheme" value="dp">
+                    <div class="address-card-check">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    </div>
+                    <div class="address-card-content">
+                      <p class="address-card-label">Bayar DP (Uang Muka)</p>
+                      <p class="address-card-detail">Isi nominal DP sendiri, sisanya dilunasi kemudian</p>
+                    </div>
+                  </label>
+                </div>
+                <div id="dpAmountSection" style="display:none;margin-top:14px;padding-top:14px;border-top:1px dashed var(--sf-border, #cbd5e1);">
+                  <div class="form-group" style="margin-bottom:8px;">
+                    <label for="dpAmountInput" class="form-label form-label-required">Nominal DP yang Ingin Dibayar (IDR)</label>
+                    <input type="number" id="dpAmountInput" name="dpAmount" class="input" min="1" step="1" placeholder="Masukkan nominal DP, misal: 50000">
+                    <span class="form-hint" id="dpAmountHint">Isi nominal DP lebih dari Rp 0 dan kurang dari total pesanan.</span>
+                  </div>
+                  <div id="dpCalcPreview" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:13px;color:#1e3a8a;">
+                    <span>Bayar DP Sekarang: <strong id="dpPreviewNow">Rp 0</strong></span>
+                    <span>Sisa Pelunasan: <strong id="dpPreviewRemain"><%= formatRp(totalAmount) %></strong></span>
+                  </div>
+                </div>
+              </div>
+              <% } %>
+              <div class="payment-options-vertical" role="radiogroup" aria-label="Pilih metode pembayaran" style="display:flex;flex-direction:column;gap:12px;margin-bottom:18px;">
+                <label class="address-card payment-option-card" id="cashPaymentCard" style="margin:0;cursor:pointer;">
+                  <input type="radio" name="paymentMethodRadio" id="cashPaymentRadio" value="whatsapp" data-tab="pay-cash" data-method="whatsapp">
+                  <div class="address-card-check">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  </div>
+                  <div class="address-card-content">
+                    <p class="address-card-label">Tunai</p>
+                    <p class="address-card-detail" id="cashPaymentHint">Bayar tunai saat pengambilan di outlet atau saat pesanan diterima</p>
+                  </div>
+                </label>
+
+                <% if (_manualOn) { %>
+                <label class="address-card payment-option-card" style="margin:0;cursor:pointer;">
+                  <input type="radio" name="paymentMethodRadio" value="manual_transfer" data-tab="pay-transfer" data-method="manual_transfer">
+                  <div class="address-card-check">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  </div>
+                  <div class="address-card-content">
+                    <p class="address-card-label">Transfer Bank</p>
+                    <p class="address-card-detail">Transfer manual ke rekening toko dan unggah bukti transfer</p>
+                  </div>
+                </label>
+                <% } %>
+
+                <% if (_xenditOn) { %>
+                <label class="address-card payment-option-card" style="margin:0;cursor:pointer;">
+                  <input type="radio" name="paymentMethodRadio" value="xendit" data-tab="pay-xendit" data-method="xendit">
+                  <div class="address-card-check">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  </div>
+                  <div class="address-card-content">
+                    <p class="address-card-label">Virtual Account / Pembayaran Online</p>
+                    <p class="address-card-detail">Virtual Account, QRIS, dan E-Wallet otomatis via Xendit</p>
+                  </div>
+                </label>
+                <% } %>
+              </div>
+
+              <input type="hidden" name="paymentMethod" value="" id="paymentMethodInput">
+
+              <% if (_xenditOn) { %>
+              <div class="payment-tab-content" id="pay-xendit" role="tabpanel">
+                <div class="payment-info-box">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  <span><%= t('storefront.xendit_hint', 'Setelah membuat pesanan, Anda akan diarahkan ke halaman Virtual Account / QRIS / E-Wallet Xendit.') %></span>
+                </div>
+              </div>
+              <% } %>
+
+              <% if (_manualOn) { %>
+              <div class="payment-tab-content" id="pay-transfer" role="tabpanel">
+                <p class="text-secondary mb-4"><%= t('storefront.transfer_to') %></p>
+                <div class="bank-list">
+                  <% if (banks.length > 0) { %>
+                  <% banks.forEach(function(bank, idx) { %>
+                  <label class="bank-account<%= idx === 0 ? ' selected' : '' %>">
+                    <input type="radio" name="bankAccount" value="<%= bank.id %>" <%= idx === 0 ? 'checked' : '' %>>
+                    <div class="bank-logo" style="<%= bank.logoUrl ? 'width:68px;height:34px;padding:0;background:transparent;overflow:hidden;flex-shrink:0;' : '' %>">
+                      <% if (bank.logoUrl) { %>
+                      <img src="<%= bank.logoUrl %>" alt="<%= bank.name || bank.bankName %>" style="width:100%;height:100%;object-fit:contain;border-radius:6px;">
+                      <% } else { %>
+                      <%= (bank.name || bank.bankName || '').substring(0, 3).toUpperCase() %>
+                      <% } %>
+                    </div>
+                    <div class="bank-info">
+                      <p class="bank-name"><%= bank.name || bank.bankName %></p>
+                      <p class="bank-number"><%= bank.number || bank.accountNumber %> · a/n <%= bank.holder || bank.accountHolder %></p>
+                    </div>
+                  </label>
+                  <% }); %>
+                  <% } else { %>
+                  <div class="text-muted p-4"><%= t('storefront.no_banks', 'No bank accounts configured yet.') %></div>
+                  <% } %>
+                </div>
+              </div>
+              <% } %>
+
+              <div class="payment-tab-content" id="pay-cash" role="tabpanel">
+                <div style="padding: var(--space-4); background: #f0fdf4; border: 1px solid #86efac; border-radius: var(--radius-lg);">
+                  <div style="display: flex; gap: var(--space-3); align-items: flex-start;">
+                    <div style="width: 44px; height: 44px; border-radius: 50%; background: #15803d; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                    </div>
+                    <div>
+                      <h4 style="margin: 0 0 4px 0; color: #15803d; font-size: 15px;">Pembayaran Tunai</h4>
+                      <p style="margin: 0 0 6px 0; color: #166534; font-size: 13.5px; line-height: 1.5;">
+                        Pesanan akan dicatat dengan metode pembayaran Tunai. Anda dapat langsung mengonfirmasi pesanan ke Admin Toko setelah pesanan dibuat.
+                      </p>
+                      <% if (_waNumber) { %>
+                      <span style="display: inline-block; padding: 2px 8px; background: #dcfce7; color: #166534; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600;">
+                        Kontak Admin: +<%= _waNumber %>
+                      </span>
+                      <% } %>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group mt-4">
+                <label for="orderNotes" class="form-label">Catatan (Opsional)</label>
+                <textarea id="orderNotes" name="notes" class="textarea" rows="2" placeholder="Contoh: Pesanan dikirim atau diambil jam 4 sore..."></textarea>
+                <span class="form-hint">Opsional: tuliskan apakah pesanan ingin dikirim atau diambil, serta catatan tambahan lainnya.</span>
+              </div>
+            </section>
+
+          </form>
+        </div>
+      </div>
+
+      <aside class="col-4 md:col-6">
+        <div class="checkout-summary">
+          <h3><%= t('storefront.checkout_summary') %></h3>
+          <% if (typeof cartItems !== 'undefined' && cartItems.length > 0) { %>
+          <div class="checkout-items">
+            <% cartItems.forEach(function(item) { %>
+            <div class="checkout-item">
+              <div class="checkout-item-img">
+                <img src="<%= item.image %>" alt="<%= item.name %>">
+                <span class="checkout-item-qty"><%= item.qty %></span>
+              </div>
+              <div class="checkout-item-info">
+                <p class="checkout-item-name"><%= item.name %></p>
+                <% if (item.variant) { %><p class="checkout-item-variant"><%= item.variant %></p><% } %>
+                <% if (item.allowDp) { %>
+                <p style="font-size:11px;color:#15803d;font-weight:600;margin:2px 0 0;">Bisa DP</p>
+                <% } %>
+                <% if (item.isFlashSaleApplied) { %>
+                <p style="font-size:11px;color:#dc2626;font-weight:600;margin:2px 0 0;">⚡ <%= item.flashSaleEvent || 'Flash Sale' %> (-<%= item.flashSaleDiscountPercent %>%)</p>
+                <% } %>
+              </div>
+              <div style="text-align:right;">
+                <span class="checkout-item-price" style="<%= item.isFlashSaleApplied ? 'color:#dc2626;' : '' %>"><%= formatRp(item.price * (item.qty || 1)) %></span>
+                <% if (item.originalPrice && item.originalPrice > item.price) { %>
+                <div style="font-size:11px;color:var(--color-text-muted);text-decoration:line-through;"><%= formatRp(item.originalPrice * (item.qty || 1)) %></div>
+                <% } %>
+              </div>
+            </div>
+            <% }); %>
+          </div>
+          <% } %>
+
+          <div class="checkout-summary-totals">
+            <div class="cart-summary-row">
+              <span><%= t('storefront.checkout_subtotal') %></span>
+              <span><%= formatRp(typeof subtotal !== 'undefined' ? subtotal : 0) %></span>
+            </div>
+            <div class="cart-summary-row">
+              <span><%= t('storefront.checkout_tax') %></span>
+              <span><%= formatRp(taxAmount) %></span>
+            </div>
+            <div class="cart-summary-row">
+              <span><%= t('storefront.checkout_shipping_cost') %></span>
+              <span id="shippingSummary"><%= _deliveryEnabled && _prodCustomShip.active ? (_prodCustomShip.price === 0 ? 'Gratis' : formatRp(_prodCustomShip.price)) : (shippingCost > 0 ? formatRp(shippingCost) : (!_deliveryEnabled ? 'Gratis' : t('storefront.select_destination', 'Pilih tujuan'))) %></span>
+            </div>
+            <div class="cart-summary-row total">
+              <span><%= t('storefront.checkout_total') %></span>
+              <span id="totalSummary"><%= formatRp(totalAmount) %></span>
+            </div>
+            <div class="cart-summary-row" id="summaryDpRow" style="display:none;color:#1d4ed8;font-weight:700;">
+              <span>Bayar DP Sekarang</span>
+              <span id="summaryDpAmount">Rp 0</span>
+            </div>
+            <div class="cart-summary-row" id="summaryRemainingRow" style="display:none;color:var(--color-text-secondary);">
+              <span>Sisa Pelunasan</span>
+              <span id="summaryRemainingAmount"><%= formatRp(totalAmount) %></span>
+            </div>
+          </div>
+
+          <button type="submit" form="checkoutForm" class="btn btn-primary btn-lg w-full checkout-submit-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span id="checkoutSubmitLabel"><%= t('storefront.checkout_submit', 'Buat Pesanan') %></span>
+          </button>
+          <p class="checkout-secure-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <%= t('storefront.secure_checkout', 'Checkout aman, data Anda terlindungi') %>
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<%- include('partials/checkout-scripts.ejs') %>
+
+<%- include('../partials/footer.ejs') %>
+</body>
+</html>

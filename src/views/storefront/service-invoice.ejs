@@ -1,0 +1,317 @@
+<%# Public Service Invoice Page %>
+<%
+function formatRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
+}
+var s = typeof service !== 'undefined' ? service : {};
+var items = Array.isArray(s.items) ? s.items : [];
+var st = typeof storeInfo !== 'undefined' ? storeInfo : { name: 'OpenUMKM', phone: '', whatsappNumber: '', address: '' };
+var showAdminBar = (typeof isAdmin !== 'undefined' && isAdmin) || (typeof autoOpenWa !== 'undefined' && autoOpenWa);
+var statusLabels = {
+  pending: 'Menunggu',
+  in_progress: 'Dalam Perjalanan',
+  completed: 'Selesai',
+  paid: 'Selesai',
+  cancelled: 'Dibatalkan'
+};
+var statusBadgeStyles = {
+  pending: 'background: #fef3c7; color: #92400e;',
+  in_progress: 'background: #dbeafe; color: #1e40af;',
+  completed: 'background: #dcfce7; color: #166534;',
+  paid: 'background: #dcfce7; color: #15803d;',
+  cancelled: 'background: #fee2e2; color: #991b1b;'
+};
+var curStatus = s.status || 'pending';
+var isBookingService = s.serviceType === 'booking';
+var canShowInvoice = typeof invoiceReady !== 'undefined'
+  ? Boolean(invoiceReady)
+  : (!isBookingService || curStatus === 'completed' || curStatus === 'paid');
+var adminViewing = typeof isAdmin !== 'undefined' && isAdmin;
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : ('Invoice #' + (s.invoiceNumber || '')) }) %>
+<style>
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; }
+  .invoice-container { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; }
+}
+</style>
+<body style="background: #f8fafc; min-height: 100vh; padding: var(--space-6) var(--space-4);">
+  <div class="container" style="max-width: 780px; margin: 0 auto;">
+
+    <% if (!canShowInvoice && adminViewing) { %>
+    <div class="no-print" style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between;">
+      <div>
+        <strong style="color: #92400e; display: block; font-size: 14.5px;">Invoice Booking Belum Aktif untuk Pelanggan</strong>
+        <span style="color: #78350f; font-size: 13px;">Pelanggan baru dapat melihat invoice ini setelah status diubah menjadi <strong>Selesai</strong> atau <strong>Lunas</strong> dan rincian biaya diisi.</span>
+      </div>
+      <a href="/admin/services/<%= s.id %>/edit" class="btn btn-primary btn-sm">Edit &amp; Selesaikan Service</a>
+    </div>
+    <% } %>
+
+    <% if (!canShowInvoice && !adminViewing) { %>
+    <div class="invoice-container" style="background: #fff; border-radius: var(--radius-xl, 16px); border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.04); padding: var(--space-8, 32px); text-align: center;">
+      <div style="display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:16px;background:#fef3c7;color:#b45309;margin-bottom:14px;">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">Invoice Belum Tersedia</h1>
+      <p style="margin:0 auto 18px;max-width:520px;font-size:14.5px;color:#475569;line-height:1.6;">
+        Permintaan service keliling/bookingan Anda (<strong>#<%= s.invoiceNumber %></strong>) saat ini berstatus
+        <span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;<%= statusBadgeStyles[curStatus] || '' %>"><%= statusLabels[curStatus] || curStatus %></span>.
+        Invoice resmi beserta rincian biaya jasa &amp; sparepart akan muncul otomatis setelah admin menyatakan pengerjaan selesai.
+      </p>
+      <div style="text-align:left;max-width:460px;margin:0 auto 20px;padding:14px 16px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;font-size:13.5px;color:#334155;">
+        <div><strong>Nama:</strong> <%= s.customerName %></div>
+        <% if (s.machineType) { %><div><strong>Jenis Mesin:</strong> <%= s.machineType %></div><% } %>
+        <% if (s.scheduledDate || s.scheduledTime) { %><div><strong>Jadwal Kunjungan:</strong> <%= s.scheduledDate || '-' %><%= s.scheduledTime ? ' · ' + s.scheduledTime + ' WIB' : '' %></div><% } %>
+      </div>
+      <a href="/" class="btn btn-primary">Kembali ke Beranda</a>
+    </div>
+    <% } else { %>
+
+    <% if (showAdminBar) { %>
+    <div class="no-print" style="background: #f0fdf4; border: 1.5px solid #22c55e; border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between;">
+      <div>
+        <strong style="color: #15803d; display: block; font-size: 15px;">Invoice Service Siap Dikirim</strong>
+        <span style="color: #166534; font-size: 13px;">Link: <code id="invoiceLinkCode"><%= invoiceUrl %></code></span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+        <a href="<%= waCustomerUrl %>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background: #16a34a; border-color: #16a34a; display: inline-flex; align-items: center; gap: 6px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          Kirim Link Invoice ke WA Pelanggan
+        </a>
+        <button type="button" id="copyLinkBtn" class="btn btn-secondary btn-sm">Salin Link</button>
+        <% if (typeof isAdmin !== 'undefined' && isAdmin) { %>
+        <button type="button" class="btn btn-primary btn-sm" data-open-receipt-modal>Cetak Struk</button>
+        <% } %>
+        <a href="/invoice/service/<%= encodeURIComponent(s.invoiceNumber || '') %>/pdf" class="btn btn-secondary btn-sm">Download PDF</a>
+        <button type="button" onclick="window.print()" class="btn btn-ghost btn-sm">Print Halaman</button>
+        <% if (typeof isAdmin !== 'undefined' && isAdmin) { %>
+        <a href="/admin/services" class="btn btn-ghost btn-sm">Kembali ke Admin</a>
+        <% } %>
+      </div>
+    </div>
+    <script>
+      (function() {
+        var copyBtn = document.getElementById('copyLinkBtn');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', function() {
+            var url = '<%- invoiceUrl %>';
+            if (navigator.clipboard) {
+              navigator.clipboard.writeText(url).then(function() {
+                copyBtn.textContent = 'Tersalin!';
+                setTimeout(function() { copyBtn.textContent = 'Salin Link'; }, 2000);
+              });
+            }
+          });
+        }
+      })();
+    </script>
+    <% if (typeof autoOpenWa !== 'undefined' && autoOpenWa) { %>
+    <script>
+      setTimeout(function() {
+        window.open('<%- waCustomerUrl %>', '_blank');
+      }, 600);
+    </script>
+    <% } %>
+    <% } %>
+
+    <!-- Invoice Card -->
+    <div class="invoice-container" style="background: #fff; border-radius: var(--radius-xl, 16px); border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.04); padding: var(--space-8, 32px);">
+      <!-- Header -->
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); padding-bottom: var(--space-6); border-bottom: 1px solid #e2e8f0; margin-bottom: var(--space-6);">
+        <div>
+          <h1 style="margin: 0 0 4px 0; font-size: 24px; font-weight: 700; color: #0f172a;"><%= st.name %></h1>
+          <% if (st.address) { %>
+          <p style="margin: 0 0 2px 0; font-size: 13px; color: #64748b;"><%= st.address %></p>
+          <% } %>
+          <% if (st.phone) { %>
+          <p style="margin: 0; font-size: 13px; color: #64748b;">Telp/WA: <%= st.phone %></p>
+          <% } %>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; font-weight: 600;">INVOICE SERVICE</div>
+          <div style="font-size: 20px; font-weight: 700; color: var(--color-primary); margin: 2px 0 8px 0;">#<%= s.invoiceNumber %></div>
+          <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; <%= statusBadgeStyles[curStatus] || '' %>">
+            <%= statusLabels[curStatus] || curStatus %>
+          </span>
+          <div style="font-size: 12px; color: #64748b; margin-top: 6px;">
+            Tanggal: <%= s.createdAt ? new Date(s.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' %>
+          </div>
+        </div>
+      </div>
+
+      <!-- Customer & Notes -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); margin-bottom: var(--space-6);">
+        <div>
+          <div style="font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 600; margin-bottom: 6px;">Ditujukan Kepada</div>
+          <div style="font-size: 16px; font-weight: 600; color: #0f172a;"><%= s.customerName %></div>
+          <div style="font-size: 14px; color: #475569; margin-top: 2px;"><%= s.customerPhone %></div>
+          <% if (s.machineType) { %>
+          <div style="font-size: 13.5px; color: #0f172a; font-weight: 600; margin-top: 4px;">Jenis Mesin: <%= s.machineType %></div>
+          <% } %>
+          <% if (s.scheduledDate || s.scheduledTime) { %>
+          <div style="font-size: 13px; color: #1d4ed8; font-weight: 600; margin-top: 4px;">
+            Jadwal Kunjungan: <%= s.scheduledDate || '-' %><%= s.scheduledTime ? ' · ' + s.scheduledTime + ' WIB' : '' %>
+          </div>
+          <% } %>
+          <% if (s.customerAddress) { %>
+          <div style="font-size: 14px; color: #475569; margin-top: 4px;"><%= s.customerAddress %></div>
+          <% } %>
+          <% if (s.customerLat && s.customerLng) { %>
+          <div style="margin-top: 4px;">
+            <a href="https://www.google.com/maps?q=<%= encodeURIComponent(s.customerLat + ',' + s.customerLng) %>" target="_blank" rel="noopener noreferrer" style="font-size: 12.5px; color: var(--color-primary); font-weight: 600; text-decoration: underline;">
+              Lihat Lokasi GPS di Google Maps
+            </a>
+          </div>
+          <% } %>
+        </div>
+        <% if (s.serviceNotes) { %>
+        <div style="background: #f8fafc; padding: var(--space-4); border-radius: var(--radius-md); border: 1px solid #e2e8f0;">
+          <div style="font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 600; margin-bottom: 4px;">Keterangan / Keluhan Service</div>
+          <div style="font-size: 14px; color: #334155; white-space: pre-line;"><%= s.serviceNotes %></div>
+        </div>
+        <% } %>
+      </div>
+
+      <!-- Line Items Table -->
+      <div style="overflow-x: auto; margin-bottom: var(--space-6);">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <thead>
+            <tr style="border-bottom: 2px solid #e2e8f0; text-align: left; color: #64748b;">
+              <th style="padding: 10px 8px;">Deskripsi Layanan / Sparepart</th>
+              <th style="padding: 10px 8px; text-align: right;">Harga Satuan</th>
+              <th style="padding: 10px 8px; text-align: center;">Qty</th>
+              <th style="padding: 10px 8px; text-align: right;">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 12px 8px; font-weight: 500; color: #0f172a;">Biaya Jasa Service</td>
+              <td style="padding: 12px 8px; text-align: right; color: #475569;"><%= formatRp(s.servicePrice) %></td>
+              <td style="padding: 12px 8px; text-align: center; color: #475569;">1</td>
+              <td style="padding: 12px 8px; text-align: right; font-weight: 600; color: #0f172a;"><%= formatRp(s.servicePrice) %></td>
+            </tr>
+            <% if (Number(s.transportFee || 0) > 0) { %>
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 12px 8px; font-weight: 500; color: #0f172a;">Biaya Transportasi</td>
+              <td style="padding: 12px 8px; text-align: right; color: #475569;"><%= formatRp(s.transportFee) %></td>
+              <td style="padding: 12px 8px; text-align: center; color: #475569;">1</td>
+              <td style="padding: 12px 8px; text-align: right; font-weight: 600; color: #0f172a;"><%= formatRp(s.transportFee) %></td>
+            </tr>
+            <% } %>
+            <% items.forEach(function(item) { %>
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 12px 8px; color: #0f172a;"><%= item.name %> <span style="font-size: 12px; color: #64748b;">(Sparepart)</span></td>
+              <td style="padding: 12px 8px; text-align: right; color: #475569;"><%= formatRp(item.price) %></td>
+              <td style="padding: 12px 8px; text-align: center; color: #475569;"><%= item.qty %></td>
+              <td style="padding: 12px 8px; text-align: right; font-weight: 600; color: #0f172a;"><%= formatRp(item.subtotal) %></td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Totals -->
+      <div style="display: flex; justify-content: flex-end;">
+        <div style="width: 100%; max-width: 300px;">
+          <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; color: #475569;">
+            <span>Sub Total</span>
+            <span><%= formatRp(s.subtotal) %></span>
+          </div>
+          <% if (Number(s.discountAmount || 0) > 0) { %>
+          <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; color: #15803d; font-weight: 600;">
+            <span>Diskon</span>
+            <span>-<%= formatRp(s.discountAmount) %></span>
+          </div>
+          <% } %>
+          <div style="display: flex; justify-content: space-between; padding: 12px 0 0 0; margin-top: 6px; border-top: 2px solid #0f172a; font-size: 18px; font-weight: 700; color: #0f172a;">
+            <span>Total</span>
+            <span style="color: var(--color-primary);"><%= formatRp(s.total) %></span>
+          </div>
+          <% if (Number(s.dpAmount || 0) > 0) {
+            var svcRemainPublic = s.remainingAmount != null ? Math.max(0, Number(s.remainingAmount)) : Math.max(0, Number(s.total || 0) - Number(s.dpAmount || 0));
+          %>
+          <div style="display: flex; justify-content: space-between; padding: 8px 0 2px; font-size: 14px; color: #1d4ed8; font-weight: 600;">
+            <span>DP (Dibayar)</span>
+            <span><%= formatRp(s.dpAmount) %></span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 4px 0 0; font-size: 15px; color: #b45309; font-weight: 700;">
+            <span>Sisa / Kurang</span>
+            <span><%= formatRp(svcRemainPublic) %></span>
+          </div>
+          <% } %>
+        </div>
+      </div>
+
+      <!-- Public Actions -->
+      <div class="no-print" style="margin-top: var(--space-8); padding-top: var(--space-6); border-top: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3);">
+        <span style="font-size: 13px; color: #64748b;">Terima kasih telah menggunakan layanan kami.</span>
+        <div style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+          <% if (typeof isAdmin !== 'undefined' && isAdmin) { %>
+          <button type="button" class="btn btn-primary btn-sm" data-open-receipt-modal>Cetak Struk</button>
+          <% } %>
+          <a href="/invoice/service/<%= encodeURIComponent(s.invoiceNumber || '') %>/pdf" class="btn btn-secondary btn-sm">Download PDF</a>
+          <button type="button" onclick="window.print()" class="btn btn-ghost btn-sm">Print Halaman</button>
+          <% if (st.whatsappNumber) { %>
+          <a href="https://wa.me/<%= st.whatsappNumber.replace(/\D/g, '') %>?text=<%= encodeURIComponent('Halo Admin, saya ingin menanyakan invoice service #' + s.invoiceNumber) %>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background: #16a34a; border-color: #16a34a;">
+            Hubungi Toko via WA
+          </a>
+          <% } %>
+        </div>
+      </div>
+    </div>
+    <% } %>
+
+  </div>
+<% if (typeof isAdmin !== 'undefined' && isAdmin) { %>
+<%
+  var svcReceiptItems = [{ name: 'Biaya Jasa Service', qty: 1, price: Number(s.servicePrice || 0), subtotal: Number(s.servicePrice || 0) }];
+  if (Number(s.transportFee || 0) > 0) {
+    svcReceiptItems.push({ name: 'Biaya Transportasi', qty: 1, price: Number(s.transportFee), subtotal: Number(s.transportFee) });
+  }
+  items.forEach(function(item) {
+    svcReceiptItems.push({
+      name: (item.name || '-') + ' (Sparepart)',
+      qty: Number(item.qty || 1),
+      price: Number(item.price || 0),
+      subtotal: Number(item.subtotal != null ? item.subtotal : (Number(item.price || 0) * Number(item.qty || 1)))
+    });
+  });
+  var svcReceiptPayload = {
+    type: 'service',
+    number: s.invoiceNumber || '',
+    date: s.createdAt || '',
+    statusLabel: statusLabels[curStatus] || curStatus,
+    customerName: s.customerName || '',
+    customerPhone: s.customerPhone || '',
+    notes: s.serviceNotes || '',
+    items: svcReceiptItems,
+    subtotal: Number(s.subtotal || 0),
+    taxTotal: 0,
+    shippingCost: 0,
+    discountAmount: Number(s.discountAmount || 0),
+    total: Number(s.total || 0),
+    isDp: Number(s.dpAmount || 0) > 0,
+    dpAmount: Number(s.dpAmount || 0),
+    remainingAmount: s.remainingAmount != null ? Number(s.remainingAmount) : Math.max(0, Number(s.total || 0) - Number(s.dpAmount || 0)),
+    discountSaveUrl: '/api/admin/services/' + encodeURIComponent(s.id || '') + '/discount',
+    pdfUrl: '/invoice/service/' + encodeURIComponent(s.invoiceNumber || '') + '/pdf',
+    store: { name: st.name || 'OpenUMKM', phone: st.phone || '', address: st.address || '' }
+  };
+%>
+<script type="application/json" id="receiptPayloadData"><%- JSON.stringify(svcReceiptPayload).replace(/</g, '\\u003c') %></script>
+<%- include('../partials/receipt-modal') %>
+<script>
+document.querySelectorAll('[data-open-receipt-modal]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var el = document.getElementById('receiptPayloadData');
+    if (el && window.OpenUMKMPrinter) {
+      window.OpenUMKMPrinter.openModal(JSON.parse(el.textContent));
+    }
+  });
+});
+</script>
+<% } %>
+</body>
+</html>

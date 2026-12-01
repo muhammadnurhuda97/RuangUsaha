@@ -1,0 +1,64 @@
+<%# Admin Dashboard KPI Stack %>
+<%
+function fmtRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
+}
+var s = typeof stats !== 'undefined' ? stats : {};
+var active = typeof activeStats !== 'undefined' ? activeStats : {
+  totalRevenue: s.totalRevenue || 0,
+  productRevenue: s.productRevenue !== undefined ? s.productRevenue : (s.totalRevenue || 0),
+  orderProductRevenue: s.orderProductRevenue !== undefined ? s.orderProductRevenue : (s.totalRevenue || 0),
+  servicePartsRevenue: s.servicePartsRevenue || 0,
+  serviceRevenue: s.serviceRevenue || 0,
+  totalOrders: s.totalOrders || 0,
+  totalServices: s.totalServices || 0,
+  totalTransactions: s.totalTransactions !== undefined ? s.totalTransactions : ((s.totalOrders || 0) + (s.totalServices || 0)),
+  avgOrderValue: (s.totalOrders || 0) > 0 ? Math.round((s.totalRevenue || 0) / s.totalOrders) : 0
+};
+var pLabel = typeof periodLabel !== 'undefined' ? periodLabel : 'Bulanan';
+%>
+<div class="admin-kpi-stack">
+  <div class="admin-kpi-card">
+    <div class="admin-kpi-top">
+      <span class="admin-kpi-label"><%= t('admin.revenue_today') %></span>
+      <div class="admin-stat-icon admin-stat-icon-primary" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+      </div>
+    </div>
+    <div class="admin-kpi-value"><%= fmtRp(s.revenueToday) %></div>
+    <div class="admin-kpi-foot">Produk: <%= fmtRp(s.productRevenueToday || 0) %> &middot; Jasa: <%= fmtRp(s.serviceRevenueToday || 0) %></div>
+  </div>
+
+  <div class="admin-kpi-card">
+    <div class="admin-kpi-top">
+      <span class="admin-kpi-label">Pendapatan Produk</span>
+      <div class="admin-stat-icon admin-stat-icon-blue" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      </div>
+    </div>
+    <div class="admin-kpi-value" id="kpiProductRevenue"><%= fmtRp(active.productRevenue) %></div>
+    <div class="admin-kpi-foot" id="kpiProductFoot">Periode <%= pLabel %><% if ((active.servicePartsRevenue || 0) > 0) { %> &middot; Termasuk sparepart <%= fmtRp(active.servicePartsRevenue) %><% } %></div>
+  </div>
+
+  <div class="admin-kpi-card">
+    <div class="admin-kpi-top">
+      <span class="admin-kpi-label">Pendapatan Jasa Servis</span>
+      <div class="admin-stat-icon admin-stat-icon-amber" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      </div>
+    </div>
+    <div class="admin-kpi-value" id="kpiServiceRevenue"><%= fmtRp(active.serviceRevenue) %></div>
+    <div class="admin-kpi-foot" id="kpiServiceFoot">Periode <%= pLabel %> &middot; <%= active.totalServices || 0 %> servis</div>
+  </div>
+
+  <div class="admin-kpi-card">
+    <div class="admin-kpi-top">
+      <span class="admin-kpi-label">Total Transaksi</span>
+      <div class="admin-stat-icon admin-stat-icon-green" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      </div>
+    </div>
+    <div class="admin-kpi-value" id="kpiTotalTransactions"><%= active.totalTransactions || 0 %></div>
+    <div class="admin-kpi-foot" id="kpiTotalTransactionsFoot"><%= active.totalOrders || 0 %> pesanan &middot; <%= active.totalServices || 0 %> servis</div>
+  </div>
+</div>

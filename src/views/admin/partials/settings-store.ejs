@@ -1,0 +1,368 @@
+<%# Settings: Store Info Section %>
+<div class="admin-card mb-6">
+  <h3 class="admin-card-title"><%= t('admin.store_info') %></h3>
+  <div class="grid resp-grid-2">
+    <div class="form-group">
+      <label for="storeName" class="form-label form-label-required"><%= t('admin.f_store_name', 'Store Name') %></label>
+      <input type="text" id="storeName" name="storeName" class="input" value="<%= s.storeName || '' %>" required>
+    </div>
+    <div class="form-group">
+      <label for="storeEmail" class="form-label"><%= t('admin.f_store_email', 'Store Email') %></label>
+      <input type="email" id="storeEmail" name="storeEmail" class="input" value="<%= s.storeEmail || '' %>">
+    </div>
+  </div>
+  <div class="grid resp-grid-2">
+    <div class="form-group">
+      <label for="storePhone" class="form-label"><%= t('admin.f_phone', 'Phone') %></label>
+      <input type="tel" id="storePhone" name="storePhone" class="input" placeholder="0812-3456-7890" value="<%= s.storePhone || '' %>">
+    </div>
+    <div class="form-group">
+      <label for="invoicePrefix" class="form-label"><%= t('admin.f_invoice_prefix', 'Invoice Prefix') %></label>
+      <input type="text" id="invoicePrefix" name="invoicePrefix" class="input" value="<%= s.invoicePrefix || 'INV' %>" placeholder="INV">
+    </div>
+  </div>
+  <div class="grid resp-grid-2">
+    <div class="form-group">
+      <label for="defaultLanguage" class="form-label"><%= t('admin.f_default_language', 'Default Language') %></label>
+      <select id="defaultLanguage" name="defaultLanguage" class="select">
+        <option value="id" <%= s.defaultLanguage === 'id' ? 'selected' : '' %>>Bahasa Indonesia</option>
+        <option value="en" <%= s.defaultLanguage === 'en' ? 'selected' : '' %>>English</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label"><%= t('admin.f_store_logo', 'Store Logo') %></label>
+      <% if (s.storeLogo && !s.storeLogo.endsWith('.bin')) { %>
+      <div class="mb-2"><img src="<%= s.storeLogo %>" alt="Store Logo" style="max-height:60px;border-radius:var(--radius-md);"></div>
+      <% } %>
+      <input type="file" name="logo" class="input" accept="image/*">
+      <span class="form-hint"><%= t('admin.f_logo_hint', 'Max 5MB. JPG, PNG, or SVG. Leave empty to keep current.') %></span>
+    </div>
+  </div>
+  <div class="form-group mt-4">
+    <label for="storeAddress" class="form-label">Alamat Bisnis / Outlet Toko</label>
+    <textarea id="storeAddress" name="storeAddress" class="textarea" rows="3" placeholder="Contoh: Jl. Sudirman No. 10, Jakarta Pusat (Buka 09:00 - 21:00 WIB)"><%= s.storeAddress || '' %></textarea>
+    <span class="form-hint">Alamat lengkap bisnis atau outlet fisik toko yang ditampilkan kepada pelanggan.</span>
+  </div>
+  <div class="form-group mt-4">
+    <label for="storeMapsUrl" class="form-label">Link Google Maps</label>
+    <input type="url" id="storeMapsUrl" name="storeMapsUrl" class="input" value="<%= s.storeMapsUrl || '' %>" placeholder="https://maps.google.com/?q=...">
+    <span class="form-hint">
+      Tempel tautan lokasi Google Maps toko Anda.
+      <% if (s.storeMapsUrl) { %>
+      <a href="<%= s.storeMapsUrl %>" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary);font-weight:600;margin-left:6px;">Buka di Google Maps</a>
+      <% } %>
+    </span>
+  </div>
+  <div class="form-group mt-4">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+      <label class="form-label" style="margin:0;">Titik Lokasi Outlet (Untuk Hitung Ongkir Jarak / Km)</label>
+      <button type="button" id="btnUseStoreLocation" class="btn btn-ghost btn-sm" style="border:1px solid var(--color-border);">Gunakan Lokasi Saat Ini</button>
+    </div>
+    <div class="grid resp-grid-2" style="gap: var(--space-3); margin-bottom: 10px;">
+      <input type="text" id="storeLat" name="storeLat" class="input" value="<%= s.storeLat || '' %>" placeholder="Latitude (contoh: -8.1335)">
+      <input type="text" id="storeLng" name="storeLng" class="input" value="<%= s.storeLng || '' %>" placeholder="Longitude (contoh: 113.2248)">
+    </div>
+    <div id="storeOutletMap" style="height:260px;border-radius:12px;border:1px solid var(--color-border);z-index:1;"></div>
+    <span class="form-hint">Klik atau geser pin di peta untuk menentukan koordinat outlet toko.</span>
+  </div>
+  <div class="form-group mt-4" style="padding-top:16px;border-top:1px solid var(--color-border);">
+    <label class="form-label" style="font-weight:600;margin-bottom:8px;">Jam Operasional Toko</label>
+    <div class="grid resp-grid-2" style="gap: var(--space-3);">
+      <div>
+        <label for="storeOpenTime" class="form-label" style="font-size:12.5px;">Jam Buka / Mulai Layanan</label>
+        <input type="time" id="storeOpenTime" name="storeOpenTime" class="input" value="<%= s.storeOpenTime || '09:00' %>">
+      </div>
+      <div>
+        <label for="storeCloseTime" class="form-label" style="font-size:12.5px;">Jam Tutup / Batas Layanan</label>
+        <input type="time" id="storeCloseTime" name="storeCloseTime" class="input" value="<%= s.storeCloseTime || '16:00' %>">
+      </div>
+    </div>
+    <span class="form-hint">Digunakan sebagai informasi jam kerja toko sekaligus batas jadwal booking layanan service ke lokasi.</span>
+  </div>
+</div>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(function() {
+  var mapEl = document.getElementById('storeOutletMap');
+  var latInput = document.getElementById('storeLat');
+  var lngInput = document.getElementById('storeLng');
+  var gpsBtn = document.getElementById('btnUseStoreLocation');
+  if (!mapEl || !latInput || !lngInput || typeof L === 'undefined') return;
+
+  var initLat = parseFloat(latInput.value) || -8.1335;
+  var initLng = parseFloat(lngInput.value) || 113.2248;
+  var map = L.map(mapEl).setView([initLat, initLng], latInput.value ? 15 : 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+  var marker = L.marker([initLat, initLng], { draggable: true }).addTo(map);
+
+  function setCoords(lat, lng, pan) {
+    latInput.value = Number(lat).toFixed(6);
+    lngInput.value = Number(lng).toFixed(6);
+    marker.setLatLng([lat, lng]);
+    if (pan) map.setView([lat, lng], 16);
+  }
+
+  marker.on('dragend', function() {
+    var pos = marker.getLatLng();
+    setCoords(pos.lat, pos.lng, false);
+  });
+  map.on('click', function(e) {
+    setCoords(e.latlng.lat, e.latlng.lng, false);
+  });
+
+  if (gpsBtn && navigator.geolocation) {
+    gpsBtn.addEventListener('click', function() {
+      gpsBtn.disabled = true;
+      gpsBtn.textContent = 'Mencari lokasi...';
+      navigator.geolocation.getCurrentPosition(function(pos) {
+        setCoords(pos.coords.latitude, pos.coords.longitude, true);
+        gpsBtn.disabled = false;
+        gpsBtn.textContent = 'Gunakan Lokasi Saat Ini';
+      }, function() {
+        gpsBtn.disabled = false;
+        gpsBtn.textContent = 'Gunakan Lokasi Saat Ini';
+        alert('Gagal mengakses lokasi GPS browser.');
+      }, { enableHighAccuracy: true, timeout: 8000 });
+    });
+  }
+
+  document.querySelectorAll('.admin-settings-tab').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      setTimeout(function() { map.invalidateSize(); }, 120);
+    });
+  });
+})();
+</script>
+
+<%# Settings: Home Landing Page Banner & Editorial Copy %>
+<div class="admin-card mb-6">
+  <h3 class="admin-card-title">Tampilan Beranda (Landing Page)</h3>
+  <div class="form-group">
+    <label for="homeBanner" class="form-label">Gambar Banner Utama</label>
+    <% if (s.homeBannerImage && !s.homeBannerImage.endsWith('.bin')) { %>
+    <div class="mb-3">
+      <img src="<%= s.homeBannerImage %>" alt="Banner Beranda" style="max-height:180px;width:100%;max-width:520px;object-fit:cover;border-radius:var(--radius-md);border:1px solid var(--color-border);">
+      <label class="flex items-center gap-2 mt-2" style="font-size:13px;cursor:pointer;">
+        <input type="checkbox" name="removeHomeBanner" value="1">
+        <span>Hapus gambar banner saat ini</span>
+      </label>
+    </div>
+    <% } %>
+    <input type="file" id="homeBanner" name="homeBanner" class="input" accept="image/*">
+    <span class="form-hint">Rekomendasi rasio 16:9 (1600x700px). Format JPG, PNG, atau WebP.</span>
+  </div>
+  <div class="grid resp-grid-2">
+    <div class="form-group">
+      <label for="homeBannerTitle" class="form-label">Judul Banner Beranda</label>
+      <input type="text" id="homeBannerTitle" name="homeBannerTitle" class="input" value="<%= s.homeBannerTitle || '' %>" placeholder="Esensi Teknologi Modern">
+    </div>
+    <div class="form-group">
+      <label for="homeBannerCtaText" class="form-label">Teks Tombol CTA Banner</label>
+      <input type="text" id="homeBannerCtaText" name="homeBannerCtaText" class="input" value="<%= s.homeBannerCtaText || '' %>" placeholder="Lihat Katalog Produk">
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="homeIntroTitle" class="form-label">Judul Tulisan di Bawah Banner</label>
+    <input type="text" id="homeIntroTitle" name="homeIntroTitle" class="input" value="<%= s.homeIntroTitle || '' %>" placeholder="Dirancang untuk Keseharian yang Lebih Baik">
+  </div>
+  <div class="form-group">
+    <label for="homeIntroText" class="form-label">Isi Tulisan / Deskripsi Beranda</label>
+    <textarea id="homeIntroText" name="homeIntroText" class="textarea" rows="4" placeholder="Ceritakan keunggulan produk atau toko Anda di sini..."><%= s.homeIntroText || '' %></textarea>
+  </div>
+</div>
+
+<%# Settings: About Us / Tentang Kami %>
+<div class="admin-card mb-6">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+    <div>
+      <h3 class="admin-card-title" style="margin-bottom:4px;">Halaman Tentang Kami (About Us)</h3>
+      <p style="font-size:13px;color:var(--color-text-muted);margin:0;">Kelola konten, foto galeri cerita, visi &amp; misi, serta tim untuk halaman <code>/about</code>.</p>
+    </div>
+    <a href="/about" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Lihat Halaman Tentang Kami &#8599;</a>
+  </div>
+
+  <!-- 1. Hero Banner About Us -->
+  <div class="form-group">
+    <label for="aboutHeroImage" class="form-label">Gambar Banner Hero (Tentang Kami)</label>
+    <% if (s.aboutHeroImage && !s.aboutHeroImage.endsWith('.bin')) { %>
+    <div class="mb-3">
+      <img src="<%= s.aboutHeroImage %>" alt="Banner Tentang Kami" style="max-height:170px;width:100%;max-width:520px;object-fit:cover;border-radius:var(--radius-md);border:1px solid var(--color-border);">
+      <label class="flex items-center gap-2 mt-2" style="font-size:13px;cursor:pointer;">
+        <input type="checkbox" name="removeAboutHeroImage" value="1">
+        <span>Hapus gambar banner Tentang Kami saat ini</span>
+      </label>
+    </div>
+    <% } %>
+    <input type="file" id="aboutHeroImage" name="aboutHeroImage" class="input" accept="image/*">
+    <span class="form-hint">Rekomendasi rasio landscape (1600x600px). Jika kosong, otomatis memakai Banner Beranda.</span>
+  </div>
+
+  <div class="form-group">
+    <label for="aboutHeroTitle" class="form-label">Judul Utama Banner (Hero Title)</label>
+    <input type="text" id="aboutHeroTitle" name="aboutHeroTitle" class="input" value="<%= s.aboutHeroTitle || '' %>" placeholder="Memberdayakan Pelaku Usaha. Menghadirkan Kualitas Terbaik.">
+  </div>
+
+  <!-- 2. Our Story & Multi-Image Collage -->
+  <div class="grid resp-grid-2">
+    <div class="form-group">
+      <label for="aboutStoryTitle" class="form-label">Judul Bagian Cerita Kami</label>
+      <input type="text" id="aboutStoryTitle" name="aboutStoryTitle" class="input" value="<%= s.aboutStoryTitle || '' %>" placeholder="Cerita Kami">
+    </div>
+    <div class="form-group">
+      <label for="aboutStoryCtaText" class="form-label">Teks Tombol CTA Cerita Kami</label>
+      <input type="text" id="aboutStoryCtaText" name="aboutStoryCtaText" class="input" value="<%= s.aboutStoryCtaText || '' %>" placeholder="Jelajahi Produk Kami">
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label for="aboutStoryText" class="form-label">Paragraf Cerita Kami</label>
+    <textarea id="aboutStoryText" name="aboutStoryText" class="textarea" rows="4" placeholder="Ceritakan latar belakang berdirinya toko, nilai pelayanan, dan komitmen kualitas Anda..."><%= s.aboutStoryText || '' %></textarea>
+  </div>
+
+  <div class="form-group">
+    <label for="aboutStoryImages" class="form-label">Galeri Foto Cerita Kami (Bisa Tambah Banyak Gambar)</label>
+    <% const storyImgs = Array.isArray(s.aboutStoryImages) ? s.aboutStoryImages : []; %>
+    <% if (storyImgs.length > 0) { %>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+      <% storyImgs.forEach(function(imgUrl, idx) { %>
+      <div style="width:116px;padding:8px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);text-align:center;">
+        <input type="hidden" name="existingAboutStoryImages[]" value="<%= imgUrl %>">
+        <img src="<%= imgUrl %>" alt="Foto Cerita <%= idx + 1 %>" style="width:100px;height:120px;object-fit:cover;border-radius:8px;margin-bottom:6px;">
+        <label style="display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;color:#dc2626;cursor:pointer;">
+          <input type="checkbox" name="removeAboutStoryImages[]" value="<%= imgUrl %>">
+          <span>Hapus</span>
+        </label>
+      </div>
+      <% }); %>
+    </div>
+    <% } %>
+    <input type="file" id="aboutStoryImages" name="aboutStoryImages" class="input" accept="image/*" multiple>
+    <span class="form-hint">Anda dapat memilih lebih dari 1 foto sekaligus untuk menambah gambar (rekomendasi 3 foto vertikal untuk tampilan kolase bertingkat).</span>
+  </div>
+
+  <!-- 3. Identity, Values, Vision & Mission -->
+  <div class="grid resp-grid-2">
+    <div class="form-group">
+      <label for="aboutIdentityTitle" class="form-label">Judul Identitas, Visi &amp; Nilai</label>
+      <input type="text" id="aboutIdentityTitle" name="aboutIdentityTitle" class="input" value="<%= s.aboutIdentityTitle || '' %>" placeholder="Identitas, Visi &amp; Nilai Kami">
+    </div>
+    <div class="form-group">
+      <label for="aboutValues" class="form-label">4 Nilai Utama (Pisahkan dengan koma)</label>
+      <input type="text" id="aboutValues" name="aboutValues" class="input" value="<%= s.aboutValues || '' %>" placeholder="Kualitas, Kepercayaan &amp; Transparansi, Keberlanjutan, Inovasi">
+    </div>
+  </div>
+
+  <div class="grid resp-grid-2">
+    <div class="form-group">
+      <label for="aboutVision" class="form-label">Visi</label>
+      <textarea id="aboutVision" name="aboutVision" class="textarea" rows="3" placeholder="Menjadi mitra belanja terpercaya dengan produk berkualitas dan layanan terbaik..."><%= s.aboutVision || '' %></textarea>
+    </div>
+    <div class="form-group">
+      <label for="aboutMission" class="form-label">Misi</label>
+      <textarea id="aboutMission" name="aboutMission" class="textarea" rows="3" placeholder="Menghadirkan produk pilihan dengan harga transparan, pengiriman cepat, dan dukungan ramah..."><%= s.aboutMission || '' %></textarea>
+    </div>
+  </div>
+
+  <!-- 4. Meet Our Team -->
+  <div style="border-top:1px solid var(--color-border);padding-top:18px;margin-top:8px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+      <div class="form-group" style="flex:1;min-width:240px;margin-bottom:0;">
+        <label for="aboutTeamTitle" class="form-label">Judul Bagian Tim Kami</label>
+        <input type="text" id="aboutTeamTitle" name="aboutTeamTitle" class="input" value="<%= s.aboutTeamTitle || '' %>" placeholder="Tim Kami">
+      </div>
+      <button type="button" id="btnAddTeamMember" class="btn btn-secondary btn-sm" style="margin-top:22px;">+ Tambah Anggota Tim</button>
+    </div>
+
+    <div id="aboutTeamList" style="display:flex;flex-direction:column;gap:12px;">
+      <% const teamList = Array.isArray(s.aboutTeam) ? s.aboutTeam : []; %>
+      <% teamList.forEach(function(member, idx) { %>
+      <div class="js-team-row" style="border:1px solid var(--color-border);border-radius:12px;padding:14px;background:var(--color-surface);">
+        <input type="hidden" name="aboutTeamExistingPhoto[]" value="<%= member.photo || '' %>">
+        <div class="grid resp-grid-3" style="gap: 12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Nama</label>
+            <input type="text" name="aboutTeamName[]" class="input" value="<%= member.name || '' %>" placeholder="Nama anggota">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Jabatan / Peran</label>
+            <input type="text" name="aboutTeamRole[]" class="input" value="<%= member.role || '' %>" placeholder="Contoh: Operasional &amp; Logistik">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Foto Profil</label>
+            <input type="file" name="aboutTeamPhoto_<%= idx %>" class="input js-team-photo-input" accept="image/*">
+            <% if (member.photo) { %>
+            <div style="margin-top:4px;font-size:12px;color:var(--color-text-muted);">Foto tersimpan tersedia</div>
+            <% } %>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-end;margin-top:10px;">
+          <div class="form-group" style="flex:1;margin-bottom:0;">
+            <label class="form-label">Bio Singkat</label>
+            <input type="text" name="aboutTeamBio[]" class="input" value="<%= member.bio || '' %>" placeholder="Deskripsi singkat peran dan kontribusi...">
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm js-remove-team-row" style="color:#dc2626;border:1px solid #fecaca;">Hapus</button>
+        </div>
+      </div>
+      <% }); %>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var listEl = document.getElementById('aboutTeamList');
+  var addBtn = document.getElementById('btnAddTeamMember');
+  if (!listEl || !addBtn) return;
+
+  function reindexTeamRows() {
+    listEl.querySelectorAll('.js-team-row').forEach(function(row, idx) {
+      var fileInput = row.querySelector('.js-team-photo-input');
+      if (fileInput) fileInput.name = 'aboutTeamPhoto_' + idx;
+    });
+  }
+
+  listEl.addEventListener('click', function(e) {
+    var btn = e.target.closest('.js-remove-team-row');
+    if (!btn) return;
+    var row = btn.closest('.js-team-row');
+    if (row) {
+      row.remove();
+      reindexTeamRows();
+    }
+  });
+
+  addBtn.addEventListener('click', function() {
+    var idx = listEl.querySelectorAll('.js-team-row').length;
+    var row = document.createElement('div');
+    row.className = 'js-team-row';
+    row.style.cssText = 'border:1px solid var(--color-border);border-radius:12px;padding:14px;background:var(--color-surface);';
+    row.innerHTML =
+      '<input type="hidden" name="aboutTeamExistingPhoto[]" value="">' +
+      '<div class="grid resp-grid-3" style="gap: 12px;">' +
+        '<div class="form-group" style="margin-bottom:0;">' +
+          '<label class="form-label">Nama</label>' +
+          '<input type="text" name="aboutTeamName[]" class="input" placeholder="Nama anggota">' +
+        '</div>' +
+        '<div class="form-group" style="margin-bottom:0;">' +
+          '<label class="form-label">Jabatan / Peran</label>' +
+          '<input type="text" name="aboutTeamRole[]" class="input" placeholder="Contoh: Operasional & Logistik">' +
+        '</div>' +
+        '<div class="form-group" style="margin-bottom:0;">' +
+          '<label class="form-label">Foto Profil</label>' +
+          '<input type="file" name="aboutTeamPhoto_' + idx + '" class="input js-team-photo-input" accept="image/*">' +
+        '</div>' +
+      '</div>' +
+      '<div style="display:flex;gap:12px;align-items:flex-end;margin-top:10px;">' +
+        '<div class="form-group" style="flex:1;margin-bottom:0;">' +
+          '<label class="form-label">Bio Singkat</label>' +
+          '<input type="text" name="aboutTeamBio[]" class="input" placeholder="Deskripsi singkat peran dan kontribusi...">' +
+        '</div>' +
+        '<button type="button" class="btn btn-ghost btn-sm js-remove-team-row" style="color:#dc2626;border:1px solid #fecaca;">Hapus</button>' +
+      '</div>';
+    listEl.appendChild(row);
+  });
+})();
+</script>
