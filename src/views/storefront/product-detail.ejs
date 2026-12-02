@@ -68,19 +68,6 @@ var openReviewTab = hasReviewSaved || !!hasReviewErr;
           <% if (product.category) { %>
           <span class="sf-pd-cat-label"><%= product.category %></span>
           <% } %>
-          <%
-            var condBadgeMap = {
-              new: { label: 'Kondisi: Baru', style: 'background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;' },
-              used_like_new: { label: 'Kondisi: Bekas Seperti Baru', style: 'background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;' },
-              used_good: { label: 'Kondisi: Bekas Baik', style: 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;' },
-              used_fair: { label: 'Kondisi: Bekas Cukup Baik', style: 'background:#fff7ed;color:#9a3412;border:1px solid #fdba74;' },
-              used: { label: 'Kondisi: Bekas', style: 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;' },
-            };
-            var condBadge = product.condition ? condBadgeMap[product.condition] : null;
-          %>
-          <% if (condBadge) { %>
-          <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;<%= condBadge.style %>font-size:12px;font-weight:700;"><%= condBadge.label %></span>
-          <% } %>
           <% if (product.isBestseller) { %>
           <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 6px rgba(217,119,6,0.22);">★ Bestseller</span>
           <% } %>
@@ -225,12 +212,25 @@ var openReviewTab = hasReviewSaved || !!hasReviewErr;
         <button class="btn btn-secondary btn-lg mb-6" disabled style="width:100%"><%= t('storefront.out_of_stock', 'Stok Habis') %></button>
         <% } %>
 
+        <%
+          var condLabelMap = {
+            new: 'Baru',
+            used_like_new: 'Bekas Seperti Baru',
+            used_good: 'Bekas Baik',
+            used_fair: 'Bekas Cukup Baik',
+            used: 'Bekas',
+          };
+          var condLabel = product.condition ? (condLabelMap[product.condition] || null) : null;
+        %>
         <div class="sf-pd-meta-box">
           <% if (product.sku) { %>
           <div class="sf-pd-meta-row"><span class="sf-pd-meta-key">SKU</span><span><%= product.sku %></span></div>
           <% } %>
           <% if (product.category) { %>
           <div class="sf-pd-meta-row"><span class="sf-pd-meta-key">Kategori</span><span><%= product.category %></span></div>
+          <% } %>
+          <% if (condLabel) { %>
+          <div class="sf-pd-meta-row"><span class="sf-pd-meta-key">Kondisi</span><span><%= condLabel %></span></div>
           <% } %>
           <div class="sf-pd-meta-row"><span class="sf-pd-meta-key">Berat</span><span><%= product.weight %> gram</span></div>
           <div class="sf-pd-meta-row"><span class="sf-pd-meta-key">Min. Order</span><span><%= product.minOrder || 1 %> pcs</span></div>
@@ -267,6 +267,7 @@ var openReviewTab = hasReviewSaved || !!hasReviewErr;
           <tbody>
             <tr><td>Nama Produk</td><td><%= product.name %></td></tr>
             <tr><td>Kategori</td><td><%= product.category || 'Umum' %></td></tr>
+            <% if (condLabel) { %><tr><td>Kondisi</td><td><%= condLabel %></td></tr><% } %>
             <% if (product.sku) { %><tr><td>Kode Barang / SKU</td><td><%= product.sku %></td></tr><% } %>
             <% if (product.rack) { %><tr><td>Lokasi Rak</td><td><%= product.rack %></td></tr><% } %>
             <tr><td>Berat Pengiriman</td><td><%= product.weight %> gram</td></tr>
