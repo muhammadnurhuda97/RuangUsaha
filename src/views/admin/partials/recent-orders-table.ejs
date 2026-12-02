@@ -4,7 +4,7 @@ var orders = typeof recentOrders !== 'undefined' ? recentOrders : [];
 var admin = typeof isAdmin !== 'undefined' ? isAdmin : false;
 var basePath = admin ? '/admin/orders' : '/dashboard/orders';
 %>
-<div class="admin-card">
+<div class="admin-card" id="recentOrdersCard">
   <div class="admin-card-header">
     <h3><%= t('admin.recent_orders') %></h3>
     <% if (orders.length > 0) { %>
@@ -26,7 +26,7 @@ var basePath = admin ? '/admin/orders' : '/dashboard/orders';
           <th><%= t('admin.date', 'Tanggal') %></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="recentOrdersTbody">
         <% orders.forEach(function(order) { %>
         <tr>
           <td>

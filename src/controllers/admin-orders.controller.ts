@@ -6,6 +6,7 @@ import { PaymentConfirmationService } from '../services/payment-confirmation.ser
 import { EmailService } from '../services/email.service';
 import { SettingsService } from '../services/settings.service';
 import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
+import { RealtimeEventsService } from '../services/realtime-events.service';
 import { requireAdmin } from '../common/auth.helper';
 import { resolveBaseUrl } from '../common/url.helper';
 
@@ -18,6 +19,7 @@ export class AdminOrdersController {
     private readonly emailService: EmailService,
     @Optional() private readonly settingsService?: SettingsService,
     @Optional() private readonly waGatewayService?: WhatsappGatewayService,
+    @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {}
 
   private async guardAdmin(req: FastifyRequest, res: FastifyReply) {
@@ -127,6 +129,13 @@ export class AdminOrdersController {
     const order = await this.orderService.updateStatus(id, status);
 
     if (order) {
+      this.realtimeEvents?.emit({
+        type: 'order:updated',
+        title: `Status Pesanan #${order.orderNumber}`,
+        body: `Diubah menjadi ${status}`,
+        url: `/admin/orders/${order.id}`,
+        meta: { orderId: order.id, status },
+      });
       const addr = (order.shippingAddress || {}) as Record<string, any>;
       const customerEmail = addr.email || '';
       if (status === 'cancelled') {
@@ -218,6 +227,13 @@ export class AdminOrdersController {
       this.waGatewayService?.cancelManualTransferReminder?.(pc.orderId);
       const order = await this.orderService.getById(pc.orderId);
       if (order) {
+        this.realtimeEvents?.emit({
+          type: 'order:updated',
+          title: `Pembayaran Disetujui #${order.orderNumber}`,
+          body: 'Konfirmasi transfer bank disetujui',
+          url: `/admin/orders/${order.id}`,
+          meta: { orderId: order.id, status: order.status },
+        });
         const addr = (order.shippingAddress || {}) as Record<string, any>;
         await this.emailService.sendPaymentConfirmed(
           { orderNumber: order.orderNumber, total: order.total, currency: order.currency },
@@ -256,6 +272,13 @@ export class AdminOrdersController {
 
     const order = await this.paymentConfirmationService.getOrderByConfirmationId(id);
     if (order) {
+      this.realtimeEvents?.emit({
+        type: 'order:updated',
+        title: `Pembayaran Ditolak #${order.orderNumber}`,
+        body: reason || 'Ditolak',
+        url: `/admin/orders/${order.id}`,
+        meta: { orderId: order.id },
+      });
       const addr = (order.shippingAddress || {}) as Record<string, any>;
       await this.emailService.sendPaymentRejected(
         { orderNumber: order.orderNumber, total: order.total },

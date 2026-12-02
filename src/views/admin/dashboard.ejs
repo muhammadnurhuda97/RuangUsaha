@@ -128,7 +128,7 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           </span>
         </div>
-        <div class="admin-attn-value"><%= attn.todayBookings || 0 %></div>
+        <div class="admin-attn-value" id="attnTodayBookings"><%= attn.todayBookings || 0 %></div>
         <div class="admin-attn-sub"><%= (attn.todayBookings || 0) > 0 ? 'Kunjungan terjadwal hari ini' : 'Tidak ada jadwal hari ini' %></div>
       </a>
 
@@ -139,7 +139,7 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
           </span>
         </div>
-        <div class="admin-attn-value"><%= attn.waitingConfirmation || 0 %></div>
+        <div class="admin-attn-value" id="attnWaitingConfirmation"><%= attn.waitingConfirmation || 0 %></div>
         <div class="admin-attn-sub"><%= (attn.waitingConfirmation || 0) > 0 ? 'Perlu cek bukti transfer' : 'Semua transfer terverifikasi' %></div>
       </a>
 
@@ -150,7 +150,7 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
           </span>
         </div>
-        <div class="admin-attn-value"><%= attn.readyToProcess || 0 %></div>
+        <div class="admin-attn-value" id="attnReadyToProcess"><%= attn.readyToProcess || 0 %></div>
         <div class="admin-attn-sub"><%= (attn.readyToProcess || 0) > 0 ? 'Siap dikemas atau dikirim' : 'Tidak ada antrean kirim' %></div>
       </a>
 
@@ -161,7 +161,7 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           </span>
         </div>
-        <div class="admin-attn-value"><%= attn.lowStock || 0 %></div>
+        <div class="admin-attn-value" id="attnLowStock"><%= attn.lowStock || 0 %></div>
         <div class="admin-attn-sub"><%= (attn.lowStock || 0) > 0 ? 'Produk perlu restok segera' : 'Semua stok produk aman' %></div>
       </a>
     </section>
@@ -706,6 +706,84 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
       if (filterEmpty) filterEmpty.hidden = visibleCount > 0;
     });
   }
+
+  // 3. Live Dashboard Refresh saat ada event real-time (checkout, bukti transfer, webhook, service)
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function refreshDashboardLive() {
+    var activeMonth = monthSelect ? monthSelect.value : '';
+    var activeBtn = segmented ? segmented.querySelector('a[data-period].active') : null;
+    var activePeriod = activeBtn ? activeBtn.getAttribute('data-period') : 'monthly';
+    var url = activeMonth
+      ? '/admin/dashboard/live?period=monthly&month=' + encodeURIComponent(activeMonth)
+      : '/admin/dashboard/live?period=' + encodeURIComponent(activePeriod);
+    var pText = activeMonth && monthSelect && monthSelect.options[monthSelect.selectedIndex]
+      ? monthSelect.options[monthSelect.selectedIndex].text
+      : (labels[activePeriod] || activePeriod);
+
+    fetch(url, { credentials: 'same-origin' })
+      .then(function(res) { return res.ok ? res.json() : null; })
+      .then(function(data) {
+        if (!data || !data.activeStats) return;
+        applyRevenueData(data.activeStats, pText, activeMonth ? null : activePeriod, null);
+
+        if (data.attentionCounts) {
+          var a = data.attentionCounts;
+          var setTxt = function(id, val) {
+            var el = document.getElementById(id);
+            if (el) el.textContent = String(val ?? 0);
+          };
+          setTxt('attnTodayBookings', a.todayBookings);
+          setTxt('attnWaitingConfirmation', a.waitingConfirmation);
+          setTxt('attnReadyToProcess', a.readyToProcess);
+          setTxt('attnLowStock', a.lowStock);
+        }
+
+        if (Array.isArray(data.revenuePeriods)) {
+          var maxRev = 0;
+          data.revenuePeriods.forEach(function(rp) { if ((rp.total || 0) > maxRev) maxRev = rp.total || 0; });
+          document.querySelectorAll('.admin-rev-bar-row').forEach(function(row, idx) {
+            var rp = data.revenuePeriods[idx];
+            if (!rp) return;
+            var pct = maxRev > 0 && rp.total > 0 ? Math.max(4, Math.round((rp.total / maxRev) * 100)) : 0;
+            var fill = row.querySelector('.admin-rev-bar-fill');
+            var moneyEl = row.querySelector('.admin-rev-bar-money');
+            var countEl = row.querySelector('.admin-rev-bar-count');
+            if (fill) fill.style.width = pct + '%';
+            if (moneyEl) moneyEl.textContent = fmtRp(rp.total || 0);
+            if (countEl) countEl.textContent = (rp.orders || 0) + ' pesanan' + ((rp.services || 0) > 0 ? ' · ' + rp.services + ' servis' : '');
+          });
+        }
+
+        var tbody = document.getElementById('recentOrdersTbody');
+        if (tbody && Array.isArray(data.recentOrders)) {
+          tbody.innerHTML = data.recentOrders.map(function(o) {
+            var st = String(o.status || 'pending').toLowerCase();
+            var cust = String(o.customerName || 'Guest');
+            var dt = o.createdAt ? new Date(o.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+            return '<tr>' +
+              '<td><a href="/admin/orders/' + encodeURIComponent(o.id) + '" class="admin-order-link">#' + escapeHtml(o.orderNumber || o.id) + '</a></td>' +
+              '<td><div class="admin-customer-cell"><div class="admin-customer-avatar" aria-hidden="true">' + escapeHtml(cust.charAt(0).toUpperCase() || 'G') + '</div><span>' + escapeHtml(cust) + '</span></div></td>' +
+              '<td><span class="admin-amount">' + escapeHtml(fmtRp(o.total || 0)) + '</span></td>' +
+              '<td><span class="admin-badge admin-badge-' + escapeHtml(st) + '">' + escapeHtml(st.replace(/_/g, ' ')) + '</span></td>' +
+              '<td><span class="admin-date">' + escapeHtml(dt) + '</span></td>' +
+            '</tr>';
+          }).join('');
+        }
+      })
+      .catch(function() {});
+  }
+
+  window.addEventListener('ruangusaha:realtime', function() {
+    refreshDashboardLive();
+  });
 })();
 </script>
 </body>

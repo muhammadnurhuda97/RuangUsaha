@@ -8,6 +8,7 @@ import { PaymentConfirmationService } from '../services/payment-confirmation.ser
 import { EmailService } from '../services/email.service';
 import { UploadService } from '../services/upload.service';
 import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
+import { RealtimeEventsService } from '../services/realtime-events.service';
 import { getAuthFromRequest } from '../common/auth.helper';
 import { i18nContext } from '../common/view.helper';
 import { getBankLogoDataUri } from '../common/indonesian-banks';
@@ -24,6 +25,7 @@ export class PaymentController {
     private readonly emailService: EmailService,
     private readonly uploadService: UploadService,
     @Optional() private readonly waGatewayService?: WhatsappGatewayService,
+    @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {}
 
   private getAuth(req: FastifyRequest) {
@@ -133,6 +135,14 @@ export class PaymentController {
     });
 
     await this.orderService.updateStatus(order.id, 'waiting_confirmation');
+
+    this.realtimeEvents?.emit({
+      type: 'payment:uploaded',
+      title: `Bukti Transfer #${order.orderNumber}`,
+      body: `${fields.senderName || 'Pelanggan'} mengunggah bukti transfer (${fields.senderBank || 'Bank'})`,
+      url: `/admin/orders/${order.id}`,
+      meta: { orderId: order.id, orderNumber: order.orderNumber },
+    });
 
     this.waGatewayService?.cancelManualTransferReminder?.(order.id);
 

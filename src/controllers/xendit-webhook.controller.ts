@@ -4,6 +4,7 @@ import { SettingsService } from '../services/settings.service';
 import { OrderService } from '../services/order.service';
 import { EmailService } from '../services/email.service';
 import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
+import { RealtimeEventsService } from '../services/realtime-events.service';
 import { resolveBaseUrl } from '../common/url.helper';
 
 @Controller()
@@ -13,6 +14,7 @@ export class XenditWebhookController {
     private readonly orderService: OrderService,
     private readonly emailService: EmailService,
     @Optional() private readonly waGatewayService?: WhatsappGatewayService,
+    @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {}
 
   @Post('/xendit/webhook')
@@ -58,6 +60,13 @@ export class XenditWebhookController {
       case 'SETTLED':
         if (order.status === 'pending' || order.status === 'waiting_confirmation') {
           await this.orderService.updateStatus(order.id, 'paid');
+          this.realtimeEvents?.emit({
+            type: 'order:updated',
+            title: `Pembayaran Lunas #${order.orderNumber}`,
+            body: 'Pembayaran Xendit telah terkonfirmasi',
+            url: `/admin/orders/${order.id}`,
+            meta: { orderId: order.id, status: 'paid' },
+          });
           const addr = (order.shippingAddress || {}) as Record<string, any>;
           await this.emailService.sendPaymentConfirmed(
             { orderNumber: order.orderNumber, total: order.total, currency: order.currency },
@@ -76,6 +85,13 @@ export class XenditWebhookController {
 
       case 'EXPIRED':
         await this.orderService.updateStatus(order.id, 'expired');
+        this.realtimeEvents?.emit({
+          type: 'order:updated',
+          title: `Pesanan Kedaluwarsa #${order.orderNumber}`,
+          body: 'Pembayaran Xendit melewati batas waktu',
+          url: `/admin/orders/${order.id}`,
+          meta: { orderId: order.id, status: 'expired' },
+        });
         if (this.waGatewayService) {
           try {
             const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';

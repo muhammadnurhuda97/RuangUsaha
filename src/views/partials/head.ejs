@@ -66,6 +66,8 @@
   <link rel="stylesheet" href="/static/css/pages.css">
   <link rel="stylesheet" href="/static/css/storefront.css">
   <link rel="stylesheet" href="/static/css/admin.css">
+  <script>window.__STORE_FAVICON__ = <%- JSON.stringify(rawFavicon || '/favicon.ico') %>;</script>
+  <script src="/static/js/realtime-client.js" defer></script>
   <script>
   (function() {
     if (location.pathname.indexOf('/admin') === 0 || location.pathname.indexOf('/dashboard') === 0) {

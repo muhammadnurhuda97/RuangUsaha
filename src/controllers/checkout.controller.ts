@@ -10,6 +10,7 @@ import { AddressService } from '../services/address.service';
 import { XenditService } from '../services/xendit.service';
 import { FlashSaleService } from '../services/flash-sale.service';
 import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
+import { RealtimeEventsService } from '../services/realtime-events.service';
 import { getAuthFromRequest } from '../common/auth.helper';
 import { i18nContext } from '../common/view.helper';
 import { normalizeIndonesianPhone } from '../common/phone.helper';
@@ -41,6 +42,7 @@ export class CheckoutController {
     private readonly xenditService: XenditService,
     @Optional() private readonly flashSaleService?: FlashSaleService,
     @Optional() private readonly waGatewayService?: WhatsappGatewayService,
+    @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {}
 
   private async enrichCartWithCurrentPrices(cart: any[], auth: any) {
@@ -540,6 +542,16 @@ export class CheckoutController {
     });
 
     await this.sessionService.clearCart(sessionId);
+
+    const recipientLabel = (shippingAddress as any)?.recipientName || 'Pelanggan';
+    const formattedTotal = new Intl.NumberFormat('id-ID').format(Math.round(Number(order.total) || 0));
+    this.realtimeEvents?.emit({
+      type: 'order:created',
+      title: `Pesanan Baru #${order.orderNumber}`,
+      body: `${recipientLabel} · Rp ${formattedTotal}`,
+      url: `/admin/orders/${order.id}`,
+      meta: { orderId: order.id, orderNumber: order.orderNumber, total: order.total },
+    });
 
     const amountDueNow = isDp ? dpAmount : finalTotal;
     let paymentUrl: string | null = null;

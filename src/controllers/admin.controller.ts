@@ -5,6 +5,7 @@ import { OrderService } from '../services/order.service';
 import { RevenueService } from '../services/revenue.service';
 import { ServiceOrderService } from '../services/service-order.service';
 import { ProductService } from '../services/product.service';
+import { RealtimeEventsService } from '../services/realtime-events.service';
 import { getAuthFromRequest, requireAdmin } from '../common/auth.helper';
 
 @Controller('/admin')
@@ -15,6 +16,7 @@ export class AdminController {
     private readonly revenueService: RevenueService,
     @Optional() private readonly serviceOrderService?: ServiceOrderService,
     @Optional() private readonly productService?: ProductService,
+    @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {}
 
   @Get()
@@ -168,5 +170,142 @@ export class AdminController {
       : await this.revenueService.getRevenueBreakdown(period);
 
     return res.send({ ...stats, breakdown, month: month || null });
+  }
+
+  @Get('/dashboard/live')
+  async liveDashboardEndpoint(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = getAuthFromRequest(req, this.authService);
+    if (!auth) return res.status(401).send({ error: 'Unauthorized' });
+    if (auth.role !== 'seller') return res.status(403).send({ error: 'Forbidden' });
+
+    const rawPeriod = (req.query as any)?.period;
+    const validPeriods = ['daily', 'weekly', 'monthly', 'yearly'] as const;
+    const period: 'daily' | 'weekly' | 'monthly' | 'yearly' = validPeriods.includes(rawPeriod)
+      ? rawPeriod
+      : 'monthly';
+    const rawMonth = String((req.query as any)?.month || '').trim();
+    const selectedMonth = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : '';
+
+    const [daily, weekly, monthly, yearly, monthStats, recentOrdersRes, breakdown, serviceSummary] = await Promise.all([
+      this.revenueService.getRevenueStats('daily'),
+      this.revenueService.getRevenueStats('weekly'),
+      this.revenueService.getRevenueStats('monthly'),
+      this.revenueService.getRevenueStats('yearly'),
+      selectedMonth ? this.revenueService.getRevenueStats('monthly', selectedMonth) : Promise.resolve(null),
+      this.orderService.list({ limit: 5 }),
+      selectedMonth
+        ? this.revenueService.getRevenueBreakdown('monthly', selectedMonth)
+        : this.revenueService.getRevenueBreakdown(period),
+      this.serviceOrderService && typeof this.serviceOrderService.getDashboardSummary === 'function'
+        ? this.serviceOrderService.getDashboardSummary(12)
+        : Promise.resolve({ todayBookingCount: 0 }),
+    ]);
+
+    let lowStockCount = 0;
+    if (this.productService && typeof this.productService.list === 'function') {
+      const prodRes = await this.productService.list({ activeOnly: true, limit: 200 });
+      lowStockCount = (prodRes?.products || []).filter((p: any) => Number(p?.stock ?? 0) <= 5).length;
+    }
+
+    const periodMap = { daily, weekly, monthly, yearly };
+    const normalize = (p: any) => {
+      const totalRevenue = p?.totalRevenue ?? 0;
+      const productRevenue = p?.productRevenue ?? totalRevenue;
+      const orderProductRevenue = p?.orderProductRevenue ?? productRevenue;
+      const servicePartsRevenue = p?.servicePartsRevenue ?? 0;
+      const serviceRevenue = p?.serviceRevenue ?? 0;
+      const totalOrders = p?.totalOrders ?? 0;
+      const totalServices = p?.totalServices ?? 0;
+      const totalTransactions = p?.totalTransactions ?? (totalOrders + totalServices);
+      const avgOrderValue = p?.avgOrderValue ?? (totalTransactions > 0 ? Math.round(totalRevenue / totalTransactions) : 0);
+      return {
+        totalRevenue,
+        productRevenue,
+        orderProductRevenue,
+        servicePartsRevenue,
+        serviceRevenue,
+        totalOrders,
+        totalServices,
+        totalTransactions,
+        avgOrderValue,
+      };
+    };
+
+    const normDaily = normalize(daily);
+    const normWeekly = normalize(weekly);
+    const normMonthly = normalize(monthly);
+    const normYearly = normalize(yearly);
+    const activeStats = normalize(monthStats || periodMap[period] || monthly);
+
+    return res.send({
+      period,
+      month: selectedMonth || null,
+      activeStats,
+      attentionCounts: {
+        todayBookings: (serviceSummary as any)?.todayBookingCount || 0,
+        waitingConfirmation: Number((breakdown as any)?.waiting_confirmation || 0),
+        readyToProcess: Number((breakdown as any)?.paid || 0) + Number((breakdown as any)?.processing || 0),
+        lowStock: lowStockCount,
+      },
+      revenuePeriods: [
+        { key: 'daily', total: normDaily.totalRevenue, orders: normDaily.totalOrders, services: normDaily.totalServices },
+        { key: 'weekly', total: normWeekly.totalRevenue, orders: normWeekly.totalOrders, services: normWeekly.totalServices },
+        { key: 'monthly', total: normMonthly.totalRevenue, orders: normMonthly.totalOrders, services: normMonthly.totalServices },
+        { key: 'yearly', total: normYearly.totalRevenue, orders: normYearly.totalOrders, services: normYearly.totalServices },
+      ],
+      recentOrders: (recentOrdersRes?.orders || []).map((o: any) => ({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        customerName: (o.shippingAddress as any)?.recipientName || 'Guest',
+        total: o.total,
+        status: o.status,
+        createdAt: o.createdAt,
+      })),
+    });
+  }
+
+  @Get('/events/stream')
+  async streamEvents(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    const auth = getAuthFromRequest(req, this.authService);
+    if (!auth) return res.status(401).send({ error: 'Unauthorized' });
+    if (auth.role !== 'seller') return res.status(403).send({ error: 'Forbidden' });
+
+    res.hijack();
+    const raw = res.raw;
+    raw.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    raw.write('event: connected\ndata: {"ok":true}\n\n');
+
+    const unsubscribe = this.realtimeEvents
+      ? this.realtimeEvents.subscribe((ev) => {
+          try {
+            raw.write(`event: notification\ndata: ${JSON.stringify(ev)}\n\n`);
+          } catch {
+            // ignore closed stream
+          }
+        })
+      : () => {};
+
+    const heartbeat = setInterval(() => {
+      try {
+        raw.write(': ping\n\n');
+      } catch {
+        // ignore closed stream
+      }
+    }, 25_000);
+
+    req.raw.on('close', () => {
+      clearInterval(heartbeat);
+      unsubscribe();
+      try {
+        raw.end();
+      } catch {
+        // ignore
+      }
+    });
   }
 }

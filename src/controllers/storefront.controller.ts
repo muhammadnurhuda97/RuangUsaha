@@ -7,6 +7,7 @@ import { SettingsService } from '../services/settings.service';
 import { FlashSaleService } from '../services/flash-sale.service';
 import { ServiceOrderService } from '../services/service-order.service';
 import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
+import { RealtimeEventsService } from '../services/realtime-events.service';
 import { getAuthFromRequest } from '../common/auth.helper';
 import { i18nContext } from '../common/view.helper';
 import {
@@ -30,6 +31,7 @@ export class StorefrontController {
     @Optional() private readonly flashSaleService?: FlashSaleService,
     @Optional() private readonly serviceOrderService?: ServiceOrderService,
     @Optional() private readonly waGatewayService?: WhatsappGatewayService,
+    @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {}
 
   private getAuth(req: FastifyRequest) {
@@ -492,6 +494,14 @@ export class StorefrontController {
       });
     }
 
+    this.realtimeEvents?.emit({
+      type: 'service:created',
+      title: `Booking Service Baru #${created.invoiceNumber}`,
+      body: `${customerName} · ${machineType} (${scheduledDate} ${scheduledTime})`,
+      url: `/admin/services/${created.id}`,
+      meta: { serviceId: created.id, invoiceNumber: created.invoiceNumber },
+    });
+
     return res.redirect(`/service?success=${encodeURIComponent(created.invoiceNumber)}`, 302);
   }
 
@@ -522,6 +532,14 @@ export class StorefrontController {
     }
 
     await this.serviceOrderService.updateStatus(service.id, 'cancelled');
+
+    this.realtimeEvents?.emit({
+      type: 'service:cancelled',
+      title: `Booking Dibatalkan #${service.invoiceNumber}`,
+      body: `${service.customerName} membatalkan jadwal servis`,
+      url: `/admin/services/${service.id}`,
+      meta: { serviceId: service.id, invoiceNumber: service.invoiceNumber },
+    });
 
     if (this.waGatewayService && typeof this.waGatewayService.notifyServiceCancelled === 'function') {
       const storeName = (await this.settingsService?.get?.('store_name')) || 'RuangUsaha';
