@@ -110,17 +110,33 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
     return row || null;
   }
 
-  async generateInvoiceNumber(): Promise<string> {
+  async generateInvoiceNumber(minNextSeq?: number): Promise<string> {
     const today = new Date();
     const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
     const prefix = `SRV-${dateStr}-`;
 
-    const [countResult] = await db.select({ count: sql<number>`count(*)` })
+    const existingRows = await db.select({ invoiceNumber: serviceOrders.invoiceNumber })
       .from(serviceOrders)
       .where(like(serviceOrders.invoiceNumber, `${prefix}%`));
 
-    const seq = (Number(countResult.count) + 1).toString().padStart(3, '0');
-    return `${prefix}${seq}`;
+    let maxSeq = 0;
+    for (const row of existingRows) {
+      const inv = String(row.invoiceNumber || '');
+      if (!inv.startsWith(prefix)) continue;
+      const num = parseInt(inv.slice(prefix.length), 10);
+      if (Number.isFinite(num) && num > maxSeq) {
+        maxSeq = num;
+      }
+    }
+
+    const nextSeq = Math.max(maxSeq + 1, minNextSeq || 1);
+    return `${prefix}${String(nextSeq).padStart(3, '0')}`;
+  }
+
+  private isUniqueViolation(err: any, constraintHint?: string): boolean {
+    const code = err?.code || err?.cause?.code;
+    const msg = String(err?.message || err?.cause?.message || '');
+    return code === '23505' || (constraintHint ? msg.includes(constraintHint) : false);
   }
 
   async create(data: {
@@ -139,7 +155,6 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
     dpAmount?: number;
     items: ServiceProductItem[];
   }) {
-    const invoiceNumber = await this.generateInvoiceNumber();
     const servicePrice = Math.max(0, Math.round(data.servicePrice || 0));
     const transportFee = Math.max(0, Math.round(data.transportFee || 0));
     const items = (data.items || []).map((item) => {
@@ -160,29 +175,44 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
     const dpAmount = Math.max(0, Math.round(data.dpAmount || 0));
     const remainingAmount = Math.max(0, total - dpAmount);
 
-    const [created] = await db.insert(serviceOrders).values({
-      invoiceNumber,
-      customerName: data.customerName,
-      customerPhone: data.customerPhone,
-      machineType: data.machineType ? String(data.machineType).trim() || null : null,
-      customerAddress: data.customerAddress || null,
-      customerLat: data.customerLat ? String(data.customerLat).trim() || null : null,
-      customerLng: data.customerLng ? String(data.customerLng).trim() || null : null,
-      serviceNotes: data.serviceNotes || null,
-      scheduledDate: data.scheduledDate ? String(data.scheduledDate).trim() || null : null,
-      scheduledTime: data.scheduledTime ? String(data.scheduledTime).trim() || null : null,
-      serviceType: data.serviceType === 'booking' ? 'booking' : 'outlet',
-      servicePrice,
-      transportFee,
-      items,
-      subtotal,
-      dpAmount,
-      remainingAmount,
-      total,
-      status: 'pending',
-    }).returning();
+    let minNextSeq = 1;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const invoiceNumber = await this.generateInvoiceNumber(minNextSeq);
+      try {
+        const [created] = await db.insert(serviceOrders).values({
+          invoiceNumber,
+          customerName: data.customerName,
+          customerPhone: data.customerPhone,
+          machineType: data.machineType ? String(data.machineType).trim() || null : null,
+          customerAddress: data.customerAddress || null,
+          customerLat: data.customerLat ? String(data.customerLat).trim() || null : null,
+          customerLng: data.customerLng ? String(data.customerLng).trim() || null : null,
+          serviceNotes: data.serviceNotes || null,
+          scheduledDate: data.scheduledDate ? String(data.scheduledDate).trim() || null : null,
+          scheduledTime: data.scheduledTime ? String(data.scheduledTime).trim() || null : null,
+          serviceType: data.serviceType === 'booking' ? 'booking' : 'outlet',
+          servicePrice,
+          transportFee,
+          items,
+          subtotal,
+          dpAmount,
+          remainingAmount,
+          total,
+          status: 'pending',
+        }).returning();
 
-    return created;
+        return created;
+      } catch (err) {
+        if (attempt < 4 && this.isUniqueViolation(err, 'service_orders_invoice_number_unique')) {
+          const parsed = parseInt(invoiceNumber.split('-').pop() || '0', 10);
+          minNextSeq = Math.max(minNextSeq + 1, Number.isFinite(parsed) ? parsed + 1 : 2);
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    throw new Error('Failed to generate unique service invoice number');
   }
 
   async update(

@@ -74,7 +74,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     return order || null;
   }
 
-  async generateOrderNumber(): Promise<string> {
+  async generateOrderNumber(minNextSeq?: number): Promise<string> {
     const [prefixRow] = await db.select({ value: settings.value })
       .from(settings)
       .where(eq(settings.key, 'invoice_prefix'))
@@ -83,13 +83,30 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     const today = new Date();
     const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
+    const fullPrefix = `${prefix}/${dateStr}/`;
 
-    const [countResult] = await db.select({ count: sql<number>`count(*)` })
+    const existingRows = await db.select({ orderNumber: orders.orderNumber })
       .from(orders)
-      .where(like(orders.orderNumber, `${prefix}/${dateStr}/%`));
+      .where(like(orders.orderNumber, `${fullPrefix}%`));
 
-    const seq = (Number(countResult.count) + 1).toString().padStart(3, '0');
-    return `${prefix}/${dateStr}/${seq}`;
+    let maxSeq = 0;
+    for (const row of existingRows) {
+      const ord = String(row.orderNumber || '');
+      if (!ord.startsWith(fullPrefix)) continue;
+      const num = parseInt(ord.slice(fullPrefix.length), 10);
+      if (Number.isFinite(num) && num > maxSeq) {
+        maxSeq = num;
+      }
+    }
+
+    const nextSeq = Math.max(maxSeq + 1, minNextSeq || 1);
+    return `${fullPrefix}${String(nextSeq).padStart(3, '0')}`;
+  }
+
+  private isUniqueViolation(err: any, constraintHint?: string): boolean {
+    const code = err?.code || err?.cause?.code;
+    const msg = String(err?.message || err?.cause?.message || '');
+    return code === '23505' || (constraintHint ? msg.includes(constraintHint) : false);
   }
 
   async create(data: {
@@ -111,7 +128,6 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     paymentInvoiceId?: string | null;
     paymentUrl?: string | null;
   }) {
-    const orderNumber = await this.generateOrderNumber();
     const hours = data.expiresInHours || 24;
     const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
     const isDp = Boolean(data.isDp);
@@ -121,28 +137,43 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
       ? Math.max(0, Number(data.remainingAmount ?? (productNetTotal - dpAmount)))
       : 0;
 
-    const [order] = await db.insert(orders).values({
-      orderNumber,
-      customerId: data.customerId || null,
-      paymentMethod: data.paymentMethod,
-      subtotal: data.subtotal,
-      taxTotal: data.taxTotal,
-      shippingCost: data.shippingCost,
-      total: data.total,
-      isDp,
-      dpAmount,
-      remainingAmount,
-      currency: data.currency,
-      items: data.items,
-      shippingAddress: data.shippingAddress,
-      courier: data.courier || null,
-      courierService: data.courierService || null,
-      paymentInvoiceId: data.paymentInvoiceId || null,
-      paymentUrl: data.paymentUrl || null,
-      expiresAt,
-    }).returning();
+    let minNextSeq = 1;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const orderNumber = await this.generateOrderNumber(minNextSeq);
+      try {
+        const [order] = await db.insert(orders).values({
+          orderNumber,
+          customerId: data.customerId || null,
+          paymentMethod: data.paymentMethod,
+          subtotal: data.subtotal,
+          taxTotal: data.taxTotal,
+          shippingCost: data.shippingCost,
+          total: data.total,
+          isDp,
+          dpAmount,
+          remainingAmount,
+          currency: data.currency,
+          items: data.items,
+          shippingAddress: data.shippingAddress,
+          courier: data.courier || null,
+          courierService: data.courierService || null,
+          paymentInvoiceId: data.paymentInvoiceId || null,
+          paymentUrl: data.paymentUrl || null,
+          expiresAt,
+        }).returning();
 
-    return order;
+        return order;
+      } catch (err) {
+        if (attempt < 4 && this.isUniqueViolation(err, 'orders_order_number_unique')) {
+          const parsed = parseInt(orderNumber.split('/').pop() || '0', 10);
+          minNextSeq = Math.max(minNextSeq + 1, Number.isFinite(parsed) ? parsed + 1 : 2);
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    throw new Error('Failed to generate unique order number');
   }
 
   async updateStatus(id: string, status: string) {
