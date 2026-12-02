@@ -126,6 +126,7 @@ export const products = pgTable('products', {
   metaDescription: text('meta_description'),
   ogImage: varchar('og_image', { length: 500 }),
   allowDp: boolean('allow_dp').default(false).notNull(),
+  condition: varchar('condition', { length: 20 }).default('new').notNull(),
   customShippingEnabled: boolean('custom_shipping_enabled').default(false).notNull(),
   customShippingPrice: integer('custom_shipping_price').default(0).notNull(),
   isBestseller: boolean('is_bestseller').default(false).notNull(),

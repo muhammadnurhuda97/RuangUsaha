@@ -131,13 +131,14 @@ export class ProductService {
   async create(data: {
     name: string; slug: string; sku?: string | null; category?: string | null; rack?: string | null; description?: string | null;
     price: number; wholesalePrice?: number | null; wholesaleMinQty?: number | null; weight: number; stock: number; minOrder?: number;
-    metaTitle?: string | null; metaDescription?: string | null; ogImage?: string | null; allowDp?: boolean; isBestseller?: boolean; isActive?: boolean;
+    metaTitle?: string | null; metaDescription?: string | null; ogImage?: string | null; allowDp?: boolean; condition?: string; isBestseller?: boolean; isActive?: boolean;
     customShippingEnabled?: boolean; customShippingPrice?: number;
   }) {
     const [product] = await db.insert(products).values({
       ...data,
       minOrder: data.minOrder || 1,
       allowDp: data.allowDp ?? false,
+      condition: data.condition === 'used' ? 'used' : 'new',
       isBestseller: data.isBestseller ?? false,
       customShippingEnabled: data.customShippingEnabled ?? false,
       customShippingPrice: Math.max(0, Math.round(data.customShippingPrice || 0)),
@@ -149,11 +150,16 @@ export class ProductService {
   async update(id: string, data: Partial<{
     name: string; slug: string; sku: string | null; category: string | null; rack: string | null; description: string | null;
     price: number; wholesalePrice: number | null; wholesaleMinQty: number | null; weight: number; stock: number; minOrder: number;
-    metaTitle: string | null; metaDescription: string | null; ogImage: string | null; allowDp: boolean; isBestseller: boolean; isActive: boolean;
+    metaTitle: string | null; metaDescription: string | null; ogImage: string | null; allowDp: boolean; condition: string; isBestseller: boolean; isActive: boolean;
     customShippingEnabled: boolean; customShippingPrice: number;
   }>) {
+    const payload = {
+      ...data,
+      ...(data.condition !== undefined ? { condition: data.condition === 'used' ? 'used' : 'new' } : {}),
+      updatedAt: new Date(),
+    };
     const [product] = await db.update(products)
-      .set({ ...data, updatedAt: new Date() })
+      .set(payload)
       .where(eq(products.id, id))
       .returning();
     return product;

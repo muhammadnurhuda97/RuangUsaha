@@ -4,7 +4,7 @@ function formatRp(amount) {
   return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
 }
 var isEdit = typeof product !== 'undefined' && product && product.id;
-var p = isEdit ? product : { name: '', slug: '', sku: '', category: '', rack: '', description: '', price: '', wholesalePrice: '', wholesaleMinQty: '', weight: '', stock: '', minOrder: 1, metaTitle: '', metaDescription: '', allowDp: false, isBestseller: false, customShippingEnabled: false, customShippingPrice: 0, isActive: true, images: [], variants: [] };
+var p = isEdit ? product : { name: '', slug: '', sku: '', category: '', rack: '', description: '', price: '', wholesalePrice: '', wholesaleMinQty: '', weight: '', stock: '', minOrder: 1, metaTitle: '', metaDescription: '', allowDp: false, condition: 'new', isBestseller: false, customShippingEnabled: false, customShippingPrice: 0, isActive: true, images: [], variants: [] };
 var formAction = isEdit ? '/admin/products/' + p.id : '/admin/products';
 var images = p.images || [];
 var variants = p.variants || [];
@@ -307,6 +307,58 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
                   <span class="toggle-label">★ Tandai sebagai Bestseller</span>
                 </label>
                 <p class="form-hint" style="margin-top:var(--space-2);">Jika aktif, produk menampilkan badge ★ Bestseller di etalase &amp; halaman detail serta diprioritaskan di urutan atas katalog.</p>
+              </div>
+              <div style="margin-top:var(--space-4);padding-top:var(--space-4);border-top:1px solid var(--adm-border);">
+                <label class="form-label" style="display:block;margin-bottom:8px;">Kondisi Produk</label>
+                <div class="condition-toggle-group" role="radiogroup" aria-label="Kondisi Produk">
+                  <label class="condition-toggle-option">
+                    <input type="radio" name="condition" value="new" <%= (p.condition || 'new') !== 'used' ? 'checked' : '' %>>
+                    <span>Baru</span>
+                  </label>
+                  <label class="condition-toggle-option">
+                    <input type="radio" name="condition" value="used" <%= p.condition === 'used' ? 'checked' : '' %>>
+                    <span>Bekas</span>
+                  </label>
+                </div>
+                <style>
+                  .condition-toggle-group {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 8px;
+                    padding: 4px;
+                    border-radius: 10px;
+                    background: var(--adm-surface-2, #f1f5f9);
+                    border: 1px solid var(--adm-border, #e2e8f0);
+                  }
+                  .condition-toggle-option {
+                    position: relative;
+                    display: block;
+                    cursor: pointer;
+                    margin: 0;
+                  }
+                  .condition-toggle-option input {
+                    position: absolute;
+                    opacity: 0;
+                    pointer-events: none;
+                  }
+                  .condition-toggle-option span {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    min-height: 36px;
+                    border-radius: 7px;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--adm-ink-2, #475569);
+                    transition: all 0.15s ease;
+                  }
+                  .condition-toggle-option input:checked + span {
+                    background: var(--adm-accent, #2563eb);
+                    color: var(--adm-accent-ink, #ffffff);
+                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+                  }
+                </style>
+                <p class="form-hint" style="margin-top:var(--space-2);">Pilih apakah produk ini kondisi Baru atau Bekas untuk ditampilkan di halaman detail produk.</p>
               </div>
             </div>
           </div>
