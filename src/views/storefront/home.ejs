@@ -6,6 +6,7 @@ var ctaLabel = (typeof homeBannerCtaText !== 'undefined' && homeBannerCtaText) ?
 var introTitle = (typeof homeIntroTitle !== 'undefined' && homeIntroTitle) ? homeIntroTitle : 'Dirancang untuk Keseharian yang Lebih Baik';
 var introBody = (typeof homeIntroText !== 'undefined' && homeIntroText) ? homeIntroText : 'Kami menghadirkan kurasi produk pilihan dengan standar kualitas terjaga, detail yang rapi, serta proses pemesanan yang jelas dari awal hingga sampai di tangan Anda.';
 var bannerImg = (typeof homeBannerImage !== 'undefined' && homeBannerImage && !homeBannerImage.endsWith('.bin')) ? homeBannerImage : null;
+var mainImg = (typeof homeMainImage !== 'undefined' && homeMainImage && !homeMainImage.endsWith('.bin')) ? homeMainImage : bannerImg;
 var categoryList = (typeof categories !== 'undefined' && Array.isArray(categories)) ? categories : [];
 var rawWa = typeof whatsappNumber !== 'undefined' ? String(whatsappNumber || '') : '';
 var cleanWa = rawWa.replace(/[^0-9]/g, '');
@@ -62,8 +63,8 @@ var externalMapsLink = outletMapsUrl || (outletAddress ? ('https://www.google.co
     <div class="container">
       <div class="sf-welcome-grid">
         <div class="sf-welcome-frame">
-          <% if (bannerImg) { %>
-          <img src="<%= bannerImg %>" alt="<%= introTitle %>" loading="lazy">
+          <% if (mainImg) { %>
+          <img src="<%= mainImg %>" alt="<%= introTitle %>" loading="lazy">
           <% } else { %>
           <div class="sf-welcome-fallback" aria-hidden="true"><%= brandInitial %></div>
           <% } %>

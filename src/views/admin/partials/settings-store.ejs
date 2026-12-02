@@ -140,19 +140,35 @@
 <%# Settings: Home Landing Page Banner & Editorial Copy %>
 <div class="admin-card mb-6">
   <h3 class="admin-card-title">Tampilan Beranda (Landing Page)</h3>
-  <div class="form-group">
-    <label for="homeBanner" class="form-label">Gambar Banner Utama</label>
-    <% if (s.homeBannerImage && !s.homeBannerImage.endsWith('.bin')) { %>
-    <div class="mb-3">
-      <img src="<%= s.homeBannerImage %>" alt="Banner Beranda" style="max-height:180px;width:100%;max-width:520px;object-fit:cover;border-radius:var(--radius-md);border:1px solid var(--color-border);">
-      <label class="flex items-center gap-2 mt-2" style="font-size:13px;cursor:pointer;">
-        <input type="checkbox" name="removeHomeBanner" value="1">
-        <span>Hapus gambar banner saat ini</span>
-      </label>
+  <div class="grid resp-grid-2" style="margin-bottom:var(--space-4);">
+    <div class="form-group">
+      <label for="homeBanner" class="form-label">Gambar Banner Utama (Hero Banner)</label>
+      <% if (s.homeBannerImage && !s.homeBannerImage.endsWith('.bin')) { %>
+      <div class="mb-3">
+        <img src="<%= s.homeBannerImage %>" alt="Banner Beranda" style="aspect-ratio:12/5;max-height:180px;width:100%;object-fit:cover;border-radius:var(--radius-md);border:1px solid var(--color-border);">
+        <label class="flex items-center gap-2 mt-2" style="font-size:13px;cursor:pointer;">
+          <input type="checkbox" name="removeHomeBanner" value="1">
+          <span>Hapus gambar banner saat ini</span>
+        </label>
+      </div>
+      <% } %>
+      <input type="file" id="homeBanner" name="homeBanner" class="input" accept="image/jpeg,image/png,image/webp">
+      <span class="form-hint">Rekomendasi ukuran: <strong>1920 &times; 800 px</strong> (rasio 12:5, min. lebar 1600 px). Format JPG, PNG, atau WebP.</span>
     </div>
-    <% } %>
-    <input type="file" id="homeBanner" name="homeBanner" class="input" accept="image/*">
-    <span class="form-hint">Rekomendasi rasio 16:9 (1600x700px). Format JPG, PNG, atau WebP.</span>
+    <div class="form-group">
+      <label for="homeMainImage" class="form-label">Gambar Utama di Bawah Banner (Main Image)</label>
+      <% if (s.homeMainImage && !s.homeMainImage.endsWith('.bin')) { %>
+      <div class="mb-3">
+        <img src="<%= s.homeMainImage %>" alt="Gambar Utama Beranda" style="aspect-ratio:4/3;max-height:180px;width:100%;object-fit:cover;border-radius:var(--radius-md);border:1px solid var(--color-border);">
+        <label class="flex items-center gap-2 mt-2" style="font-size:13px;cursor:pointer;">
+          <input type="checkbox" name="removeHomeMainImage" value="1">
+          <span>Hapus gambar utama saat ini</span>
+        </label>
+      </div>
+      <% } %>
+      <input type="file" id="homeMainImage" name="homeMainImage" class="input" accept="image/jpeg,image/png,image/webp">
+      <span class="form-hint">Rekomendasi ukuran: <strong>1200 &times; 900 px</strong> (rasio 4:3, min. 800 &times; 600 px). Format JPG, PNG, atau WebP. Jika kosong, otomatis memakai gambar banner.</span>
+    </div>
   </div>
   <div class="grid resp-grid-2">
     <div class="form-group">

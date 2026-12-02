@@ -12,7 +12,7 @@ const SETTING_KEYS = [
   'xendit_enabled', 'manual_transfer_enabled', 'cash_enabled', 'auto_expire_hours', 'tax_enabled',
   'xendit_callback_token',
   'seo_title', 'seo_description',
-  'home_banner_image', 'home_banner_title', 'home_banner_cta_text', 'home_intro_title', 'home_intro_text',
+  'home_banner_image', 'home_main_image', 'home_banner_title', 'home_banner_cta_text', 'home_intro_title', 'home_intro_text',
   'about_hero_image', 'about_hero_title',
   'about_story_title', 'about_story_text', 'about_story_cta_text', 'about_story_images',
   'about_identity_title', 'about_values', 'about_vision', 'about_mission',
@@ -95,6 +95,7 @@ export class AdminSettingsController {
         taxEnabled: s.tax_enabled === 'true',
         seoTitle: s.seo_title, seoDescription: s.seo_description,
         homeBannerImage: s.home_banner_image || null,
+        homeMainImage: s.home_main_image || null,
         homeBannerTitle: s.home_banner_title || '',
         homeBannerCtaText: s.home_banner_cta_text || '',
         homeIntroTitle: s.home_intro_title || '',
@@ -143,6 +144,7 @@ export class AdminSettingsController {
     const fields: Record<string, any> = {};
     let logoUrl: string | null = null;
     let homeBannerUrl: string | null = null;
+    let homeMainImageUrl: string | null = null;
     let aboutHeroUrl: string | null = null;
     const newAboutStoryImages: string[] = [];
     const teamPhotoUploads: Record<string, string> = {};
@@ -166,6 +168,11 @@ export class AdminSettingsController {
         const buffer = await part.toBuffer();
         if (buffer && buffer.length > 0) {
           homeBannerUrl = await this.uploadService.uploadBuffer(buffer, 'banners', part.mimetype || 'image/jpeg');
+        }
+      } else if (part.type === 'file' && part.fieldname === 'homeMainImage') {
+        const buffer = await part.toBuffer();
+        if (buffer && buffer.length > 0) {
+          homeMainImageUrl = await this.uploadService.uploadBuffer(buffer, 'banners', part.mimetype || 'image/jpeg');
         }
       } else if (part.type === 'file' && part.fieldname === 'aboutHeroImage') {
         const buffer = await part.toBuffer();
@@ -257,6 +264,12 @@ export class AdminSettingsController {
       pairs.home_banner_image = homeBannerUrl;
     } else if (fields.removeHomeBanner === '1') {
       pairs.home_banner_image = '';
+    }
+
+    if (homeMainImageUrl) {
+      pairs.home_main_image = homeMainImageUrl;
+    } else if (fields.removeHomeMainImage === '1') {
+      pairs.home_main_image = '';
     }
 
     if (aboutHeroUrl) {

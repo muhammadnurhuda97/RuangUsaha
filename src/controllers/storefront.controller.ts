@@ -148,6 +148,7 @@ export class StorefrontController {
     const seoDesc = await this.settingsService.get('seo_description');
     const storeName = await this.settingsService.get('store_name');
     const homeBannerImage = await this.settingsService.get('home_banner_image');
+    const homeMainImage = await this.settingsService.get('home_main_image');
     const homeBannerTitle = await this.settingsService.get('home_banner_title');
     const homeBannerCtaText = await this.settingsService.get('home_banner_cta_text');
     const homeIntroTitle = await this.settingsService.get('home_intro_title');
@@ -193,6 +194,7 @@ export class StorefrontController {
       pageTitle: seoTitle || storeName || 'Store',
       storeName: storeName || 'RuangUsaha',
       homeBannerImage: homeBannerImage || null,
+      homeMainImage: homeMainImage || null,
       homeBannerTitle: homeBannerTitle || '',
       homeBannerCtaText: homeBannerCtaText || '',
       homeIntroTitle: homeIntroTitle || '',
