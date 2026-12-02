@@ -198,7 +198,13 @@ export class AdminController {
         : this.revenueService.getRevenueBreakdown(period),
       this.serviceOrderService && typeof this.serviceOrderService.getDashboardSummary === 'function'
         ? this.serviceOrderService.getDashboardSummary(12)
-        : Promise.resolve({ todayBookingCount: 0 }),
+        : Promise.resolve({
+            todayIso: new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10),
+            bookingActiveCount: 0,
+            outletActiveCount: 0,
+            todayBookingCount: 0,
+            upcomingBookings: [],
+          }),
     ]);
 
     let lowStockCount = 0;
@@ -246,6 +252,15 @@ export class AdminController {
         waitingConfirmation: Number((breakdown as any)?.waiting_confirmation || 0),
         readyToProcess: Number((breakdown as any)?.paid || 0) + Number((breakdown as any)?.processing || 0),
         lowStock: lowStockCount,
+      },
+      serviceSummary: {
+        todayIso: (serviceSummary as any)?.todayIso || new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10),
+        bookingActiveCount: (serviceSummary as any)?.bookingActiveCount || 0,
+        outletActiveCount: (serviceSummary as any)?.outletActiveCount || 0,
+        todayBookingCount: (serviceSummary as any)?.todayBookingCount || 0,
+        upcomingBookings: Array.isArray((serviceSummary as any)?.upcomingBookings)
+          ? (serviceSummary as any).upcomingBookings
+          : [],
       },
       revenuePeriods: [
         { key: 'daily', total: normDaily.totalRevenue, orders: normDaily.totalOrders, services: normDaily.totalServices },

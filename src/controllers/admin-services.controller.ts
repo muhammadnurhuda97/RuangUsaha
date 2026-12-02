@@ -5,6 +5,7 @@ import { ServiceOrderService } from '../services/service-order.service';
 import { ProductService } from '../services/product.service';
 import { SettingsService } from '../services/settings.service';
 import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
+import { RealtimeEventsService } from '../services/realtime-events.service';
 import { requireAdmin } from '../common/auth.helper';
 import { resolveBaseUrl } from '../common/url.helper';
 import {
@@ -23,6 +24,7 @@ export class AdminServicesController {
     private readonly productService: ProductService,
     private readonly settingsService: SettingsService,
     @Optional() private readonly waGatewayService?: WhatsappGatewayService,
+    @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {}
 
   private async guardAdmin(req: FastifyRequest, res: FastifyReply) {
@@ -228,6 +230,14 @@ export class AdminServicesController {
       transportFee,
       dpAmount,
       items,
+    });
+
+    this.realtimeEvents?.emit({
+      type: 'service:created',
+      title: serviceType === 'booking' ? `Booking Service Baru #${created.invoiceNumber}` : `Servis Outlet Baru #${created.invoiceNumber}`,
+      body: `${customerName} · ${machineType || 'Unit Servis'}`,
+      url: `/admin/services/${created.id}/edit`,
+      meta: { serviceId: created.id, invoiceNumber: created.invoiceNumber },
     });
 
     if (serviceType === 'booking') {
@@ -521,6 +531,16 @@ export class AdminServicesController {
       status,
     });
 
+    if (updated) {
+      this.realtimeEvents?.emit({
+        type: status === 'cancelled' ? 'service:cancelled' : 'order:updated',
+        title: `Update Servis #${updated.invoiceNumber}`,
+        body: `Status servis: ${status}`,
+        url: `/admin/services/${updated.id}/edit`,
+        meta: { serviceId: updated.id, status },
+      });
+    }
+
     if (updated && status !== existing.status && this.waGatewayService) {
       try {
         const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
@@ -556,6 +576,15 @@ export class AdminServicesController {
         }
       }
       const updated = await this.serviceOrderService.updateStatus(id, body.status);
+      if (updated) {
+        this.realtimeEvents?.emit({
+          type: body.status === 'cancelled' ? 'service:cancelled' : 'order:updated',
+          title: `Status Servis #${updated.invoiceNumber}`,
+          body: `Diubah menjadi ${body.status}`,
+          url: `/admin/services/${updated.id}/edit`,
+          meta: { serviceId: updated.id, status: body.status },
+        });
+      }
       if (updated && this.waGatewayService) {
         try {
           const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
@@ -588,6 +617,13 @@ export class AdminServicesController {
     if (!auth) return;
 
     await this.serviceOrderService.delete(id);
+    this.realtimeEvents?.emit({
+      type: 'service:cancelled',
+      title: 'Data Servis Dihapus',
+      body: 'Jadwal servis diperbarui',
+      url: '/admin/services',
+      meta: { serviceId: id },
+    });
     return res.redirect('/admin/services', 302);
   }
 }

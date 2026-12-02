@@ -121,7 +121,7 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
 
     <!-- Band 1: Actionable Attention Strip -->
     <section class="admin-attention-strip" aria-label="Prioritas tindakan hari ini">
-      <a href="#serviceScheduleSection" class="admin-attn-card<%= (attn.todayBookings || 0) > 0 ? ' is-priority is-tone-blue' : '' %>">
+      <a href="#serviceScheduleSection" id="attnTodayBookingsCard" class="admin-attn-card<%= (attn.todayBookings || 0) > 0 ? ' is-priority is-tone-blue' : '' %>">
         <div class="admin-attn-head">
           <span class="admin-attn-label">Servis Keliling Hari Ini</span>
           <span class="admin-attn-icon" aria-hidden="true">
@@ -129,10 +129,10 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
           </span>
         </div>
         <div class="admin-attn-value" id="attnTodayBookings"><%= attn.todayBookings || 0 %></div>
-        <div class="admin-attn-sub"><%= (attn.todayBookings || 0) > 0 ? 'Kunjungan terjadwal hari ini' : 'Tidak ada jadwal hari ini' %></div>
+        <div class="admin-attn-sub" id="attnTodayBookingsSub"><%= (attn.todayBookings || 0) > 0 ? 'Kunjungan terjadwal hari ini' : 'Tidak ada jadwal hari ini' %></div>
       </a>
 
-      <a href="/admin/payments/confirmations" class="admin-attn-card<%= (attn.waitingConfirmation || 0) > 0 ? ' is-priority is-tone-amber' : '' %>">
+      <a href="/admin/payments/confirmations" id="attnWaitingConfirmationCard" class="admin-attn-card<%= (attn.waitingConfirmation || 0) > 0 ? ' is-priority is-tone-amber' : '' %>">
         <div class="admin-attn-head">
           <span class="admin-attn-label">Verifikasi Transfer</span>
           <span class="admin-attn-icon" aria-hidden="true">
@@ -140,10 +140,10 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
           </span>
         </div>
         <div class="admin-attn-value" id="attnWaitingConfirmation"><%= attn.waitingConfirmation || 0 %></div>
-        <div class="admin-attn-sub"><%= (attn.waitingConfirmation || 0) > 0 ? 'Perlu cek bukti transfer' : 'Semua transfer terverifikasi' %></div>
+        <div class="admin-attn-sub" id="attnWaitingConfirmationSub"><%= (attn.waitingConfirmation || 0) > 0 ? 'Perlu cek bukti transfer' : 'Semua transfer terverifikasi' %></div>
       </a>
 
-      <a href="/admin/orders?status=paid" class="admin-attn-card<%= (attn.readyToProcess || 0) > 0 ? ' is-priority is-tone-green' : '' %>">
+      <a href="/admin/orders?status=paid" id="attnReadyToProcessCard" class="admin-attn-card<%= (attn.readyToProcess || 0) > 0 ? ' is-priority is-tone-green' : '' %>">
         <div class="admin-attn-head">
           <span class="admin-attn-label">Pesanan Siap Proses</span>
           <span class="admin-attn-icon" aria-hidden="true">
@@ -151,10 +151,10 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
           </span>
         </div>
         <div class="admin-attn-value" id="attnReadyToProcess"><%= attn.readyToProcess || 0 %></div>
-        <div class="admin-attn-sub"><%= (attn.readyToProcess || 0) > 0 ? 'Siap dikemas atau dikirim' : 'Tidak ada antrean kirim' %></div>
+        <div class="admin-attn-sub" id="attnReadyToProcessSub"><%= (attn.readyToProcess || 0) > 0 ? 'Siap dikemas atau dikirim' : 'Tidak ada antrean kirim' %></div>
       </a>
 
-      <a href="#lowStockCard" class="admin-attn-card<%= (attn.lowStock || 0) > 0 ? ' is-priority is-tone-red' : '' %>">
+      <a href="#lowStockCard" id="attnLowStockCard" class="admin-attn-card<%= (attn.lowStock || 0) > 0 ? ' is-priority is-tone-red' : '' %>">
         <div class="admin-attn-head">
           <span class="admin-attn-label">Stok Menipis (&le; 5)</span>
           <span class="admin-attn-icon" aria-hidden="true">
@@ -162,7 +162,7 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
           </span>
         </div>
         <div class="admin-attn-value" id="attnLowStock"><%= attn.lowStock || 0 %></div>
-        <div class="admin-attn-sub"><%= (attn.lowStock || 0) > 0 ? 'Produk perlu restok segera' : 'Semua stok produk aman' %></div>
+        <div class="admin-attn-sub" id="attnLowStockSub"><%= (attn.lowStock || 0) > 0 ? 'Produk perlu restok segera' : 'Semua stok produk aman' %></div>
       </a>
     </section>
 
@@ -290,19 +290,18 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
         </div>
 
         <div class="admin-schedule-tabs" role="tablist" aria-label="Filter jadwal servis keliling" id="scheduleTablist">
-          <button type="button" role="tab" class="admin-schedule-tab<%= defaultScheduleTab === 'today' ? ' is-active' : '' %>" aria-selected="<%= defaultScheduleTab === 'today' ? 'true' : 'false' %>" data-filter="today">
+          <button type="button" role="tab" id="scheduleTabToday" class="admin-schedule-tab<%= defaultScheduleTab === 'today' ? ' is-active' : '' %>" aria-selected="<%= defaultScheduleTab === 'today' ? 'true' : 'false' %>" data-filter="today">
             Hari Ini (<%= bookingsList.filter(function(b) { return b.scheduledDate === todayDateIso; }).length %>)
           </button>
-          <button type="button" role="tab" class="admin-schedule-tab" aria-selected="false" data-filter="upcoming">
+          <button type="button" role="tab" id="scheduleTabUpcoming" class="admin-schedule-tab" aria-selected="false" data-filter="upcoming">
             Mendatang (<%= bookingsList.filter(function(b) { return b.scheduledDate && b.scheduledDate > todayDateIso; }).length %>)
           </button>
-          <button type="button" role="tab" class="admin-schedule-tab<%= defaultScheduleTab === 'all' ? ' is-active' : '' %>" aria-selected="<%= defaultScheduleTab === 'all' ? 'true' : 'false' %>" data-filter="all">
+          <button type="button" role="tab" id="scheduleTabAll" class="admin-schedule-tab<%= defaultScheduleTab === 'all' ? ' is-active' : '' %>" aria-selected="<%= defaultScheduleTab === 'all' ? 'true' : 'false' %>" data-filter="all">
             Semua Aktif (<%= bookingsList.length %>)
           </button>
         </div>
 
-        <% if (bookingsList.length > 0) { %>
-        <div class="admin-schedule-list" id="scheduleList">
+        <div class="admin-schedule-list" id="scheduleList"<%= bookingsList.length === 0 ? ' hidden' : '' %>>
           <% bookingsList.forEach(function(item) {
             var isToday = item.scheduledDate === todayDateIso;
             var isFuture = Boolean(item.scheduledDate && item.scheduledDate > todayDateIso);
@@ -356,19 +355,11 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
           </article>
           <% }); %>
         </div>
-        <div class="admin-empty-state" id="scheduleFilterEmpty" hidden>
-          <h4>Tidak ada jadwal pada filter ini</h4>
-          <p>Pilih tab lain atau buat jadwal kunjungan teknisi baru.</p>
+        <div class="admin-empty-state" id="scheduleFilterEmpty"<%= bookingsList.length > 0 ? ' hidden' : '' %>>
+          <h4><%= bookingsList.length > 0 ? 'Tidak ada jadwal pada filter ini' : 'Belum ada jadwal servis keliling aktif' %></h4>
+          <p><%= bookingsList.length > 0 ? 'Pilih tab lain atau buat jadwal kunjungan teknisi baru.' : 'Semua kunjungan servis yang masuk dari storefront maupun admin akan tampil berurutan di sini.' %></p>
           <a href="/admin/services/new?type=booking" class="btn btn-secondary btn-sm">+ Buat Jadwal Servis</a>
         </div>
-        <% } else { %>
-        <div class="admin-empty-state">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          <h4>Belum ada jadwal servis keliling aktif</h4>
-          <p>Semua kunjungan servis yang masuk dari storefront maupun admin akan tampil berurutan di sini.</p>
-          <a href="/admin/services/new?type=booking" class="btn btn-secondary btn-sm">+ Buat Jadwal Servis</a>
-        </div>
-        <% } %>
       </div>
 
       <!-- Right: Ringkasan Antrean Servis & Stok Menipis -->
@@ -381,12 +372,12 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
           <div class="admin-svc-queue-grid">
             <a href="/admin/services?tab=booking" class="admin-svc-queue-tile">
               <span class="admin-svc-queue-label">Servis Keliling Aktif</span>
-              <span class="admin-svc-queue-num"><%= svcSum.bookingActiveCount || 0 %></span>
+              <span class="admin-svc-queue-num" id="queueBookingActive"><%= svcSum.bookingActiveCount || 0 %></span>
               <span class="admin-svc-queue-sub">Menunggu &amp; dalam perjalanan</span>
             </a>
             <a href="/admin/services?tab=outlet" class="admin-svc-queue-tile">
               <span class="admin-svc-queue-label">Servis di Outlet Aktif</span>
-              <span class="admin-svc-queue-num"><%= svcSum.outletActiveCount || 0 %></span>
+              <span class="admin-svc-queue-num" id="queueOutletActive"><%= svcSum.outletActiveCount || 0 %></span>
               <span class="admin-svc-queue-sub">Unit dikerjakan di toko</span>
             </a>
           </div>
@@ -683,9 +674,23 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
 
   // 2. Filter Tab Jadwal Servis Keliling (Hari Ini / Mendatang / Semua Aktif)
   var tablist = document.getElementById('scheduleTablist');
-  var scheduleItems = document.querySelectorAll('#scheduleList .admin-schedule-item');
   var filterEmpty = document.getElementById('scheduleFilterEmpty');
-  if (tablist && scheduleItems.length > 0) {
+
+  function applyScheduleFilter(filter) {
+    var items = document.querySelectorAll('#scheduleList .admin-schedule-item');
+    var listEl = document.getElementById('scheduleList');
+    if (listEl) listEl.hidden = items.length === 0;
+    var visibleCount = 0;
+    items.forEach(function(item) {
+      var bucket = item.getAttribute('data-bucket') || 'all';
+      var show = filter === 'all' || bucket === filter;
+      item.hidden = !show;
+      if (show) visibleCount++;
+    });
+    if (filterEmpty) filterEmpty.hidden = visibleCount > 0;
+  }
+
+  if (tablist) {
     tablist.addEventListener('click', function(e) {
       var btn = e.target.closest('button[data-filter]');
       if (!btn) return;
@@ -695,15 +700,7 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', active ? 'true' : 'false');
       });
-
-      var visibleCount = 0;
-      scheduleItems.forEach(function(item) {
-        var bucket = item.getAttribute('data-bucket') || 'all';
-        var show = filter === 'all' || bucket === filter;
-        item.hidden = !show;
-        if (show) visibleCount++;
-      });
-      if (filterEmpty) filterEmpty.hidden = visibleCount > 0;
+      applyScheduleFilter(filter);
     });
   }
 
@@ -715,6 +712,127 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function fmtDateShortClient(iso) {
+    if (!iso) return '—';
+    var parts = String(iso).split('-');
+    if (parts.length !== 3) return iso;
+    return parts[2] + '/' + parts[1] + '/' + parts[0];
+  }
+
+  function updateAttnCard(cardId, valId, subId, count, activeText, emptyText) {
+    var valEl = document.getElementById(valId);
+    var cardEl = document.getElementById(cardId);
+    var subEl = document.getElementById(subId);
+    var n = Number(count || 0);
+    if (valEl) valEl.textContent = String(n);
+    if (cardEl) cardEl.classList.toggle('is-priority', n > 0);
+    if (subEl) subEl.textContent = n > 0 ? activeText : emptyText;
+  }
+
+  function renderScheduleLive(svcSum) {
+    if (!svcSum) return;
+    var qBook = document.getElementById('queueBookingActive');
+    var qOut = document.getElementById('queueOutletActive');
+    if (qBook) qBook.textContent = String(svcSum.bookingActiveCount || 0);
+    if (qOut) qOut.textContent = String(svcSum.outletActiveCount || 0);
+
+    var listEl = document.getElementById('scheduleList');
+    if (!listEl || !Array.isArray(svcSum.upcomingBookings)) return;
+
+    var todayIso = svcSum.todayIso || new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+    var wibNow = new Date(Date.now() + 7 * 3600 * 1000);
+    var nowMins = wibNow.getUTCHours() * 60 + wibNow.getUTCMinutes();
+    var bookings = svcSum.upcomingBookings;
+
+    var todayCount = 0;
+    var upcomingCount = 0;
+    var html = bookings.map(function(item) {
+      var isToday = item.scheduledDate === todayIso;
+      var isFuture = Boolean(item.scheduledDate && item.scheduledDate > todayIso);
+      if (isToday) todayCount++;
+      if (isFuture) upcomingCount++;
+      var bucket = isToday ? 'today' : (isFuture ? 'upcoming' : 'other');
+      var m = String(item.scheduledTime || '').match(/^(\d{2}):(\d{2})$/);
+      var itemMins = m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null;
+      var isOverdue = Boolean((item.scheduledDate && item.scheduledDate < todayIso) || (isToday && itemMins !== null && itemMins < nowMins && item.status === 'pending'));
+      var timingLabel = isOverdue ? 'Terlewat' : (isToday ? 'Hari Ini' : (isFuture ? 'Mendatang' : 'Belum Dijadwalkan'));
+      var timingCls = isOverdue ? 'badge-warning' : (isToday ? 'badge-primary' : 'badge-neutral');
+      var statusLabel = item.status === 'in_progress' ? 'Dalam Perjalanan' : 'Menunggu';
+      var statusCls = item.status === 'in_progress' ? 'status-processing' : 'status-pending';
+      var mapsUrl = (item.customerLat && item.customerLng)
+        ? ('https://www.google.com/maps?q=' + encodeURIComponent(item.customerLat + ',' + item.customerLng))
+        : null;
+
+      return '<article class="admin-schedule-item" data-bucket="' + bucket + '">' +
+        '<div class="admin-schedule-time">' +
+          '<div class="admin-schedule-clock">' + (item.scheduledTime ? escapeHtml(item.scheduledTime) + ' WIB' : '--:--') + '</div>' +
+          '<div class="admin-schedule-date">' + escapeHtml(fmtDateShortClient(item.scheduledDate)) + '</div>' +
+          '<span class="badge ' + timingCls + ' admin-schedule-timing">' + timingLabel + '</span>' +
+        '</div>' +
+        '<div class="admin-schedule-body">' +
+          '<div class="admin-schedule-top">' +
+            '<strong class="admin-schedule-customer">' + escapeHtml(item.customerName) + '</strong>' +
+            '<span class="admin-schedule-code">#' + escapeHtml(item.invoiceNumber) + '</span>' +
+            '<span class="status ' + statusCls + '">' + statusLabel + '</span>' +
+          '</div>' +
+          '<div class="admin-schedule-meta">' +
+            '<span><strong>Mesin:</strong> ' + escapeHtml(item.machineType || 'Tidak disebutkan') + '</span>' +
+            '<span aria-hidden="true">&middot;</span>' +
+            '<span>' + escapeHtml(item.customerPhone || '-') + '</span>' +
+          '</div>' +
+          (item.customerAddress ? '<div class="admin-schedule-addr">' + escapeHtml(item.customerAddress) + '</div>' : '') +
+        '</div>' +
+        '<div class="admin-schedule-actions">' +
+          (mapsUrl ? '<a href="' + mapsUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm admin-schedule-btn" title="Buka lokasi di Google Maps"><span>Maps</span></a>' : '') +
+          '<a href="/admin/services/' + encodeURIComponent(item.id) + '/edit" class="btn btn-secondary btn-sm admin-schedule-btn"><span>Kelola</span></a>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+
+    listEl.innerHTML = html;
+
+    var tToday = document.getElementById('scheduleTabToday');
+    var tUp = document.getElementById('scheduleTabUpcoming');
+    var tAll = document.getElementById('scheduleTabAll');
+    if (tToday) tToday.textContent = 'Hari Ini (' + todayCount + ')';
+    if (tUp) tUp.textContent = 'Mendatang (' + upcomingCount + ')';
+    if (tAll) tAll.textContent = 'Semua Aktif (' + bookings.length + ')';
+
+    var activeTab = tablist ? tablist.querySelector('button[data-filter].is-active') : null;
+    applyScheduleFilter(activeTab ? activeTab.getAttribute('data-filter') : 'today');
+  }
+
+  function renderRecentOrdersLive(orders) {
+    if (!Array.isArray(orders)) return;
+    var tbody = document.getElementById('recentOrdersTbody');
+    var card = document.getElementById('recentOrdersCard');
+    if (!tbody && card && orders.length > 0) {
+      card.innerHTML =
+        '<div class="admin-card-header">' +
+          '<h3>Pesanan Terbaru</h3>' +
+          '<a href="/admin/orders" class="btn btn-ghost btn-sm"><span>Lihat Semua</span></a>' +
+        '</div>' +
+        '<div class="admin-table-wrap"><table class="admin-table">' +
+          '<thead><tr><th>No. Pesanan</th><th>Customer</th><th>Total</th><th>Status</th><th>Tanggal</th></tr></thead>' +
+          '<tbody id="recentOrdersTbody"></tbody>' +
+        '</table></div>';
+      tbody = document.getElementById('recentOrdersTbody');
+    }
+    if (!tbody) return;
+    tbody.innerHTML = orders.map(function(o) {
+      var st = String(o.status || 'pending').toLowerCase();
+      var cust = String(o.customerName || 'Guest');
+      var dt = o.createdAt ? new Date(o.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+      return '<tr>' +
+        '<td><a href="/admin/orders/' + encodeURIComponent(o.id) + '" class="admin-order-link">#' + escapeHtml(o.orderNumber || o.id) + '</a></td>' +
+        '<td><div class="admin-customer-cell"><div class="admin-customer-avatar" aria-hidden="true">' + escapeHtml(cust.charAt(0).toUpperCase() || 'G') + '</div><span>' + escapeHtml(cust) + '</span></div></td>' +
+        '<td><span class="admin-amount">' + escapeHtml(fmtRp(o.total || 0)) + '</span></td>' +
+        '<td><span class="admin-badge admin-badge-' + escapeHtml(st) + '">' + escapeHtml(st.replace(/_/g, ' ')) + '</span></td>' +
+        '<td><span class="admin-date">' + escapeHtml(dt) + '</span></td>' +
+      '</tr>';
+    }).join('');
   }
 
   function refreshDashboardLive() {
@@ -736,14 +854,14 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
 
         if (data.attentionCounts) {
           var a = data.attentionCounts;
-          var setTxt = function(id, val) {
-            var el = document.getElementById(id);
-            if (el) el.textContent = String(val ?? 0);
-          };
-          setTxt('attnTodayBookings', a.todayBookings);
-          setTxt('attnWaitingConfirmation', a.waitingConfirmation);
-          setTxt('attnReadyToProcess', a.readyToProcess);
-          setTxt('attnLowStock', a.lowStock);
+          updateAttnCard('attnTodayBookingsCard', 'attnTodayBookings', 'attnTodayBookingsSub', a.todayBookings, 'Kunjungan terjadwal hari ini', 'Tidak ada jadwal hari ini');
+          updateAttnCard('attnWaitingConfirmationCard', 'attnWaitingConfirmation', 'attnWaitingConfirmationSub', a.waitingConfirmation, 'Perlu cek bukti transfer', 'Semua transfer terverifikasi');
+          updateAttnCard('attnReadyToProcessCard', 'attnReadyToProcess', 'attnReadyToProcessSub', a.readyToProcess, 'Siap dikemas atau dikirim', 'Tidak ada antrean kirim');
+          updateAttnCard('attnLowStockCard', 'attnLowStock', 'attnLowStockSub', a.lowStock, 'Produk perlu restok segera', 'Semua stok produk aman');
+        }
+
+        if (data.serviceSummary) {
+          renderScheduleLive(data.serviceSummary);
         }
 
         if (Array.isArray(data.revenuePeriods)) {
@@ -762,21 +880,7 @@ var totalBreakdownOrders = breakdownEntries.reduce(function(sum, entry) {
           });
         }
 
-        var tbody = document.getElementById('recentOrdersTbody');
-        if (tbody && Array.isArray(data.recentOrders)) {
-          tbody.innerHTML = data.recentOrders.map(function(o) {
-            var st = String(o.status || 'pending').toLowerCase();
-            var cust = String(o.customerName || 'Guest');
-            var dt = o.createdAt ? new Date(o.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
-            return '<tr>' +
-              '<td><a href="/admin/orders/' + encodeURIComponent(o.id) + '" class="admin-order-link">#' + escapeHtml(o.orderNumber || o.id) + '</a></td>' +
-              '<td><div class="admin-customer-cell"><div class="admin-customer-avatar" aria-hidden="true">' + escapeHtml(cust.charAt(0).toUpperCase() || 'G') + '</div><span>' + escapeHtml(cust) + '</span></div></td>' +
-              '<td><span class="admin-amount">' + escapeHtml(fmtRp(o.total || 0)) + '</span></td>' +
-              '<td><span class="admin-badge admin-badge-' + escapeHtml(st) + '">' + escapeHtml(st.replace(/_/g, ' ')) + '</span></td>' +
-              '<td><span class="admin-date">' + escapeHtml(dt) + '</span></td>' +
-            '</tr>';
-          }).join('');
-        }
+        renderRecentOrdersLive(data.recentOrders);
       })
       .catch(function() {});
   }

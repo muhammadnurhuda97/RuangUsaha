@@ -1417,6 +1417,11 @@ html[data-admin-theme="dark"] .status-shipped {
   border: 1px dashed var(--adm-border-strong);
 }
 
+.admin-empty-state[hidden],
+.admin-schedule-item[hidden] {
+  display: none !important;
+}
+
 .admin-empty-state h4 {
   font-size: 0.9375rem;
   font-weight: 600;

@@ -7,6 +7,7 @@ import { SessionService } from '../services/session.service';
 import { SettingsService } from '../services/settings.service';
 import { ServiceOrderService } from '../services/service-order.service';
 import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
+import { RealtimeEventsService } from '../services/realtime-events.service';
 import { getAuthFromRequest } from '../common/auth.helper';
 import { i18nContext } from '../common/view.helper';
 
@@ -20,6 +21,7 @@ export class DashboardController {
     @Optional() private readonly settingsService?: SettingsService,
     @Optional() private readonly serviceOrderService?: ServiceOrderService,
     @Optional() private readonly waGatewayService?: WhatsappGatewayService,
+    @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {}
 
   private async guard(req: FastifyRequest, res: FastifyReply) {
@@ -230,6 +232,14 @@ export class DashboardController {
     }
 
     await this.serviceOrderService!.updateStatus(id, 'cancelled');
+
+    this.realtimeEvents?.emit({
+      type: 'service:cancelled',
+      title: `Booking Dibatalkan #${service.invoiceNumber}`,
+      body: `${service.customerName} membatalkan jadwal servis`,
+      url: `/admin/services/${service.id}/edit`,
+      meta: { serviceId: service.id, invoiceNumber: service.invoiceNumber },
+    });
 
     if (this.waGatewayService && typeof this.waGatewayService.notifyServiceCancelled === 'function') {
       const storeName = (await this.settingsService?.get?.('store_name')) || 'RuangUsaha';
