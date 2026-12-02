@@ -68,10 +68,18 @@ var openReviewTab = hasReviewSaved || !!hasReviewErr;
           <% if (product.category) { %>
           <span class="sf-pd-cat-label"><%= product.category %></span>
           <% } %>
-          <% if (product.condition === 'used') { %>
-          <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:12px;font-weight:700;">Kondisi: Bekas</span>
-          <% } else { %>
-          <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;font-size:12px;font-weight:700;">Kondisi: Baru</span>
+          <%
+            var condBadgeMap = {
+              new: { label: 'Kondisi: Baru', style: 'background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;' },
+              used_like_new: { label: 'Kondisi: Bekas Seperti Baru', style: 'background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;' },
+              used_good: { label: 'Kondisi: Bekas Baik', style: 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;' },
+              used_fair: { label: 'Kondisi: Bekas Cukup Baik', style: 'background:#fff7ed;color:#9a3412;border:1px solid #fdba74;' },
+              used: { label: 'Kondisi: Bekas', style: 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;' },
+            };
+            var condBadge = product.condition ? condBadgeMap[product.condition] : null;
+          %>
+          <% if (condBadge) { %>
+          <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;<%= condBadge.style %>font-size:12px;font-weight:700;"><%= condBadge.label %></span>
           <% } %>
           <% if (product.isBestseller) { %>
           <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 6px rgba(217,119,6,0.22);">★ Bestseller</span>
@@ -137,7 +145,9 @@ var openReviewTab = hasReviewSaved || !!hasReviewErr;
           <span id="priceDisplay" itemprop="price" content="<%= shownPrice %>" style="<%= isFlashActive ? 'color:#dc2626;' : '' %>"><%= formatRp(shownPrice) %></span>
           <span id="originalPriceDisplay" style="font-size:16px;font-weight:400;color:var(--color-text-muted);text-decoration:line-through;margin-left:8px;<%= showStrikePrice ? '' : 'display:none;' %>"><%= formatRp(initOrigPrice) %></span>
           <meta itemprop="priceCurrency" content="IDR">
-          <link itemprop="itemCondition" href="<%= product.condition === 'used' ? 'https://schema.org/UsedCondition' : 'https://schema.org/NewCondition' %>">
+          <% if (product.condition) { %>
+          <link itemprop="itemCondition" href="<%= product.condition === 'new' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition' %>">
+          <% } %>
         </div>
 
         <% if (product.customShippingEnabled) { %>

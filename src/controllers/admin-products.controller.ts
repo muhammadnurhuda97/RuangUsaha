@@ -5,7 +5,7 @@ import { ProductService } from '../services/product.service';
 import { UploadService } from '../services/upload.service';
 import { SettingsService } from '../services/settings.service';
 import { requireAdmin } from '../common/auth.helper';
-import { buildProductTemplateWorkbook, parseProductXlsxBuffer } from '../common/product-xlsx.helper';
+import { buildProductTemplateWorkbook, normalizeProductCondition, parseProductXlsxBuffer } from '../common/product-xlsx.helper';
 
 @Controller('/admin/products')
 export class AdminProductsController {
@@ -185,6 +185,7 @@ export class AdminProductsController {
         slug,
         sku: row.sku,
         category: row.category,
+        condition: row.condition,
         rack: row.rack,
         description: row.description,
         price: row.price,
@@ -301,7 +302,7 @@ export class AdminProductsController {
       metaDescription: fields.metaDescription || null,
       ogImage: ogImageUrl,
       allowDp: fields.allowDp === '1',
-      condition: fields.condition === 'used' ? 'used' : 'new',
+      condition: normalizeProductCondition(fields.condition),
       isBestseller: fields.isBestseller === '1',
       customShippingEnabled: fields.customShippingEnabled === '1',
       customShippingPrice: Math.max(0, parseInt(fields.customShippingPrice || '0', 10) || 0),
@@ -388,7 +389,7 @@ export class AdminProductsController {
       metaTitle: fields.metaTitle || null,
       metaDescription: fields.metaDescription || null,
       allowDp: fields.allowDp === '1',
-      condition: fields.condition === 'used' ? 'used' : 'new',
+      condition: normalizeProductCondition(fields.condition),
       isBestseller: fields.isBestseller === '1',
       customShippingEnabled: fields.customShippingEnabled === '1',
       customShippingPrice: Math.max(0, parseInt(fields.customShippingPrice || '0', 10) || 0),

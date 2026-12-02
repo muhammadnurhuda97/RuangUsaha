@@ -5,10 +5,29 @@ function createWorkbook(): ExcelJS.Workbook {
   return new Ctor();
 }
 
+export type ProductCondition = 'new' | 'used_like_new' | 'used_good' | 'used_fair';
+
+export function normalizeProductCondition(raw: unknown): ProductCondition | null {
+  const val = String(raw ?? '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+  if (!val || val === 'none' || val === 'tidak ada' || val === 'kosong') return null;
+  if (val === 'new' || val === 'baru') return 'new';
+  if (val === 'used like new' || val === 'bekas seperti baru' || val === 'seperti baru' || val === 'like new') {
+    return 'used_like_new';
+  }
+  if (val === 'used good' || val === 'bekas baik' || val === 'used' || val === 'bekas') {
+    return 'used_good';
+  }
+  if (val === 'used fair' || val === 'bekas cukup baik' || val === 'cukup baik') {
+    return 'used_fair';
+  }
+  return null;
+}
+
 export interface ParsedProductRow {
   name: string;
   sku: string | null;
   category: string | null;
+  condition: ProductCondition | null;
   rack: string | null;
   price: number;
   wholesalePrice: number | null;
@@ -34,6 +53,7 @@ export async function buildProductTemplateWorkbook(): Promise<Buffer> {
     { header: 'Nama Produk*', key: 'name', width: 32 },
     { header: 'Kode Barang / SKU', key: 'sku', width: 18 },
     { header: 'Kategori', key: 'category', width: 20 },
+    { header: 'Kondisi', key: 'condition', width: 22 },
     { header: 'Rak / Lokasi', key: 'rack', width: 16 },
     { header: 'Harga (IDR)*', key: 'price', width: 16 },
     { header: 'Harga Grosir (IDR)', key: 'wholesalePrice', width: 20 },
@@ -59,6 +79,7 @@ export async function buildProductTemplateWorkbook(): Promise<Buffer> {
     name: 'Keyboard Ringkas 65%',
     sku: 'ELK-001',
     category: 'Elektronik',
+    condition: 'Baru',
     rack: 'Rak A-01',
     price: 890000,
     wholesalePrice: 790000,
@@ -74,6 +95,7 @@ export async function buildProductTemplateWorkbook(): Promise<Buffer> {
     name: 'Kabel USB-C Braided 1.5m',
     sku: 'AKS-012',
     category: 'Aksesoris',
+    condition: 'Bekas Seperti Baru',
     rack: 'Rak B-04',
     price: 95000,
     wholesalePrice: 75000,
@@ -94,6 +116,7 @@ export async function buildProductTemplateWorkbook(): Promise<Buffer> {
   guide.addRow({ col: 'Nama Produk*', note: 'Wajib diisi. Nama produk yang tampil di toko.' });
   guide.addRow({ col: 'Kode Barang / SKU', note: 'Opsional. Kode internal barang/SKU.' });
   guide.addRow({ col: 'Kategori', note: 'Opsional. Kategori baru otomatis ditambahkan ke daftar kategori admin.' });
+  guide.addRow({ col: 'Kondisi', note: 'Opsional. Kosongkan jika tidak perlu, atau isi: Baru, Bekas Seperti Baru, Bekas Baik, atau Bekas Cukup Baik.' });
   guide.addRow({ col: 'Rak / Lokasi', note: 'Opsional. Lokasi penyimpanan di gudang/toko.' });
   guide.addRow({ col: 'Harga (IDR)*', note: 'Wajib diisi angka bulat tanpa titik/Rp (contoh: 150000).' });
   guide.addRow({ col: 'Harga Grosir (IDR)', note: 'Opsional. Harga khusus untuk akun Grosir (contoh: 125000).' });
@@ -151,6 +174,7 @@ export async function parseProductXlsxBuffer(
     if (h.includes('nama produk') || h === 'name') colMap.name = colNumber;
     else if (h.includes('sku') || h.includes('kode barang')) colMap.sku = colNumber;
     else if (h.includes('kategori') || h === 'category') colMap.category = colNumber;
+    else if (h.includes('kondisi') || h === 'condition') colMap.condition = colNumber;
     else if (h.includes('rak') || h === 'rack') colMap.rack = colNumber;
     else if (h.includes('harga grosir') || h === 'wholesale_price' || h === 'wholesaleprice') colMap.wholesalePrice = colNumber;
     else if ((h.includes('min') && h.includes('grosir')) || h === 'wholesale_min_qty' || h === 'wholesaleminqty') colMap.wholesaleMinQty = colNumber;
@@ -179,6 +203,7 @@ export async function parseProductXlsxBuffer(
     const priceRaw = cellToString(row.getCell(colMap.price).value);
     const sku = colMap.sku ? cellToString(row.getCell(colMap.sku).value) : '';
     const category = colMap.category ? cellToString(row.getCell(colMap.category).value) : '';
+    const conditionRaw = colMap.condition ? cellToString(row.getCell(colMap.condition).value) : '';
     const rack = colMap.rack ? cellToString(row.getCell(colMap.rack).value) : '';
     const wholesalePriceRaw = colMap.wholesalePrice ? cellToString(row.getCell(colMap.wholesalePrice).value) : '';
     const wholesaleMinQtyRaw = colMap.wholesaleMinQty ? cellToString(row.getCell(colMap.wholesaleMinQty).value) : '';
@@ -214,6 +239,7 @@ export async function parseProductXlsxBuffer(
       name,
       sku: sku || null,
       category: category || null,
+      condition: normalizeProductCondition(conditionRaw),
       rack: rack || null,
       price,
       wholesalePrice,

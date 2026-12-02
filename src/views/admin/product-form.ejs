@@ -4,7 +4,7 @@ function formatRp(amount) {
   return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
 }
 var isEdit = typeof product !== 'undefined' && product && product.id;
-var p = isEdit ? product : { name: '', slug: '', sku: '', category: '', rack: '', description: '', price: '', wholesalePrice: '', wholesaleMinQty: '', weight: '', stock: '', minOrder: 1, metaTitle: '', metaDescription: '', allowDp: false, condition: 'new', isBestseller: false, customShippingEnabled: false, customShippingPrice: 0, isActive: true, images: [], variants: [] };
+var p = isEdit ? product : { name: '', slug: '', sku: '', category: '', rack: '', description: '', price: '', wholesalePrice: '', wholesaleMinQty: '', weight: '', stock: '', minOrder: 1, metaTitle: '', metaDescription: '', allowDp: false, condition: '', isBestseller: false, customShippingEnabled: false, customShippingPrice: 0, isActive: true, images: [], variants: [] };
 var formAction = isEdit ? '/admin/products/' + p.id : '/admin/products';
 var images = p.images || [];
 var variants = p.variants || [];
@@ -309,23 +309,36 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
                 <p class="form-hint" style="margin-top:var(--space-2);">Jika aktif, produk menampilkan badge ★ Bestseller di etalase &amp; halaman detail serta diprioritaskan di urutan atas katalog.</p>
               </div>
               <div style="margin-top:var(--space-4);padding-top:var(--space-4);border-top:1px solid var(--adm-border);">
-                <label class="form-label" style="display:block;margin-bottom:8px;">Kondisi Produk</label>
+                <label class="form-label" style="display:block;margin-bottom:8px;">Kondisi Produk <span style="font-weight:400;color:var(--adm-ink-3);">(Opsional)</span></label>
+                <% var condVal = p.condition || ''; %>
                 <div class="condition-toggle-group" role="radiogroup" aria-label="Kondisi Produk">
+                  <label class="condition-toggle-option condition-toggle-option--full">
+                    <input type="radio" name="condition" value="" <%= !condVal ? 'checked' : '' %>>
+                    <span>Tidak Ditampilkan</span>
+                  </label>
                   <label class="condition-toggle-option">
-                    <input type="radio" name="condition" value="new" <%= (p.condition || 'new') !== 'used' ? 'checked' : '' %>>
+                    <input type="radio" name="condition" value="new" <%= condVal === 'new' ? 'checked' : '' %>>
                     <span>Baru</span>
                   </label>
                   <label class="condition-toggle-option">
-                    <input type="radio" name="condition" value="used" <%= p.condition === 'used' ? 'checked' : '' %>>
-                    <span>Bekas</span>
+                    <input type="radio" name="condition" value="used_like_new" <%= condVal === 'used_like_new' ? 'checked' : '' %>>
+                    <span>Bekas Seperti Baru</span>
+                  </label>
+                  <label class="condition-toggle-option">
+                    <input type="radio" name="condition" value="used_good" <%= (condVal === 'used_good' || condVal === 'used') ? 'checked' : '' %>>
+                    <span>Bekas Baik</span>
+                  </label>
+                  <label class="condition-toggle-option">
+                    <input type="radio" name="condition" value="used_fair" <%= condVal === 'used_fair' ? 'checked' : '' %>>
+                    <span>Bekas Cukup Baik</span>
                   </label>
                 </div>
                 <style>
                   .condition-toggle-group {
                     display: grid;
                     grid-template-columns: repeat(2, minmax(0, 1fr));
-                    gap: 8px;
-                    padding: 4px;
+                    gap: 6px;
+                    padding: 6px;
                     border-radius: 10px;
                     background: var(--adm-surface-2, #f1f5f9);
                     border: 1px solid var(--adm-border, #e2e8f0);
@@ -336,6 +349,9 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
                     cursor: pointer;
                     margin: 0;
                   }
+                  .condition-toggle-option--full {
+                    grid-column: 1 / -1;
+                  }
                   .condition-toggle-option input {
                     position: absolute;
                     opacity: 0;
@@ -345,10 +361,13 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
                     display: flex;
                     align-items: center;
                     justify-content: center;
+                    text-align: center;
                     min-height: 36px;
+                    padding: 4px 8px;
                     border-radius: 7px;
-                    font-size: 13px;
+                    font-size: 12.5px;
                     font-weight: 600;
+                    line-height: 1.25;
                     color: var(--adm-ink-2, #475569);
                     transition: all 0.15s ease;
                   }
@@ -358,7 +377,7 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
                     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
                   }
                 </style>
-                <p class="form-hint" style="margin-top:var(--space-2);">Pilih apakah produk ini kondisi Baru atau Bekas untuk ditampilkan di halaman detail produk.</p>
+                <p class="form-hint" style="margin-top:var(--space-2);">Opsional. Pilih kondisi produk jika ingin ditampilkan pada halaman detail produk.</p>
               </div>
             </div>
           </div>
