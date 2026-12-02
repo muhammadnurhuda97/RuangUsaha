@@ -104,6 +104,20 @@ async function bootstrap() {
       return;
     }
 
+    if (url === '/sw.js' || url.startsWith('/sw.js?')) {
+      const distSw = join(__dirname, 'public', 'sw.js');
+      const srcSw = join(process.cwd(), 'src', 'public', 'sw.js');
+      const swPath = existsSync(distSw) ? distSw : srcSw;
+      if (existsSync(swPath)) {
+        return reply
+          .header('Content-Type', 'application/javascript; charset=utf-8')
+          .header('Cache-Control', 'no-cache, no-store, must-revalidate')
+          .header('Service-Worker-Allowed', '/')
+          .send(readFileSync(swPath));
+      }
+      return reply.status(404).send('Service worker not found');
+    }
+
     if (url === '/favicon.ico') {
       const rawPath = cachedStoreFavicon || cachedStoreLogo || (await settingsService.get('store_favicon')) || (await settingsService.get('store_logo')) || '';
       if (rawPath && rawPath.startsWith('/uploads/') && !rawPath.endsWith('.bin')) {

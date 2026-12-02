@@ -3,6 +3,9 @@
   var GEO_ACTED_KEY = 'ruangusaha_geo_acted';
   var geoInFlight = false;
   var notifInFlight = false;
+  var swRegPromise = null;
+  var pushSubscribed = false;
+  var pushSubscribing = false;
 
   function hasNotificationApi() {
     return typeof window !== 'undefined' && 'Notification' in window;
@@ -10,6 +13,90 @@
 
   function hasGeolocationApi() {
     return typeof navigator !== 'undefined' && 'geolocation' in navigator;
+  }
+
+  function getCsrfCookie() {
+    try {
+      var m = document.cookie.match(/(?:^|;\s*)_csrf=([^;]+)/);
+      return m ? decodeURIComponent(m[1]) : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function urlBase64ToUint8Array(base64String) {
+    var padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    var rawData = window.atob(base64);
+    var outputArray = new Uint8Array(rawData.length);
+    for (var i = 0; i < rawData.length; i++) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  function ensureServiceWorkerRegistered() {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return Promise.resolve(null);
+    }
+    if (!swRegPromise) {
+      swRegPromise = navigator.serviceWorker
+        .register('/sw.js', { scope: '/' })
+        .catch(function () {
+          return null;
+        });
+    }
+    return swRegPromise;
+  }
+
+  function subscribeAdminWebPush() {
+    var path = window.location.pathname || '';
+    if (path.indexOf('/admin') !== 0) return;
+    if (!hasNotificationApi() || Notification.permission !== 'granted') return;
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (pushSubscribing) return;
+
+    pushSubscribing = true;
+    ensureServiceWorkerRegistered()
+      .then(function () {
+        return navigator.serviceWorker.ready;
+      })
+      .then(function (reg) {
+        if (!reg || !reg.pushManager) return null;
+        return fetch('/admin/push/vapid-public-key', { credentials: 'same-origin' })
+          .then(function (r) {
+            return r.ok ? r.json() : null;
+          })
+          .then(function (data) {
+            if (!data || !data.publicKey) return null;
+            return reg.pushManager.getSubscription().then(function (existing) {
+              if (existing) return existing;
+              return reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(data.publicKey),
+              });
+            });
+          });
+      })
+      .then(function (subscription) {
+        if (!subscription) return;
+        var payload = typeof subscription.toJSON === 'function' ? subscription.toJSON() : subscription;
+        payload._csrf = getCsrfCookie();
+        return fetch('/admin/push/subscribe', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }).then(function (res) {
+          if (res && res.ok) {
+            pushSubscribed = true;
+          }
+        });
+      })
+      .catch(function () {})
+      .finally(function () {
+        pushSubscribing = false;
+      });
   }
 
   function saveCoords(pos) {
@@ -114,6 +201,9 @@
     if (!hasNotificationApi()) return;
     if (Notification.permission !== 'default') {
       updateBellState();
+      if (Notification.permission === 'granted') {
+        subscribeAdminWebPush();
+      }
       return;
     }
     if (notifInFlight || geoInFlight) return;
@@ -122,9 +212,12 @@
       var res = Notification.requestPermission();
       if (res && typeof res.then === 'function') {
         res
-          .then(function () {
+          .then(function (perm) {
             notifInFlight = false;
             updateBellState();
+            if (perm === 'granted' || Notification.permission === 'granted') {
+              subscribeAdminWebPush();
+            }
           })
           .catch(function () {
             notifInFlight = false;
@@ -226,13 +319,46 @@
 
   function showBrowserNotification(ev) {
     if (!hasNotificationApi() || Notification.permission !== 'granted') return;
+    if (pushSubscribed) return;
+
+    var title = ev.title || 'RuangUsaha';
+    var icon = window.__STORE_FAVICON__ || '/favicon.ico';
+    var options = {
+      body: ev.body || '',
+      icon: icon,
+      badge: icon,
+      tag: ev.id || 'ruangusaha-notif',
+      renotify: true,
+      vibrate: [200, 100, 200],
+      data: { url: ev.url || '/admin' },
+    };
+
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      ensureServiceWorkerRegistered()
+        .then(function () {
+          return navigator.serviceWorker.ready;
+        })
+        .then(function (reg) {
+          if (reg && typeof reg.showNotification === 'function') {
+            return reg.showNotification(title, options);
+          }
+          throw new Error('No SW showNotification');
+        })
+        .catch(function () {
+          try {
+            var notif = new Notification(title, options);
+            notif.onclick = function () {
+              try { window.focus(); } catch (e) {}
+              if (ev.url) window.location.href = ev.url;
+              notif.close();
+            };
+          } catch (err) {}
+        });
+      return;
+    }
+
     try {
-      var icon = window.__STORE_FAVICON__ || '/favicon.ico';
-      var notif = new Notification(ev.title || 'RuangUsaha', {
-        body: ev.body || '',
-        icon: icon,
-        tag: ev.id || undefined,
-      });
+      var notif = new Notification(title, options);
       notif.onclick = function () {
         try { window.focus(); } catch (e) {}
         if (ev.url) window.location.href = ev.url;
@@ -285,11 +411,14 @@
   };
 
   document.addEventListener('DOMContentLoaded', function () {
+    ensureServiceWorkerRegistered();
     updateBellState();
+    subscribeAdminWebPush();
     var bell = document.getElementById('adminNotifBtn');
     if (bell) {
       bell.addEventListener('click', function () {
         requestNativePermissionsSequentially();
+        subscribeAdminWebPush();
       });
     }
     requestNativePermissionsSequentially();

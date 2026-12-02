@@ -40,6 +40,7 @@ import { FlashSaleService } from './services/flash-sale.service';
 import { InvoicePdfService } from './services/invoice-pdf.service';
 import { WhatsappGatewayService } from './services/whatsapp-gateway.service';
 import { RealtimeEventsService } from './services/realtime-events.service';
+import { WebPushService } from './services/web-push.service';
 
 @Module({
   controllers: [
@@ -78,6 +79,7 @@ import { RealtimeEventsService } from './services/realtime-events.service';
     InvoicePdfService,
     WhatsappGatewayService,
     RealtimeEventsService,
+    WebPushService,
     RevenueService,
     SessionService,
     UploadService,

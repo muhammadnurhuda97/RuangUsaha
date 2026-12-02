@@ -40,7 +40,8 @@
     "pg": "^8.12.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "uuid": "^10.0.0"
+    "uuid": "^10.0.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
@@ -53,6 +54,7 @@
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.11.6",
     "@types/uuid": "^10.0.0",
+    "@types/web-push": "^3.6.4",
     "@vitest/coverage-v8": "^4.1.7",
     "drizzle-kit": "^0.24.0",
     "typescript": "^5.5.0",

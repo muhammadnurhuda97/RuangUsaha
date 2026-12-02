@@ -1,4 +1,4 @@
-import { Controller, Get, Optional, Req, Res } from '@nestjs/common';
+import { Controller, Get, Optional, Post, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthService } from '../services/auth.service';
 import { OrderService } from '../services/order.service';
@@ -6,6 +6,7 @@ import { RevenueService } from '../services/revenue.service';
 import { ServiceOrderService } from '../services/service-order.service';
 import { ProductService } from '../services/product.service';
 import { RealtimeEventsService } from '../services/realtime-events.service';
+import { WebPushService } from '../services/web-push.service';
 import { getAuthFromRequest, requireAdmin } from '../common/auth.helper';
 
 @Controller('/admin')
@@ -17,6 +18,7 @@ export class AdminController {
     @Optional() private readonly serviceOrderService?: ServiceOrderService,
     @Optional() private readonly productService?: ProductService,
     @Optional() private readonly realtimeEvents?: RealtimeEventsService,
+    @Optional() private readonly webPushService?: WebPushService,
   ) {}
 
   @Get()
@@ -277,6 +279,32 @@ export class AdminController {
         createdAt: o.createdAt,
       })),
     });
+  }
+
+  @Get('/push/vapid-public-key')
+  async getPushVapidPublicKey(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    const auth = getAuthFromRequest(req, this.authService);
+    if (!auth) return res.status(401).send({ error: 'Unauthorized' });
+    if (auth.role !== 'seller') return res.status(403).send({ error: 'Forbidden' });
+    if (!this.webPushService) return res.status(503).send({ error: 'Web Push unavailable' });
+
+    const publicKey = await this.webPushService.getPublicKey();
+    return res.send({ publicKey });
+  }
+
+  @Post('/push/subscribe')
+  async subscribeWebPush(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    const auth = getAuthFromRequest(req, this.authService);
+    if (!auth) return res.status(401).send({ error: 'Unauthorized' });
+    if (auth.role !== 'seller') return res.status(403).send({ error: 'Forbidden' });
+    if (!this.webPushService) return res.status(503).send({ error: 'Web Push unavailable' });
+
+    const body = (req.body || {}) as Record<string, any>;
+    const ok = await this.webPushService.saveSubscription(body, auth.sub);
+    if (!ok) {
+      return res.status(400).send({ error: 'Invalid push subscription payload' });
+    }
+    return res.send({ ok: true });
   }
 
   @Get('/events/stream')
