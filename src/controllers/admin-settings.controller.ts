@@ -2,11 +2,11 @@ import { Controller, Get, Post, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthService } from '../services/auth.service';
 import { SettingsService } from '../services/settings.service';
-import { UploadService } from '../services/upload.service';
+import { UploadService, buildIcoFromPng } from '../services/upload.service';
 import { requireAdmin } from '../common/auth.helper';
 
 const SETTING_KEYS = [
-  'store_name', 'store_email', 'store_phone', 'store_address', 'store_maps_url', 'store_lat', 'store_lng', 'store_open_time', 'store_close_time', 'invoice_prefix', 'default_language',
+  'store_name', 'store_email', 'store_phone', 'store_address', 'store_maps_url', 'store_lat', 'store_lng', 'store_open_time', 'store_close_time', 'store_logo', 'store_favicon', 'invoice_prefix', 'default_language',
   'xendit_secret_key', 'rajaongkir_api_key', 'origin_city', 'origin_city_label',
   'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_from_address', 'smtp_enabled',
   'xendit_enabled', 'manual_transfer_enabled', 'cash_enabled', 'auto_expire_hours', 'tax_enabled',
@@ -143,6 +143,7 @@ export class AdminSettingsController {
     const parts = (req as any).parts();
     const fields: Record<string, any> = {};
     let logoUrl: string | null = null;
+    let faviconUrl: string | null = null;
     let homeBannerUrl: string | null = null;
     let homeMainImageUrl: string | null = null;
     let aboutHeroUrl: string | null = null;
@@ -163,6 +164,13 @@ export class AdminSettingsController {
         const buffer = await part.toBuffer();
         if (buffer && buffer.length > 0) {
           logoUrl = await this.uploadService.uploadBuffer(buffer, 'logos', part.mimetype || 'image/png');
+          const icoBuf = buildIcoFromPng(buffer);
+          if (icoBuf) {
+            faviconUrl = await this.uploadService.uploadBuffer(icoBuf, 'logos', 'image/x-icon');
+          }
+          if (!faviconUrl && logoUrl) {
+            faviconUrl = logoUrl;
+          }
         }
       } else if (part.type === 'file' && part.fieldname === 'homeBanner') {
         const buffer = await part.toBuffer();
@@ -259,7 +267,13 @@ export class AdminSettingsController {
     const courierArr = fields['couriers[]'] || [];
     pairs.enabled_couriers = Array.isArray(courierArr) ? courierArr.join(',') : '';
 
-    if (logoUrl) pairs.store_logo = logoUrl;
+    if (logoUrl) {
+      pairs.store_logo = logoUrl;
+      if (faviconUrl) pairs.store_favicon = faviconUrl;
+    } else if (fields.removeStoreLogo === '1') {
+      pairs.store_logo = '';
+      pairs.store_favicon = '';
+    }
     if (homeBannerUrl) {
       pairs.home_banner_image = homeBannerUrl;
     } else if (fields.removeHomeBanner === '1') {

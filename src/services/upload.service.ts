@@ -196,8 +196,42 @@ export class UploadService {
       case 'image/png': return '.png';
       case 'image/webp': return '.webp';
       case 'image/gif': return '.gif';
+      case 'image/svg+xml': return '.svg';
+      case 'image/x-icon':
+      case 'image/vnd.microsoft.icon':
+        return '.ico';
       case 'application/pdf': return '.pdf';
       default: return '.bin';
     }
   }
+}
+
+/**
+ * Wrap a valid PNG buffer into a standard single-entry ICO container
+ * (6-byte ICONDIR + 16-byte ICONDIRENTRY + PNG payload).
+ */
+export function buildIcoFromPng(pngBuffer: Buffer): Buffer | null {
+  if (!pngBuffer || pngBuffer.length < 24) return null;
+  const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (!pngBuffer.subarray(0, 8).equals(pngSig)) return null;
+
+  const width = pngBuffer.readUInt32BE(16);
+  const height = pngBuffer.readUInt32BE(20);
+  const icoW = width >= 256 || width <= 0 ? 0 : width;
+  const icoH = height >= 256 || height <= 0 ? 0 : height;
+
+  const header = Buffer.alloc(22);
+  header.writeUInt16LE(0, 0); // Reserved
+  header.writeUInt16LE(1, 2); // Type: 1 = ICO
+  header.writeUInt16LE(1, 4); // Image count: 1
+  header.writeUInt8(icoW, 6);
+  header.writeUInt8(icoH, 7);
+  header.writeUInt8(0, 8); // Color palette
+  header.writeUInt8(0, 9); // Reserved
+  header.writeUInt16LE(1, 10); // Color planes
+  header.writeUInt16LE(32, 12); // Bits per pixel
+  header.writeUInt32LE(pngBuffer.length, 14); // Image data size
+  header.writeUInt32LE(22, 18); // Offset to image data
+
+  return Buffer.concat([header, pngBuffer]);
 }

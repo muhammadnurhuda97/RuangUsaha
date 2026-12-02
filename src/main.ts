@@ -9,7 +9,7 @@ import fastifyFormbody from '@fastify/formbody';
 import fastifyMultipart from '@fastify/multipart';
 import * as ejs from 'ejs';
 import { join } from 'path';
-import { existsSync, mkdirSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync } from 'fs';
 import { AppModule } from './app.module';
 import { AuthService } from './services/auth.service';
 import { SettingsService } from './services/settings.service';
@@ -88,6 +88,8 @@ async function bootstrap() {
   let cachedStoreName: string | null = null;
   let cachedStoreAddress = '';
   let cachedStoreMapsUrl = '';
+  let cachedStoreLogo = '';
+  let cachedStoreFavicon = '';
   let storeNameFetchedAt = 0;
   const SETTINGS_TTL = 5_000; // re-fetch at most every 5s (fast enough for post-save UX)
   const authService = app.get(AuthService);
@@ -178,12 +180,14 @@ async function bootstrap() {
       (request as any).csrfToken = csrfToken;
     }
 
-    // Fetch store name, address, and Google Maps link (cached, TTL 5s).
+    // Fetch store name, address, Google Maps link, logo, and favicon (cached, TTL 5s).
     if (cachedStoreName === null || nowMs - storeNameFetchedAt > SETTINGS_TTL) {
-      const storeMeta = await settingsService.getMany(['store_name', 'store_address', 'store_maps_url']);
+      const storeMeta = await settingsService.getMany(['store_name', 'store_address', 'store_maps_url', 'store_logo', 'store_favicon']);
       cachedStoreName = storeMeta.store_name || 'RuangUsaha';
       cachedStoreAddress = storeMeta.store_address || '';
       cachedStoreMapsUrl = storeMeta.store_maps_url || '';
+      cachedStoreLogo = storeMeta.store_logo || '';
+      cachedStoreFavicon = storeMeta.store_favicon || '';
       storeNameFetchedAt = nowMs;
     }
     (request as any).storeName = cachedStoreName;
@@ -199,6 +203,8 @@ async function bootstrap() {
           storeName: cachedStoreName,
           storeAddress: cachedStoreAddress,
           storeMapsUrl: cachedStoreMapsUrl,
+          storeLogo: cachedStoreLogo,
+          storeFavicon: cachedStoreFavicon || cachedStoreLogo,
           csrfToken: (request as any).csrfToken || '',
           currentLang: (request as any).lang || 'en',
           currentCurrency: (request as any).currency || 'IDR',
@@ -249,6 +255,31 @@ async function bootstrap() {
       }
       return reply.status(403).send('Invalid or missing CSRF token. Please go back and try again.');
     }
+  });
+
+  // Serve dynamic /favicon.ico from store_favicon or store_logo
+  fastify.get('/favicon.ico', async (_request: any, reply: any) => {
+    const rawPath = cachedStoreFavicon || cachedStoreLogo || (await settingsService.get('store_favicon')) || (await settingsService.get('store_logo')) || '';
+    if (rawPath && rawPath.startsWith('/uploads/') && !rawPath.endsWith('.bin')) {
+      const absPath = join(process.cwd(), rawPath.replace(/^\/+/, ''));
+      if (existsSync(absPath)) {
+        const lower = absPath.toLowerCase();
+        const mime = lower.endsWith('.ico')
+          ? 'image/x-icon'
+          : lower.endsWith('.png')
+            ? 'image/png'
+            : lower.endsWith('.webp')
+              ? 'image/webp'
+              : lower.endsWith('.svg')
+                ? 'image/svg+xml'
+                : 'image/jpeg';
+        return reply
+          .header('Content-Type', mime)
+          .header('Cache-Control', 'public, max-age=300')
+          .send(readFileSync(absPath));
+      }
+    }
+    return reply.status(204).send();
   });
 
   // 404 + error handling via Nest exception filter (avoids Fastify

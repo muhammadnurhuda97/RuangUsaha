@@ -7,13 +7,18 @@
   const locale = typeof currentLang !== 'undefined' ? currentLang : 'en';
   const currCode = typeof currency !== 'undefined' ? currency : 'IDR';
   const brandName = typeof storeName !== 'undefined' && storeName ? storeName : 'RuangUsaha';
-  const brandInitial = (brandName.trim()[0] || 'O').toUpperCase();
+  const brandInitial = (brandName.trim()[0] || 'R').toUpperCase();
+  const brandLogo = (typeof storeLogo !== 'undefined' && storeLogo && !String(storeLogo).endsWith('.bin')) ? String(storeLogo) : '';
 %>
 
 <header class="header-ghost" id="mainHeader">
   <div class="container">
     <a href="/" class="header-logo" aria-label="<%= brandName %> Home" title="<%= brandName %>">
+      <% if (brandLogo) { %>
+      <span class="header-logo-icon header-logo-icon--img"><img src="<%= brandLogo %>" alt="<%= brandName %>"></span>
+      <% } else { %>
       <span class="header-logo-icon"><%= brandInitial %></span>
+      <% } %>
       <span><%= brandName %></span>
     </a>
 

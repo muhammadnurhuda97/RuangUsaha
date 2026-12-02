@@ -4,7 +4,8 @@
   const avatarVal = typeof userAvatar !== 'undefined' ? userAvatar : '';
   const activePage = typeof dashboardPage !== 'undefined' ? dashboardPage : '';
   const brandName = typeof storeName !== 'undefined' && storeName ? storeName : 'RuangUsaha';
-  const brandInitial = (brandName.trim()[0] || 'O').toUpperCase();
+  const brandInitial = (brandName.trim()[0] || 'R').toUpperCase();
+  const brandLogo = (typeof storeLogo !== 'undefined' && storeLogo && !String(storeLogo).endsWith('.bin')) ? String(storeLogo) : '';
 %>
 <header class="admin-global-topbar">
   <div class="admin-global-topbar-left">
@@ -13,7 +14,11 @@
       <span>Menu</span>
     </button>
     <a href="/dashboard" class="admin-mobile-brand" title="<%= brandName %>">
+      <% if (brandLogo) { %>
+      <span class="admin-logo-icon admin-logo-icon-sm admin-logo-icon--img"><img src="<%= brandLogo %>" alt="<%= brandName %>"></span>
+      <% } else { %>
       <span class="admin-logo-icon admin-logo-icon-sm"><%= brandInitial %></span>
+      <% } %>
       <span><%= brandName %></span>
     </a>
   </div>
@@ -77,7 +82,11 @@
 <aside class="admin-sidebar dashboard-sidebar" id="customerSidebar" aria-label="Dashboard navigation">
   <div class="admin-sidebar-header">
     <a href="/dashboard" class="admin-sidebar-logo" title="<%= brandName %>">
+      <% if (brandLogo) { %>
+      <div class="admin-logo-icon admin-logo-icon--img"><img src="<%= brandLogo %>" alt="<%= brandName %>"></div>
+      <% } else { %>
       <div class="admin-logo-icon"><%= brandInitial %></div>
+      <% } %>
       <span class="admin-logo-text"><%= brandName %></span>
     </a>
     <button type="button" class="admin-sidebar-close" id="customerSidebarClose" aria-label="Tutup menu">

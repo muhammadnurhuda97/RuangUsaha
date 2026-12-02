@@ -40,7 +40,23 @@
 
   <meta property="og:site_name" content="<%= typeof storeName !== 'undefined' ? storeName : 'RuangUsaha' %>">
 
+  <%
+    const rawFavicon = (typeof storeFavicon !== 'undefined' && storeFavicon && !String(storeFavicon).endsWith('.bin'))
+      ? String(storeFavicon)
+      : ((typeof storeLogo !== 'undefined' && storeLogo && !String(storeLogo).endsWith('.bin')) ? String(storeLogo) : '');
+    const rawTouchLogo = (typeof storeLogo !== 'undefined' && storeLogo && !String(storeLogo).endsWith('.bin'))
+      ? String(storeLogo)
+      : rawFavicon;
+  %>
+  <% if (rawFavicon) { %>
+  <link rel="icon" href="<%= rawFavicon %>">
+  <link rel="shortcut icon" href="<%= rawFavicon %>">
+  <% if (rawTouchLogo) { %>
+  <link rel="apple-touch-icon" href="<%= rawTouchLogo %>">
+  <% } %>
+  <% } else { %>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
+  <% } %>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
