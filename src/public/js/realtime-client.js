@@ -1,6 +1,6 @@
 (function () {
-  var PERM_DISMISSED_KEY = 'ruangusaha_perm_dismissed';
   var COORDS_KEY = 'ruangusaha_user_coords';
+  var GEO_ACTED_KEY = 'ruangusaha_geo_acted';
 
   function hasNotificationApi() {
     return typeof window !== 'undefined' && 'Notification' in window;
@@ -13,6 +13,7 @@
   function saveCoords(pos) {
     if (!pos || !pos.coords) return;
     try {
+      localStorage.setItem(GEO_ACTED_KEY, '1');
       localStorage.setItem(
         COORDS_KEY,
         JSON.stringify({
@@ -25,14 +26,64 @@
     } catch (e) {}
   }
 
-  function requestLocationOnce() {
+  function markGeoActed() {
+    try {
+      localStorage.setItem(GEO_ACTED_KEY, '1');
+    } catch (e) {}
+  }
+
+  function triggerGeolocation() {
     if (!hasGeolocationApi()) return;
     try {
       navigator.geolocation.getCurrentPosition(
         saveCoords,
-        function () {},
+        function () {
+          markGeoActed();
+        },
         { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
       );
+    } catch (e) {}
+  }
+
+  function requestLocationIfPending() {
+    if (!hasGeolocationApi()) return;
+    if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+      try {
+        navigator.permissions
+          .query({ name: 'geolocation' })
+          .then(function (status) {
+            if (!status) return;
+            if (status.state === 'prompt') {
+              triggerGeolocation();
+            } else if (status.state === 'granted') {
+              var hasStored = false;
+              try { hasStored = Boolean(localStorage.getItem(COORDS_KEY)); } catch (e) {}
+              if (!hasStored) triggerGeolocation();
+            }
+          })
+          .catch(function () {});
+        return;
+      } catch (e) {}
+    }
+
+    var acted = false;
+    try { acted = localStorage.getItem(GEO_ACTED_KEY) === '1'; } catch (e) {}
+    if (!acted) triggerGeolocation();
+  }
+
+  function requestNotificationIfPending() {
+    if (!hasNotificationApi()) return;
+    if (Notification.permission !== 'default') {
+      updateBellState();
+      return;
+    }
+    try {
+      var res = Notification.requestPermission();
+      if (res && typeof res.then === 'function') {
+        res.then(function () {
+          updateBellState();
+        }).catch(function () {});
+      }
     } catch (e) {}
   }
 
@@ -53,128 +104,22 @@
     }
   }
 
-  function requestAllPermissions() {
-    requestLocationOnce();
-    if (hasNotificationApi() && Notification.permission === 'default') {
-      try {
-        var res = Notification.requestPermission();
-        if (res && typeof res.then === 'function') {
-          res.then(function () {
-            updateBellState();
-            removePermissionBar();
-          }).catch(function () {});
-        }
-      } catch (e) {}
-    } else {
-      removePermissionBar();
-    }
+  function requestNativePermissionsIfPending() {
+    requestLocationIfPending();
+    requestNotificationIfPending();
   }
 
-  function removePermissionBar() {
-    var bar = document.getElementById('ruPermPromptBar');
-    if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
-  }
-
-  function showPermissionBarIfNeeded() {
-    var path = window.location.pathname || '/';
-    var isEntryPage = path === '/' || path === '/admin' || path === '/admin/';
-    if (!isEntryPage) return;
-
-    var notifNeedsPrompt = hasNotificationApi() && Notification.permission === 'default';
-    var hasStoredCoords = false;
-    try {
-      hasStoredCoords = Boolean(localStorage.getItem(COORDS_KEY));
-    } catch (e) {}
-
-    // Always try silent/native request on entry page load if not dismissed
-    var dismissed = false;
-    try {
-      dismissed = sessionStorage.getItem(PERM_DISMISSED_KEY) === '1';
-    } catch (e) {}
-    if (dismissed) return;
-
-    if (!hasStoredCoords) {
-      requestLocationOnce();
+  function attachFirstGestureFallback() {
+    var handled = false;
+    function onFirstGesture() {
+      if (handled) return;
+      handled = true;
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+      requestNativePermissionsIfPending();
     }
-    if (notifNeedsPrompt) {
-      try {
-        var req = Notification.requestPermission();
-        if (req && typeof req.then === 'function') {
-          req.then(function () {
-            updateBellState();
-            if (!hasNotificationApi() || Notification.permission !== 'default') {
-              removePermissionBar();
-            }
-          }).catch(function () {});
-        }
-      } catch (e) {}
-    }
-
-    if (!notifNeedsPrompt && hasStoredCoords) return;
-
-    if (document.getElementById('ruPermPromptBar')) return;
-    var bar = document.createElement('div');
-    bar.id = 'ruPermPromptBar';
-    bar.setAttribute('role', 'dialog');
-    bar.setAttribute('aria-label', 'Izin Lokasi dan Notifikasi');
-    bar.style.cssText = [
-      'position:fixed',
-      'left:16px',
-      'right:16px',
-      'bottom:16px',
-      'max-width:440px',
-      'margin:0 auto',
-      'z-index:9990',
-      'background:#0f172a',
-      'color:#f8fafc',
-      'border:1px solid rgba(255,255,255,0.14)',
-      'border-radius:14px',
-      'padding:14px 16px',
-      'box-shadow:0 14px 34px rgba(15,23,42,0.32)',
-      'display:flex',
-      'align-items:center',
-      'justify-content:space-between',
-      'gap:12px',
-      'flex-wrap:wrap',
-      'font-family:inherit',
-    ].join(';');
-
-    var textWrap = document.createElement('div');
-    textWrap.style.cssText = 'flex:1 1 220px;min-width:0;';
-    var titleEl = document.createElement('div');
-    titleEl.style.cssText = 'font-size:13.5px;font-weight:700;margin-bottom:2px;';
-    titleEl.textContent = 'Aktifkan Izin Lokasi & Notifikasi';
-    var descEl = document.createElement('div');
-    descEl.style.cssText = 'font-size:12px;color:#cbd5e1;line-height:1.4;';
-    descEl.textContent = 'Agar jarak ongkir otomatis terdeteksi dan pemberitahuan pesanan masuk secara real-time.';
-    textWrap.appendChild(titleEl);
-    textWrap.appendChild(descEl);
-
-    var btnWrap = document.createElement('div');
-    btnWrap.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0;';
-
-    var allowBtn = document.createElement('button');
-    allowBtn.type = 'button';
-    allowBtn.textContent = 'Izinkan';
-    allowBtn.style.cssText = 'border:none;border-radius:9px;padding:8px 14px;font-size:12.5px;font-weight:700;background:#2563eb;color:#fff;cursor:pointer;';
-    allowBtn.addEventListener('click', function () {
-      requestAllPermissions();
-    });
-
-    var laterBtn = document.createElement('button');
-    laterBtn.type = 'button';
-    laterBtn.textContent = 'Nanti';
-    laterBtn.style.cssText = 'border:1px solid rgba(255,255,255,0.22);border-radius:9px;padding:7px 11px;font-size:12.5px;font-weight:600;background:transparent;color:#e2e8f0;cursor:pointer;';
-    laterBtn.addEventListener('click', function () {
-      try { sessionStorage.setItem(PERM_DISMISSED_KEY, '1'); } catch (e) {}
-      removePermissionBar();
-    });
-
-    btnWrap.appendChild(allowBtn);
-    btnWrap.appendChild(laterBtn);
-    bar.appendChild(textWrap);
-    bar.appendChild(btnWrap);
-    document.body.appendChild(bar);
+    window.addEventListener('pointerdown', onFirstGesture, { capture: true, once: true });
+    window.addEventListener('keydown', onFirstGesture, { capture: true, once: true });
   }
 
   function showRealtimeToast(ev) {
@@ -285,7 +230,7 @@
   }
 
   window.RuangUsahaRealtime = {
-    requestPermissions: requestAllPermissions,
+    requestPermissions: requestNativePermissionsIfPending,
   };
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -293,10 +238,11 @@
     var bell = document.getElementById('adminNotifBtn');
     if (bell) {
       bell.addEventListener('click', function () {
-        requestAllPermissions();
+        requestNativePermissionsIfPending();
       });
     }
-    showPermissionBarIfNeeded();
+    requestNativePermissionsIfPending();
+    attachFirstGestureFallback();
     connectAdminEventStream();
   });
 })();
