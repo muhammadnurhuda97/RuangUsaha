@@ -104,6 +104,30 @@ async function bootstrap() {
       return;
     }
 
+    if (url === '/favicon.ico') {
+      const rawPath = cachedStoreFavicon || cachedStoreLogo || (await settingsService.get('store_favicon')) || (await settingsService.get('store_logo')) || '';
+      if (rawPath && rawPath.startsWith('/uploads/') && !rawPath.endsWith('.bin')) {
+        const absPath = join(process.cwd(), rawPath.replace(/^\/+/, ''));
+        if (existsSync(absPath)) {
+          const lower = absPath.toLowerCase();
+          const mime = lower.endsWith('.ico')
+            ? 'image/x-icon'
+            : lower.endsWith('.png')
+              ? 'image/png'
+              : lower.endsWith('.webp')
+                ? 'image/webp'
+                : lower.endsWith('.svg')
+                  ? 'image/svg+xml'
+                  : 'image/jpeg';
+          return reply
+            .header('Content-Type', mime)
+            .header('Cache-Control', 'public, max-age=300')
+            .send(readFileSync(absPath));
+        }
+      }
+      return reply.status(204).send();
+    }
+
     // Setup guard
     if (!url.startsWith('/setup')) {
       if (setupComplete === null || setupComplete === false) {
@@ -255,31 +279,6 @@ async function bootstrap() {
       }
       return reply.status(403).send('Invalid or missing CSRF token. Please go back and try again.');
     }
-  });
-
-  // Serve dynamic /favicon.ico from store_favicon or store_logo
-  fastify.get('/favicon.ico', async (_request: any, reply: any) => {
-    const rawPath = cachedStoreFavicon || cachedStoreLogo || (await settingsService.get('store_favicon')) || (await settingsService.get('store_logo')) || '';
-    if (rawPath && rawPath.startsWith('/uploads/') && !rawPath.endsWith('.bin')) {
-      const absPath = join(process.cwd(), rawPath.replace(/^\/+/, ''));
-      if (existsSync(absPath)) {
-        const lower = absPath.toLowerCase();
-        const mime = lower.endsWith('.ico')
-          ? 'image/x-icon'
-          : lower.endsWith('.png')
-            ? 'image/png'
-            : lower.endsWith('.webp')
-              ? 'image/webp'
-              : lower.endsWith('.svg')
-                ? 'image/svg+xml'
-                : 'image/jpeg';
-        return reply
-          .header('Content-Type', mime)
-          .header('Cache-Control', 'public, max-age=300')
-          .send(readFileSync(absPath));
-      }
-    }
-    return reply.status(204).send();
   });
 
   // 404 + error handling via Nest exception filter (avoids Fastify
