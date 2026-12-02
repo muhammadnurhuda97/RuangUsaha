@@ -37,12 +37,36 @@
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
+  .sf-service-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "form schedule"
+      "form flow";
+    gap: 24px;
+    align-items: start;
+  }
+  .sf-service-form-col { grid-area: form; min-width: 0; }
+  .sf-service-schedule-col { grid-area: schedule; min-width: 0; }
+  .sf-service-flow-col { grid-area: flow; min-width: 0; }
+  @media (max-width: 1024px) {
+    .sf-service-layout {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto auto;
+      grid-template-areas:
+        "schedule"
+        "form"
+        "flow";
+      gap: 18px;
+    }
+  }
   .sf-cal-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
-  .sf-cal-nav-btn { width:30px; height:30px; border-radius:8px; border:1px solid var(--sf-border-strong, #cbd5e1); background:#fff; cursor:pointer; font-weight:700; display:inline-flex; align-items:center; justify-content:center; color:var(--sf-ink); }
+  .sf-cal-nav-btn { width:34px; height:34px; min-width:36px; min-height:36px; border-radius:8px; border:1px solid var(--sf-border-strong, #cbd5e1); background:#fff; cursor:pointer; font-weight:700; display:inline-flex; align-items:center; justify-content:center; color:var(--sf-ink); touch-action:manipulation; }
   .sf-cal-nav-btn:hover { background:#f8fafc; }
   .sf-cal-weekdays, .sf-cal-grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; text-align:center; }
   .sf-cal-weekdays { font-size:11px; font-weight:700; color:var(--sf-muted); margin-bottom:6px; }
-  .sf-cal-day { position:relative; padding:7px 2px 11px; border-radius:9px; border:1px solid transparent; background:#fff; font-size:12.5px; font-weight:600; color:var(--sf-ink); cursor:pointer; transition:all 0.15s ease; }
+  .sf-cal-day { position:relative; min-height:38px; padding:7px 2px 11px; border-radius:9px; border:1px solid transparent; background:#fff; font-size:12.5px; font-weight:600; color:var(--sf-ink); cursor:pointer; transition:all 0.15s ease; touch-action:manipulation; }
   .sf-cal-day:hover:not(:disabled) { border-color:var(--sf-accent, #0066cc); background:#f0f7ff; }
   .sf-cal-day.is-selected { background:var(--sf-accent, #0066cc); color:#fff; border-color:var(--sf-accent, #0066cc); }
   .sf-cal-day:disabled { color:#cbd5e1; cursor:not-allowed; background:transparent; }
@@ -150,8 +174,8 @@
     </section>
     <% } %>
 
-    <div class="grid" style="gap:24px;align-items:start;">
-      <div class="col-8 md:col-6">
+    <div class="sf-service-layout">
+      <div class="sf-service-form-col">
         <form action="/service" method="post" class="sf-card" style="padding:26px;" id="storefrontServiceForm">
           <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
           <h2 style="margin:0 0 18px;font-size:18px;font-weight:700;color:var(--sf-ink);">Data Pelanggan &amp; Jadwal Kunjungan</h2>
@@ -176,7 +200,7 @@
             <div class="form-group">
               <label for="scheduledDate" class="form-label form-label-required">Tanggal Kunjungan</label>
               <input type="date" id="scheduledDate" name="scheduledDate" class="input" required min="<%= todayIso %>" value="<%= todayIso %>">
-              <span class="form-hint">Pilih tanggal untuk melihat slot kosong di kalender samping.</span>
+              <span class="form-hint">Pilih tanggal di sini atau langsung klik pada kalender jadwal.</span>
             </div>
             <div class="form-group">
               <label for="scheduledTime" class="form-label form-label-required">Jam Kunjungan</label>
@@ -218,8 +242,7 @@
         </form>
       </div>
 
-      <aside class="col-4 md:col-6" style="display:flex;flex-direction:column;gap:20px;">
-        <div class="sf-card" style="padding:22px;" id="serviceScheduleCard">
+      <section class="sf-card sf-service-schedule-col" style="padding:22px;" id="serviceScheduleCard">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
             <h3 style="margin:0;font-size:16px;font-weight:700;color:var(--sf-ink);">Jadwal Ketersediaan Petugas</h3>
           </div>
@@ -247,9 +270,9 @@
             <div style="font-size:12.5px;font-weight:700;color:var(--sf-ink);" id="slotDateHeading">Jadwal Terisi</div>
             <div class="sf-slot-list" id="serviceSlotList"></div>
           </div>
-        </div>
+      </section>
 
-        <div class="sf-card" style="padding:22px;">
+      <aside class="sf-card sf-service-flow-col" style="padding:22px;" id="serviceFlowCard">
           <h3 style="margin:0 0 14px;font-size:16px;font-weight:700;color:var(--sf-ink);">Alur Layanan Service</h3>
           <ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:12px;font-size:13.5px;color:var(--sf-ink-2);line-height:1.5;">
             <li><strong>Isi Form &amp; Pilih Jadwal</strong><br>Tentukan jenis mesin, lokasi GPS, tanggal, dan jam kedatangan petugas (<%= openTimeSafe %>–<%= closeTimeSafe %> WIB).</li>
@@ -260,7 +283,6 @@
           <div style="margin-top:14px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid var(--sf-border, #e2e8f0);font-size:12.5px;color:var(--sf-ink-2);line-height:1.5;">
             <strong>Catatan Biaya Transportasi:</strong> Untuk layanan service ke lokasi, tersedia biaya transportasi teknisi sesuai jarak/wilayah yang akan diinformasikan dan dicantumkan pada invoice.
           </div>
-        </div>
       </aside>
     </div>
   </div>
