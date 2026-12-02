@@ -350,6 +350,8 @@ export class StorefrontController {
     const blocked = getBlockedSlotsForMonth(blockedMap, month, slots);
     const blockedRanges = getBlockedRangesForMonth(blockedMap, month);
 
+    res.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.header('Pragma', 'no-cache');
     return res.send({ month, openTime, closeTime, slots, booked, blocked, blockedRanges });
   }
 
@@ -398,6 +400,9 @@ export class StorefrontController {
     if (successCode && this.serviceOrderService) {
       createdService = await this.serviceOrderService.getByInvoiceNumber(successCode);
     }
+
+    res.header('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.header('Pragma', 'no-cache');
 
     return res.view('storefront/service.ejs', {
       pageTitle: `Layanan Service ke Lokasi | ${storeName}`,

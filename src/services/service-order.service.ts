@@ -416,7 +416,7 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
       .from(serviceOrders)
       .where(and(
         like(serviceOrders.scheduledDate, `${cleanMonth}-%`),
-        ne(serviceOrders.status, 'cancelled'),
+        inArray(serviceOrders.status, ['pending', 'in_progress']),
       ));
 
     const map: Record<string, string[]> = {};
@@ -453,7 +453,7 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
     if (!d || !t) return false;
     const conditions: SQL[] = [
       eq(serviceOrders.scheduledDate, d),
-      ne(serviceOrders.status, 'cancelled'),
+      inArray(serviceOrders.status, ['pending', 'in_progress']),
     ];
     if (excludeId) {
       conditions.push(ne(serviceOrders.id, excludeId));

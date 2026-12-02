@@ -273,10 +273,12 @@
   var closeTime = '<%= closeTimeSafe %>';
   var timeSlots = <%- JSON.stringify(timeSlotsSafe) %>;
   var scheduleCache = {};
+  var scheduleCacheAt = {};
   var blockedCache = {};
   var blockedRangesCache = {};
   var initMonth = '<%= todayIso.slice(0, 7) %>';
   scheduleCache[initMonth] = <%- JSON.stringify(initBookedSafe) %>;
+  scheduleCacheAt[initMonth] = Date.now();
   blockedCache[initMonth] = <%- JSON.stringify(initBlockedSafe) %>;
   blockedRangesCache[initMonth] = <%- JSON.stringify(initBlockedRangesSafe) %>;
 
@@ -399,24 +401,26 @@
     return y + '-' + String(mZero + 1).padStart(2, '0');
   }
 
-  function fetchMonthSchedule(monthKey, cb) {
-    if (scheduleCache[monthKey]) {
+  function fetchMonthSchedule(monthKey, cb, force) {
+    var cacheAge = Date.now() - (scheduleCacheAt[monthKey] || 0);
+    if (!force && scheduleCache[monthKey] && cacheAge < 5000) {
       if (cb) cb(scheduleCache[monthKey]);
       return;
     }
-    fetch('/api/service/schedule?month=' + encodeURIComponent(monthKey))
+    fetch('/api/service/schedule?month=' + encodeURIComponent(monthKey) + '&_ts=' + Date.now(), { cache: 'no-store' })
       .then(function(r) { return r.json(); })
       .then(function(data) {
         scheduleCache[monthKey] = (data && data.booked) ? data.booked : {};
         blockedCache[monthKey] = (data && data.blocked) ? data.blocked : {};
         blockedRangesCache[monthKey] = (data && data.blockedRanges) ? data.blockedRanges : {};
+        scheduleCacheAt[monthKey] = Date.now();
         if (cb) cb(scheduleCache[monthKey]);
       })
       .catch(function() {
-        scheduleCache[monthKey] = {};
-        blockedCache[monthKey] = {};
-        blockedRangesCache[monthKey] = {};
-        if (cb) cb({});
+        scheduleCache[monthKey] = scheduleCache[monthKey] || {};
+        blockedCache[monthKey] = blockedCache[monthKey] || {};
+        blockedRangesCache[monthKey] = blockedRangesCache[monthKey] || {};
+        if (cb) cb(scheduleCache[monthKey]);
       });
   }
 
@@ -497,46 +501,62 @@
     validateScheduledTime();
   }
 
-  function renderCalendar() {
+  function renderCalendarFromCache(mKey, bookedMap) {
+    if (!calGrid || !calMonthLabel) return;
+    var firstDay = new Date(viewYear, viewMonth, 1).getDay();
+    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    var html = '';
+    for (var i = 0; i < firstDay; i++) {
+      html += '<div></div>';
+    }
+    for (var d = 1; d <= daysInMonth; d++) {
+      var dayStr = mKey + '-' + String(d).padStart(2, '0');
+      var isPast = dayStr < todayStr;
+      var isSel = dayStr === selectedDate;
+      var takenArr = Array.isArray(bookedMap[dayStr]) ? bookedMap[dayStr] : [];
+      var blockedArr = (blockedCache[mKey] && Array.isArray(blockedCache[mKey][dayStr])) ? blockedCache[mKey][dayStr] : [];
+      var unavailableSet = {};
+      takenArr.forEach(function(t) { unavailableSet[t] = true; });
+      blockedArr.forEach(function(b) { unavailableSet[b] = true; });
+      var takenCount = Object.keys(unavailableSet).length;
+      var dotCls = takenCount >= timeSlots.length
+        ? 'sf-cal-dot--full'
+        : (takenCount > 0 ? 'sf-cal-dot--partial' : 'sf-cal-dot--free');
+      html += '<button type="button" class="sf-cal-day' + (isSel ? ' is-selected' : '') + '" data-date="' + dayStr + '"' + (isPast ? ' disabled' : '') + '>' +
+        d + (isPast ? '' : '<span class="sf-cal-dot ' + dotCls + '"></span>') +
+        '</button>';
+    }
+    calGrid.innerHTML = html;
+    calGrid.querySelectorAll('.sf-cal-day:not(:disabled)').forEach(function(dayBtn) {
+      dayBtn.addEventListener('click', function() {
+        selectedDate = dayBtn.getAttribute('data-date') || todayStr;
+        if (dateInput) dateInput.value = selectedDate;
+        renderCalendar(false);
+        renderSlotsForSelectedDate();
+      });
+    });
+    renderSlotsForSelectedDate();
+  }
+
+  function renderCalendar(forceRefresh) {
     if (!calGrid || !calMonthLabel) return;
     var mKey = toMonthKey(viewYear, viewMonth);
     calMonthLabel.textContent = monthNames[viewMonth] + ' ' + viewYear;
 
+    if (scheduleCache[mKey]) {
+      renderCalendarFromCache(mKey, scheduleCache[mKey]);
+    }
     fetchMonthSchedule(mKey, function(bookedMap) {
-      var firstDay = new Date(viewYear, viewMonth, 1).getDay();
-      var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-      var html = '';
-      for (var i = 0; i < firstDay; i++) {
-        html += '<div></div>';
-      }
-      for (var d = 1; d <= daysInMonth; d++) {
-        var dayStr = mKey + '-' + String(d).padStart(2, '0');
-        var isPast = dayStr < todayStr;
-        var isSel = dayStr === selectedDate;
-        var takenArr = Array.isArray(bookedMap[dayStr]) ? bookedMap[dayStr] : [];
-        var blockedArr = (blockedCache[mKey] && Array.isArray(blockedCache[mKey][dayStr])) ? blockedCache[mKey][dayStr] : [];
-        var unavailableSet = {};
-        takenArr.forEach(function(t) { unavailableSet[t] = true; });
-        blockedArr.forEach(function(b) { unavailableSet[b] = true; });
-        var takenCount = Object.keys(unavailableSet).length;
-        var dotCls = takenCount >= timeSlots.length
-          ? 'sf-cal-dot--full'
-          : (takenCount > 0 ? 'sf-cal-dot--partial' : 'sf-cal-dot--free');
-        html += '<button type="button" class="sf-cal-day' + (isSel ? ' is-selected' : '') + '" data-date="' + dayStr + '"' + (isPast ? ' disabled' : '') + '>' +
-          d + (isPast ? '' : '<span class="sf-cal-dot ' + dotCls + '"></span>') +
-          '</button>';
-      }
-      calGrid.innerHTML = html;
-      calGrid.querySelectorAll('.sf-cal-day:not(:disabled)').forEach(function(dayBtn) {
-        dayBtn.addEventListener('click', function() {
-          selectedDate = dayBtn.getAttribute('data-date') || todayStr;
-          if (dateInput) dateInput.value = selectedDate;
-          renderCalendar();
-          renderSlotsForSelectedDate();
-        });
-      });
-      renderSlotsForSelectedDate();
-    });
+      renderCalendarFromCache(mKey, bookedMap);
+    }, Boolean(forceRefresh));
+  }
+
+  var lastLiveRefreshAt = 0;
+  function refreshLiveSchedule(force) {
+    var nowMs = Date.now();
+    if (!force && (nowMs - lastLiveRefreshAt) < 2000) return;
+    lastLiveRefreshAt = nowMs;
+    renderCalendar(true);
   }
 
   if (calPrevBtn) {
@@ -570,8 +590,19 @@
       });
     });
   }
-  renderCalendar();
-  setInterval(renderSlotsForSelectedDate, 30000);
+  renderCalendar(false);
+  window.addEventListener('pageshow', function(e) {
+    if (e.persisted) refreshLiveSchedule(true);
+  });
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) refreshLiveSchedule(false);
+  });
+  window.addEventListener('focus', function() {
+    refreshLiveSchedule(false);
+  });
+  setInterval(function() {
+    if (!document.hidden) refreshLiveSchedule(false);
+  }, 15000);
 
   // ── GPS & Leaflet Map Picker (Check-in Lokasi Service) ──
   var mapEl = document.getElementById('serviceMapPicker');
