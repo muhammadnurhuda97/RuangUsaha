@@ -1,6 +1,8 @@
 (function () {
   var COORDS_KEY = 'ruangusaha_user_coords';
   var GEO_ACTED_KEY = 'ruangusaha_geo_acted';
+  var geoInFlight = false;
+  var notifInFlight = false;
 
   function hasNotificationApi() {
     return typeof window !== 'undefined' && 'Notification' in window;
@@ -32,43 +34,80 @@
     } catch (e) {}
   }
 
-  function triggerGeolocation() {
-    if (!hasGeolocationApi()) return;
+  function triggerGeolocation(onDone) {
+    if (!hasGeolocationApi() || geoInFlight) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    geoInFlight = true;
+    var settled = false;
+    function finish() {
+      if (settled) return;
+      settled = true;
+      geoInFlight = false;
+      if (typeof onDone === 'function') {
+        setTimeout(onDone, 250);
+      }
+    }
     try {
       navigator.geolocation.getCurrentPosition(
-        saveCoords,
+        function (pos) {
+          saveCoords(pos);
+          finish();
+        },
         function () {
           markGeoActed();
+          finish();
         },
-        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
       );
-    } catch (e) {}
+    } catch (e) {
+      finish();
+    }
   }
 
-  function requestLocationIfPending() {
-    if (!hasGeolocationApi()) return;
+  function requestLocationIfPending(onDone) {
+    if (!hasGeolocationApi()) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
     if (navigator.permissions && typeof navigator.permissions.query === 'function') {
       try {
         navigator.permissions
           .query({ name: 'geolocation' })
           .then(function (status) {
-            if (!status) return;
+            if (!status) {
+              if (typeof onDone === 'function') onDone();
+              return;
+            }
             if (status.state === 'prompt') {
-              triggerGeolocation();
+              triggerGeolocation(onDone);
             } else if (status.state === 'granted') {
               var hasStored = false;
               try { hasStored = Boolean(localStorage.getItem(COORDS_KEY)); } catch (e) {}
-              if (!hasStored) triggerGeolocation();
+              if (!hasStored) {
+                triggerGeolocation(onDone);
+              } else if (typeof onDone === 'function') {
+                onDone();
+              }
+            } else if (typeof onDone === 'function') {
+              onDone();
             }
           })
-          .catch(function () {});
+          .catch(function () {
+            if (typeof onDone === 'function') onDone();
+          });
         return;
       } catch (e) {}
     }
 
     var acted = false;
     try { acted = localStorage.getItem(GEO_ACTED_KEY) === '1'; } catch (e) {}
-    if (!acted) triggerGeolocation();
+    if (!acted) {
+      triggerGeolocation(onDone);
+    } else if (typeof onDone === 'function') {
+      onDone();
+    }
   }
 
   function requestNotificationIfPending() {
@@ -77,14 +116,25 @@
       updateBellState();
       return;
     }
+    if (notifInFlight || geoInFlight) return;
+    notifInFlight = true;
     try {
       var res = Notification.requestPermission();
       if (res && typeof res.then === 'function') {
-        res.then(function () {
-          updateBellState();
-        }).catch(function () {});
+        res
+          .then(function () {
+            notifInFlight = false;
+            updateBellState();
+          })
+          .catch(function () {
+            notifInFlight = false;
+          });
+      } else {
+        notifInFlight = false;
       }
-    } catch (e) {}
+    } catch (e) {
+      notifInFlight = false;
+    }
   }
 
   function updateBellState() {
@@ -104,22 +154,23 @@
     }
   }
 
-  function requestNativePermissionsIfPending() {
-    requestLocationIfPending();
-    requestNotificationIfPending();
+  function requestNativePermissionsSequentially() {
+    requestLocationIfPending(function () {
+      requestNotificationIfPending();
+    });
   }
 
-  function attachFirstGestureFallback() {
-    var handled = false;
-    function onFirstGesture() {
-      if (handled) return;
-      handled = true;
-      window.removeEventListener('pointerdown', onFirstGesture, true);
-      window.removeEventListener('keydown', onFirstGesture, true);
-      requestNativePermissionsIfPending();
+  function attachGesturePermissionListener() {
+    function onUserGesture() {
+      if (hasNotificationApi() && Notification.permission !== 'default') {
+        window.removeEventListener('pointerdown', onUserGesture, true);
+        window.removeEventListener('keydown', onUserGesture, true);
+        return;
+      }
+      requestNativePermissionsSequentially();
     }
-    window.addEventListener('pointerdown', onFirstGesture, { capture: true, once: true });
-    window.addEventListener('keydown', onFirstGesture, { capture: true, once: true });
+    window.addEventListener('pointerdown', onUserGesture, { capture: true });
+    window.addEventListener('keydown', onUserGesture, { capture: true });
   }
 
   function showRealtimeToast(ev) {
@@ -230,7 +281,7 @@
   }
 
   window.RuangUsahaRealtime = {
-    requestPermissions: requestNativePermissionsIfPending,
+    requestPermissions: requestNativePermissionsSequentially,
   };
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -238,11 +289,11 @@
     var bell = document.getElementById('adminNotifBtn');
     if (bell) {
       bell.addEventListener('click', function () {
-        requestNativePermissionsIfPending();
+        requestNativePermissionsSequentially();
       });
     }
-    requestNativePermissionsIfPending();
-    attachFirstGestureFallback();
+    requestNativePermissionsSequentially();
+    attachGesturePermissionListener();
     connectAdminEventStream();
   });
 })();
