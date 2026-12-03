@@ -214,6 +214,19 @@ export class ProductService {
     }
   }
 
+  async toggleActive(id: string): Promise<boolean | null> {
+    const [existing] = await db.select({ id: products.id, isActive: products.isActive })
+      .from(products)
+      .where(eq(products.id, id))
+      .limit(1);
+    if (!existing) return null;
+    const nextState = !existing.isActive;
+    await db.update(products)
+      .set({ isActive: nextState, updatedAt: new Date() })
+      .where(eq(products.id, id));
+    return nextState;
+  }
+
   /** Lightweight listing of active products for dynamic sitemap.xml generation */
   async listForSitemap(): Promise<Array<{ slug: string; category: string | null; updatedAt: Date | null; createdAt: Date | null }>> {
     return db.select({

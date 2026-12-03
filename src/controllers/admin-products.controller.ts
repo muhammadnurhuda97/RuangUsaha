@@ -418,6 +418,24 @@ export class AdminProductsController {
     return res.redirect('/admin/products', 302);
   }
 
+  @Post('/:id/toggle')
+  async toggleProductVisibility(@Param('id') id: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    await this.productService.toggleActive(id);
+    const referer = String(req.headers.referer || '');
+    try {
+      if (referer) {
+        const parsed = new URL(referer);
+        if (parsed.pathname === '/admin/products') {
+          return res.redirect(`${parsed.pathname}${parsed.search}`, 302);
+        }
+      }
+    } catch {}
+    return res.redirect('/admin/products', 302);
+  }
+
   @Post('/:id/delete')
   async deleteProduct(@Param('id') id: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
     const auth = await this.guardAdmin(req, res);

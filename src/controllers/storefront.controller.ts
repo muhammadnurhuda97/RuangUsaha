@@ -694,7 +694,7 @@ export class StorefrontController {
   async productDetailPage(@Param('slug') slug: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
     const auth = this.getAuth(req);
     const product = await this.productService.getBySlug(slug);
-    if (!product) return res.status(404).send('Product not found');
+    if (!product || !product.isActive) return res.status(404).send('Product not found');
 
     const { cart } = await this.sessionService.getCart(req, res, auth?.sub);
     const storeName = await this.settingsService.get('store_name');
@@ -770,7 +770,7 @@ export class StorefrontController {
   @Post('/product/:slug/review')
   async submitProductReview(@Param('slug') slug: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
     const product = await this.productService.getBySlug(slug);
-    if (!product) return res.status(404).send('Product not found');
+    if (!product || !product.isActive) return res.status(404).send('Product not found');
 
     const body = (req.body as Record<string, string>) || {};
     const name = String(body.name || '').trim().slice(0, 80);
