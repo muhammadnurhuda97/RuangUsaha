@@ -215,7 +215,7 @@ export const bankAccounts = pgTable('bank_accounts', {
   bankName: varchar('bank_name', { length: 100 }).notNull(),
   accountNumber: varchar('account_number', { length: 50 }).notNull(),
   accountHolder: varchar('account_holder', { length: 255 }).notNull(),
-  logoUrl: varchar('logo_url', { length: 500 }),
+  logoUrl: text('logo_url'),
   isActive: boolean('is_active').default(true).notNull(),
   sortOrder: integer('sort_order').default(0).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),

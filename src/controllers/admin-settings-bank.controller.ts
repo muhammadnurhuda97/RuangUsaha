@@ -56,6 +56,10 @@ export class AdminSettingsBankController {
         if (buffer && buffer.length > 0) {
           uploadedLogoUrl = await this.uploadService.uploadBuffer(buffer, 'bank-logos', part.mimetype || 'image/png');
         }
+      } else if (part.type === 'file') {
+        if (part.file && typeof part.file.resume === 'function') {
+          part.file.resume();
+        }
       } else if (part.type === 'field') {
         fields[part.fieldname] = String(part.value || '');
       }

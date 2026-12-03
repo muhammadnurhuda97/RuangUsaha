@@ -44,10 +44,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
       });
     }
 
-    // HTML routes: render 404 view with error context
+    // HTML routes: render 404/error view with accurate status code
     return response.status(status).view('404.ejs', {
       pageTitle:
         status === 404 ? '404 — Page Not Found' : `${status} — Error`,
+      statusCode: status,
       error: status === 404 ? null : message,
       isLoggedIn: false,
       cartCount: 0,
