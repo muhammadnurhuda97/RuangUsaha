@@ -44,6 +44,11 @@ export class StorefrontController {
     return currentUser?.customerType === 'wholesale';
   }
 
+  private async isAutoHideOutOfStock(): Promise<boolean> {
+    if (!this.settingsService || typeof this.settingsService.get !== 'function') return false;
+    return (await this.settingsService.get('auto_hide_out_of_stock')) === 'true';
+  }
+
   private extractEmbedFromGoogleMapsUrl(urlStr: string): string {
     const trimmed = String(urlStr || '').trim();
     if (!trimmed) return '';
@@ -170,12 +175,13 @@ export class StorefrontController {
       storeName,
     );
 
+    const hideOutOfStock = await this.isAutoHideOutOfStock();
     const categories = typeof this.productService.getCategories === 'function'
-      ? await this.productService.getCategories(true)
+      ? await this.productService.getCategories(true, hideOutOfStock)
       : [];
 
     const latestResult = typeof this.productService.list === 'function'
-      ? await this.productService.list({ activeOnly: true, limit: 4 })
+      ? await this.productService.list({ activeOnly: true, hideOutOfStock, limit: 4 })
       : null;
     const latestRows = latestResult?.products || [];
     const featuredProducts = latestRows.length > 0
@@ -569,8 +575,9 @@ export class StorefrontController {
     const limit = Math.max(1, parseInt(query.limit || '12', 10) || 12);
     const sort = query.sort || '';
 
+    const hideOutOfStock = await this.isAutoHideOutOfStock();
     const categories = typeof this.productService.getCategories === 'function'
-      ? await this.productService.getCategories(true)
+      ? await this.productService.getCategories(true, hideOutOfStock)
       : [];
 
     const isGroupedView = !category && !search && !sort && page === 1 && categories.length > 0;
@@ -582,6 +589,7 @@ export class StorefrontController {
       page,
       limit: effectiveLimit,
       activeOnly: true,
+      hideOutOfStock,
       sort,
     });
 
@@ -693,8 +701,11 @@ export class StorefrontController {
   @Get('/product/:slug')
   async productDetailPage(@Param('slug') slug: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
     const auth = this.getAuth(req);
+    const hideOutOfStock = await this.isAutoHideOutOfStock();
     const product = await this.productService.getBySlug(slug);
-    if (!product || !product.isActive) return res.status(404).send('Product not found');
+    if (!product || !product.isActive || (hideOutOfStock && (product.stock ?? 0) <= 0)) {
+      return res.status(404).send('Product not found');
+    }
 
     const { cart } = await this.sessionService.getCart(req, res, auth?.sub);
     const storeName = await this.settingsService.get('store_name');
@@ -769,8 +780,11 @@ export class StorefrontController {
 
   @Post('/product/:slug/review')
   async submitProductReview(@Param('slug') slug: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const hideOutOfStock = await this.isAutoHideOutOfStock();
     const product = await this.productService.getBySlug(slug);
-    if (!product || !product.isActive) return res.status(404).send('Product not found');
+    if (!product || !product.isActive || (hideOutOfStock && (product.stock ?? 0) <= 0)) {
+      return res.status(404).send('Product not found');
+    }
 
     const body = (req.body as Record<string, string>) || {};
     const name = String(body.name || '').trim().slice(0, 80);
@@ -808,8 +822,9 @@ export class StorefrontController {
   @Get('/sitemap.xml')
   async sitemapXml(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
     const baseUrl = this.resolveBaseUrl(req);
+    const hideOutOfStock = await this.isAutoHideOutOfStock();
     const items = typeof this.productService.listForSitemap === 'function'
-      ? await this.productService.listForSitemap()
+      ? await this.productService.listForSitemap(hideOutOfStock)
       : [];
 
     const todayDate = new Date().toISOString().slice(0, 10);

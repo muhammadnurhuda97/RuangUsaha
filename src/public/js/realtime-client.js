@@ -250,16 +250,25 @@
     }
   }
 
-  function requestNotificationIfPending() {
-    if (!hasNotificationApi()) return;
+  function requestNotificationIfPending(onDone) {
+    function finish() {
+      if (typeof onDone === 'function') {
+        setTimeout(onDone, 250);
+      }
+    }
+    if (!hasNotificationApi()) {
+      finish();
+      return;
+    }
     if (Notification.permission !== 'default') {
       updateBellState();
       if (Notification.permission === 'granted') {
         subscribeAdminWebPush();
       }
+      finish();
       return;
     }
-    if (notifInFlight || geoInFlight) return;
+    if (notifInFlight) return;
     notifInFlight = true;
     try {
       var res = Notification.requestPermission();
@@ -271,15 +280,19 @@
             if (perm === 'granted' || Notification.permission === 'granted') {
               subscribeAdminWebPush();
             }
+            finish();
           })
           .catch(function () {
             notifInFlight = false;
+            finish();
           });
       } else {
         notifInFlight = false;
+        finish();
       }
     } catch (e) {
       notifInFlight = false;
+      finish();
     }
   }
 
@@ -301,14 +314,17 @@
   }
 
   function requestNativePermissionsSequentially() {
-    requestLocationIfPending(function () {
-      requestNotificationIfPending();
+    requestNotificationIfPending(function () {
+      requestLocationIfPending();
     });
   }
 
   function attachGesturePermissionListener() {
     function onUserGesture() {
-      if (hasNotificationApi() && Notification.permission !== 'default') {
+      var notifDone = !hasNotificationApi() || Notification.permission !== 'default';
+      var geoActed = false;
+      try { geoActed = localStorage.getItem(GEO_ACTED_KEY) === '1'; } catch (e) {}
+      if (notifDone && geoActed) {
         window.removeEventListener('pointerdown', onUserGesture, true);
         window.removeEventListener('keydown', onUserGesture, true);
         return;
@@ -515,7 +531,7 @@
     if (document.getElementById('ruPwaInstallBanner') || !document.body) return;
 
     var storeName = window.__STORE_NAME__ || 'RuangUsaha';
-    var icon = window.__STORE_NOTIF_ICON__ || '/static/images/icon-192.png';
+    var icon = window.__STORE_FAVICON__ || window.__STORE_NOTIF_ICON__ || '/favicon.ico';
 
     var wrap = document.createElement('div');
     wrap.id = 'ruPwaInstallBanner';
@@ -541,6 +557,10 @@
 
     var img = document.createElement('img');
     img.src = icon;
+    img.onerror = function () {
+      this.onerror = null;
+      this.src = '/static/images/icon-192.png';
+    };
     img.alt = storeName;
     img.style.cssText = 'width:40px;height:40px;border-radius:10px;object-fit:cover;flex-shrink:0;background:#fff;';
     wrap.appendChild(img);
@@ -554,7 +574,7 @@
     descEl.style.cssText = 'font-size:11.5px;color:#cbd5e1;line-height:1.35;margin-top:2px;';
     descEl.textContent = mode === 'ios'
       ? 'Ketuk tombol Share (kotak panah) lalu pilih "Tambahkan ke Layar Utama" agar notifikasi aktif.'
-      : 'Akses lebih cepat & notifikasi masuk layaknya aplikasi asli.';
+      : 'Lebih cepat diakses, mudah digunakan, dan selalu siap menemani aktivitas Anda.';
     textBox.appendChild(titleEl);
     textBox.appendChild(descEl);
     wrap.appendChild(textBox);

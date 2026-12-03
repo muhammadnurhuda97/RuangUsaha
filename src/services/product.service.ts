@@ -1,19 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { db } from '../db';
 import { products, productImages, productVariants } from '../db/schema';
-import { eq, like, desc, asc, sql, and, SQL } from 'drizzle-orm';
+import { eq, like, desc, asc, gt, sql, and, SQL } from 'drizzle-orm';
 import { normalizeProductCondition } from '../common/product-xlsx.helper';
 
 @Injectable()
 export class ProductService {
-  async list(opts: { search?: string; category?: string; page?: number; limit?: number; activeOnly?: boolean; sort?: string } = {}) {
-    const { search, category, page = 1, limit = 20, activeOnly = false, sort } = opts;
+  async list(opts: { search?: string; category?: string; page?: number; limit?: number; activeOnly?: boolean; hideOutOfStock?: boolean; sort?: string } = {}) {
+    const { search, category, page = 1, limit = 20, activeOnly = false, hideOutOfStock = false, sort } = opts;
     const offset = (page - 1) * limit;
 
     const conditions: SQL[] = [];
     if (search) conditions.push(like(products.name, `%${search}%`));
     if (category && category.trim()) conditions.push(eq(products.category, category.trim()));
     if (activeOnly) conditions.push(eq(products.isActive, true));
+    if (hideOutOfStock) conditions.push(gt(products.stock, 0));
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -47,9 +48,10 @@ export class ProductService {
   }
 
   /** Get distinct product categories with item counts and a preview image */
-  async getCategories(activeOnly = true): Promise<Array<{ name: string; count: number; image: string | null }>> {
+  async getCategories(activeOnly = true, hideOutOfStock = false): Promise<Array<{ name: string; count: number; image: string | null }>> {
     const conditions: SQL[] = [sql`TRIM(${products.category}) <> ''`];
     if (activeOnly) conditions.push(eq(products.isActive, true));
+    if (hideOutOfStock) conditions.push(gt(products.stock, 0));
 
     const rows = await db.select({
       category: products.category,
@@ -228,7 +230,9 @@ export class ProductService {
   }
 
   /** Lightweight listing of active products for dynamic sitemap.xml generation */
-  async listForSitemap(): Promise<Array<{ slug: string; category: string | null; updatedAt: Date | null; createdAt: Date | null }>> {
+  async listForSitemap(hideOutOfStock = false): Promise<Array<{ slug: string; category: string | null; updatedAt: Date | null; createdAt: Date | null }>> {
+    const conditions: SQL[] = [eq(products.isActive, true)];
+    if (hideOutOfStock) conditions.push(gt(products.stock, 0));
     return db.select({
       slug: products.slug,
       category: products.category,
@@ -236,7 +240,7 @@ export class ProductService {
       createdAt: products.createdAt,
     })
       .from(products)
-      .where(eq(products.isActive, true))
+      .where(and(...conditions))
       .orderBy(desc(products.updatedAt));
   }
 

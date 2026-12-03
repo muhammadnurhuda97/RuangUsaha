@@ -120,28 +120,46 @@ async function bootstrap() {
 
     if (url === '/manifest.webmanifest' || url.startsWith('/manifest.webmanifest?')) {
       const name = cachedStoreName || (await settingsService.get('store_name')) || 'RuangUsaha';
-      const logo = cachedStoreLogo || (await settingsService.get('store_logo')) || '';
-      const validPngLogo = logo && /\.(png)$/i.test(logo) ? logo : '/static/images/icon-192.png';
-      const icons: Array<{ src: string; sizes: string; type: string; purpose?: string }> = [
-        {
-          src: validPngLogo,
-          sizes: '192x192',
-          type: 'image/png',
-          purpose: 'any',
-        },
-        {
-          src: '/static/images/icon-192.png',
-          sizes: '192x192',
-          type: 'image/png',
-          purpose: 'maskable',
-        },
-        {
-          src: '/static/images/icon-512.png',
-          sizes: '512x512',
-          type: 'image/png',
-          purpose: 'any',
-        },
-      ];
+      const rawFav = cachedStoreFavicon || (await settingsService.get('store_favicon')) || '';
+      const rawLogo = cachedStoreLogo || (await settingsService.get('store_logo')) || '';
+      const storeIcon = [rawLogo, rawFav].find((p) => p && !p.endsWith('.bin')) || '';
+      const detectMime = (p: string) => {
+        const lower = p.toLowerCase();
+        if (lower.endsWith('.png')) return 'image/png';
+        if (lower.endsWith('.webp')) return 'image/webp';
+        if (lower.endsWith('.svg')) return 'image/svg+xml';
+        if (lower.endsWith('.ico')) return 'image/x-icon';
+        return 'image/jpeg';
+      };
+      const icons: Array<{ src: string; sizes: string; type: string; purpose?: string }> = storeIcon
+        ? [
+            {
+              src: storeIcon,
+              sizes: '192x192',
+              type: detectMime(storeIcon),
+              purpose: 'any',
+            },
+            {
+              src: storeIcon,
+              sizes: '512x512',
+              type: detectMime(storeIcon),
+              purpose: 'any',
+            },
+          ]
+        : [
+            {
+              src: '/static/images/icon-192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/static/images/icon-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+          ];
       return reply
         .header('Content-Type', 'application/manifest+json; charset=utf-8')
         .header('Cache-Control', 'public, max-age=300')
