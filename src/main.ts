@@ -122,30 +122,41 @@ async function bootstrap() {
       const name = cachedStoreName || (await settingsService.get('store_name')) || 'RuangUsaha';
       const logo = cachedStoreLogo || (await settingsService.get('store_logo')) || '';
       const validPngLogo = logo && /\.(png)$/i.test(logo) ? logo : '/static/images/icon-192.png';
+      const icons: Array<{ src: string; sizes: string; type: string; purpose?: string }> = [
+        {
+          src: validPngLogo,
+          sizes: '192x192',
+          type: 'image/png',
+          purpose: 'any',
+        },
+        {
+          src: '/static/images/icon-192.png',
+          sizes: '192x192',
+          type: 'image/png',
+          purpose: 'maskable',
+        },
+        {
+          src: '/static/images/icon-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'any',
+        },
+      ];
       return reply
         .header('Content-Type', 'application/manifest+json; charset=utf-8')
         .header('Cache-Control', 'public, max-age=300')
         .send(
           JSON.stringify({
+            id: '/',
             name,
             short_name: name.slice(0, 12),
+            description: `${name} — Aplikasi Belanja & Layanan Service`,
             start_url: '/',
+            scope: '/',
             display: 'standalone',
             background_color: '#ffffff',
             theme_color: '#0066cc',
-            icons: [
-              {
-                src: validPngLogo,
-                sizes: '192x192',
-                type: 'image/png',
-                purpose: 'any maskable',
-              },
-              {
-                src: '/static/images/icon-192.png',
-                sizes: '192x192',
-                type: 'image/png',
-              },
-            ],
+            icons,
           }),
         );
     }

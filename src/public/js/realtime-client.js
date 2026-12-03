@@ -1,11 +1,14 @@
 (function () {
   var COORDS_KEY = 'ruangusaha_user_coords';
   var GEO_ACTED_KEY = 'ruangusaha_geo_acted';
+  var PWA_DISMISS_KEY = 'ruangusaha_pwa_dismiss_at';
+  var PWA_DISMISS_TTL = 7 * 24 * 60 * 60 * 1000;
   var geoInFlight = false;
   var notifInFlight = false;
   var swRegPromise = null;
   var pushSubscribed = false;
   var pushSubscribing = false;
+  var deferredInstallPrompt = null;
 
   function hasNotificationApi() {
     return typeof window !== 'undefined' && 'Notification' in window;
@@ -457,15 +460,155 @@
     openStream();
   }
 
+  function isStandalonePwa() {
+    return Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true,
+    );
+  }
+
+  function isIosSafari() {
+    var ua = (window.navigator && window.navigator.userAgent) || '';
+    var isIos = /iPad|iPhone|iPod/.test(ua) || (ua.indexOf('Mac') !== -1 && 'ontouchend' in document);
+    var isWebkit = /WebKit/i.test(ua);
+    var isOtherBrowser = /CriOS|FxiOS|EdgiOS/i.test(ua);
+    return isIos && isWebkit && !isOtherBrowser;
+  }
+
+  function isPwaBannerDismissed() {
+    try {
+      var ts = parseInt(localStorage.getItem(PWA_DISMISS_KEY) || '0', 10);
+      return ts > 0 && (Date.now() - ts) < PWA_DISMISS_TTL;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function dismissPwaBanner() {
+    try { localStorage.setItem(PWA_DISMISS_KEY, String(Date.now())); } catch (e) {}
+    var el = document.getElementById('ruPwaInstallBanner');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  function triggerPwaInstall() {
+    if (!deferredInstallPrompt) return Promise.resolve(false);
+    var promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    try {
+      promptEvent.prompt();
+      return promptEvent.userChoice.then(function (choice) {
+        if (choice && choice.outcome === 'accepted') {
+          var el = document.getElementById('ruPwaInstallBanner');
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+          return true;
+        }
+        dismissPwaBanner();
+        return false;
+      });
+    } catch (e) {
+      return Promise.resolve(false);
+    }
+  }
+
+  function renderPwaInstallBanner(mode) {
+    if (isStandalonePwa() || isPwaBannerDismissed()) return;
+    if (document.getElementById('ruPwaInstallBanner') || !document.body) return;
+
+    var storeName = window.__STORE_NAME__ || 'RuangUsaha';
+    var icon = window.__STORE_NOTIF_ICON__ || '/static/images/icon-192.png';
+
+    var wrap = document.createElement('div');
+    wrap.id = 'ruPwaInstallBanner';
+    wrap.style.cssText = [
+      'position:fixed',
+      'left:12px',
+      'right:12px',
+      'bottom:12px',
+      'max-width:440px',
+      'margin:0 auto',
+      'z-index:9994',
+      'background:#0f172a',
+      'color:#f8fafc',
+      'border:1px solid rgba(148,163,184,0.25)',
+      'border-radius:14px',
+      'padding:12px 14px',
+      'box-shadow:0 16px 36px rgba(15,23,42,0.34)',
+      'display:flex',
+      'align-items:center',
+      'gap:12px',
+      'font-family:inherit',
+    ].join(';');
+
+    var img = document.createElement('img');
+    img.src = icon;
+    img.alt = storeName;
+    img.style.cssText = 'width:40px;height:40px;border-radius:10px;object-fit:cover;flex-shrink:0;background:#fff;';
+    wrap.appendChild(img);
+
+    var textBox = document.createElement('div');
+    textBox.style.cssText = 'flex:1;min-width:0;';
+    var titleEl = document.createElement('div');
+    titleEl.style.cssText = 'font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    titleEl.textContent = 'Pasang Aplikasi ' + storeName;
+    var descEl = document.createElement('div');
+    descEl.style.cssText = 'font-size:11.5px;color:#cbd5e1;line-height:1.35;margin-top:2px;';
+    descEl.textContent = mode === 'ios'
+      ? 'Ketuk tombol Share (kotak panah) lalu pilih "Tambahkan ke Layar Utama" agar notifikasi aktif.'
+      : 'Akses lebih cepat & notifikasi masuk layaknya aplikasi asli.';
+    textBox.appendChild(titleEl);
+    textBox.appendChild(descEl);
+    wrap.appendChild(textBox);
+
+    var actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
+
+    if (mode === 'android') {
+      var installBtn = document.createElement('button');
+      installBtn.type = 'button';
+      installBtn.textContent = 'Pasang';
+      installBtn.style.cssText = 'background:#2563eb;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;';
+      installBtn.addEventListener('click', function () {
+        triggerPwaInstall();
+      });
+      actions.appendChild(installBtn);
+    }
+
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = 'Nanti';
+    closeBtn.style.cssText = 'background:transparent;color:#94a3b8;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:7px 9px;font-size:11.5px;font-weight:600;cursor:pointer;';
+    closeBtn.addEventListener('click', dismissPwaBanner);
+    actions.appendChild(closeBtn);
+
+    wrap.appendChild(actions);
+    document.body.appendChild(wrap);
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    renderPwaInstallBanner('android');
+  });
+
+  window.addEventListener('appinstalled', function () {
+    deferredInstallPrompt = null;
+    var el = document.getElementById('ruPwaInstallBanner');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  });
+
   window.RuangUsahaRealtime = {
     requestPermissions: requestNativePermissionsSequentially,
     testPush: sendTestWebPush,
+    installApp: triggerPwaInstall,
   };
 
   document.addEventListener('DOMContentLoaded', function () {
     ensureServiceWorkerRegistered();
     updateBellState();
     subscribeAdminWebPush();
+    if (isIosSafari() && !isStandalonePwa()) {
+      renderPwaInstallBanner('ios');
+    }
     var bell = document.getElementById('adminNotifBtn');
     if (bell) {
       bell.addEventListener('click', function () {

@@ -52,6 +52,10 @@
       : '/static/images/icon-192.png';
   %>
   <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="<%= typeof storeName !== 'undefined' && storeName ? storeName : 'RuangUsaha' %>">
   <% if (rawFavicon) { %>
   <link rel="icon" href="<%= rawFavicon %>">
   <link rel="shortcut icon" href="<%= rawFavicon %>">
@@ -71,6 +75,7 @@
   <link rel="stylesheet" href="/static/css/storefront.css">
   <link rel="stylesheet" href="/static/css/admin.css">
   <script>
+    window.__STORE_NAME__ = <%- JSON.stringify(typeof storeName !== 'undefined' && storeName ? storeName : 'RuangUsaha') %>;
     window.__STORE_FAVICON__ = <%- JSON.stringify(rawFavicon || '/favicon.ico') %>;
     window.__STORE_NOTIF_ICON__ = <%- JSON.stringify(rawNotifIcon) %>;
     window.__IS_ADMIN__ = <%= typeof isAdmin !== 'undefined' && isAdmin ? 'true' : 'false' %>;
