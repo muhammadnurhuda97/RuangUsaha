@@ -11,7 +11,7 @@ const SETTING_KEYS = [
   'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_from_address', 'smtp_enabled',
   'xendit_enabled', 'manual_transfer_enabled', 'cash_enabled', 'auto_expire_hours', 'tax_enabled',
   'xendit_callback_token',
-  'seo_title', 'seo_description',
+  'seo_title', 'seo_description', 'seo_og_image',
   'home_banner_image', 'home_main_image', 'home_banner_title', 'home_banner_cta_text', 'home_intro_title', 'home_intro_text',
   'about_hero_image', 'about_hero_title',
   'about_story_title', 'about_story_text', 'about_story_cta_text', 'about_story_images',
@@ -94,6 +94,7 @@ export class AdminSettingsController {
         autoExpireHours: s.auto_expire_hours || '24',
         taxEnabled: s.tax_enabled === 'true',
         seoTitle: s.seo_title, seoDescription: s.seo_description,
+        seoOgImage: s.seo_og_image || null,
         homeBannerImage: s.home_banner_image || null,
         homeMainImage: s.home_main_image || null,
         homeBannerTitle: s.home_banner_title || '',
@@ -147,6 +148,7 @@ export class AdminSettingsController {
     let homeBannerUrl: string | null = null;
     let homeMainImageUrl: string | null = null;
     let aboutHeroUrl: string | null = null;
+    let seoOgImageUrl: string | null = null;
     const newAboutStoryImages: string[] = [];
     const teamPhotoUploads: Record<string, string> = {};
     const arrayFieldNames = new Set([
@@ -199,6 +201,16 @@ export class AdminSettingsController {
           const idx = part.fieldname.slice('aboutTeamPhoto_'.length);
           const uploaded = await this.uploadService.uploadBuffer(buffer, 'about', part.mimetype || 'image/jpeg');
           if (uploaded) teamPhotoUploads[idx] = uploaded;
+        }
+      } else if (part.type === 'file' && part.fieldname === 'seoOgImage') {
+        const buffer = await part.toBuffer();
+        if (buffer && buffer.length > 0) {
+          seoOgImageUrl = await this.uploadService.uploadBuffer(buffer, 'seo', part.mimetype || 'image/jpeg');
+        }
+      } else if (part.type === 'file') {
+        // Always drain unhandled file streams so busboy/fastify-multipart never deadlocks
+        if (part.file && typeof part.file.resume === 'function') {
+          part.file.resume();
         }
       } else if (part.type === 'field') {
         if (arrayFieldNames.has(part.fieldname)) {
@@ -290,6 +302,10 @@ export class AdminSettingsController {
       pairs.about_hero_image = aboutHeroUrl;
     } else if (fields.removeAboutHeroImage === '1') {
       pairs.about_hero_image = '';
+    }
+
+    if (seoOgImageUrl) {
+      pairs.seo_og_image = seoOgImageUrl;
     }
 
     const existingStoryImgs: string[] = Array.isArray(fields['existingAboutStoryImages[]'])

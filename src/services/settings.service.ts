@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { db } from '../db';
 import { settings, bankAccounts, taxRates, currencies, shippingMethods } from '../db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 @Injectable()
 export class SettingsService {
@@ -24,18 +24,25 @@ export class SettingsService {
   }
 
   async set(key: string, value: string) {
-    const existing = await this.get(key);
-    if (existing !== null) {
-      await db.update(settings).set({ value }).where(eq(settings.key, key));
-    } else {
-      await db.insert(settings).values({ key, value });
-    }
+    await db
+      .insert(settings)
+      .values({ key, value })
+      .onConflictDoUpdate({
+        target: settings.key,
+        set: { value },
+      });
   }
 
   async setMany(pairs: Record<string, string>) {
-    for (const [key, value] of Object.entries(pairs)) {
-      await this.set(key, value);
-    }
+    const entries = Object.entries(pairs).map(([key, value]) => ({ key, value }));
+    if (entries.length === 0) return;
+    await db
+      .insert(settings)
+      .values(entries)
+      .onConflictDoUpdate({
+        target: settings.key,
+        set: { value: sql`excluded.value` },
+      });
   }
 
   // Bank accounts
