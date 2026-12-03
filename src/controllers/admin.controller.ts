@@ -307,6 +307,28 @@ export class AdminController {
     return res.send({ ok: true });
   }
 
+  @Get('/push/status')
+  async getWebPushStatus(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    const auth = getAuthFromRequest(req, this.authService);
+    if (!auth) return res.status(401).send({ error: 'Unauthorized' });
+    if (auth.role !== 'seller') return res.status(403).send({ error: 'Forbidden' });
+    if (!this.webPushService) return res.status(503).send({ error: 'Web Push unavailable' });
+
+    const status = await this.webPushService.getStatus();
+    return res.send(status);
+  }
+
+  @Post('/push/test')
+  async testWebPush(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    const auth = getAuthFromRequest(req, this.authService);
+    if (!auth) return res.status(401).send({ error: 'Unauthorized' });
+    if (auth.role !== 'seller') return res.status(403).send({ error: 'Forbidden' });
+    if (!this.webPushService) return res.status(503).send({ error: 'Web Push unavailable' });
+
+    const result = await this.webPushService.sendTestToAdmins();
+    return res.send(result);
+  }
+
   @Get('/events/stream')
   async streamEvents(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
     const auth = getAuthFromRequest(req, this.authService);

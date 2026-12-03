@@ -42,22 +42,39 @@
     if (!swRegPromise) {
       swRegPromise = navigator.serviceWorker
         .register('/sw.js', { scope: '/' })
-        .catch(function () {
+        .catch(function (err) {
+          console.warn('[RuangUsahaRealtime] SW registration failed:', err && err.message ? err.message : err);
           return null;
         });
     }
     return swRegPromise;
   }
 
-  function subscribeAdminWebPush() {
+  function uint8ArrayToBase64Url(buf) {
+    if (!buf) return '';
+    var bytes = new Uint8Array(buf);
+    var bin = '';
+    for (var i = 0; i < bytes.byteLength; i++) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return window.btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function isAdminSession() {
     var path = window.location.pathname || '';
-    if (path.indexOf('/admin') !== 0) return;
-    if (!hasNotificationApi() || Notification.permission !== 'granted') return;
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
-    if (pushSubscribing) return;
+    return Boolean(window.__IS_ADMIN__) || path.indexOf('/admin') === 0;
+  }
+
+  function subscribeAdminWebPush() {
+    if (!isAdminSession()) return Promise.resolve(false);
+    if (!hasNotificationApi() || Notification.permission !== 'granted') return Promise.resolve(false);
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      return Promise.resolve(false);
+    }
+    if (pushSubscribing) return Promise.resolve(pushSubscribed);
 
     pushSubscribing = true;
-    ensureServiceWorkerRegistered()
+    return ensureServiceWorkerRegistered()
       .then(function () {
         return navigator.serviceWorker.ready;
       })
@@ -70,7 +87,20 @@
           .then(function (data) {
             if (!data || !data.publicKey) return null;
             return reg.pushManager.getSubscription().then(function (existing) {
-              if (existing) return existing;
+              if (existing) {
+                var existingKey = existing.options && existing.options.applicationServerKey
+                  ? uint8ArrayToBase64Url(existing.options.applicationServerKey)
+                  : '';
+                if (!existingKey || existingKey === data.publicKey) {
+                  return existing;
+                }
+                return existing.unsubscribe().then(function () {
+                  return reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(data.publicKey),
+                  });
+                });
+              }
               return reg.pushManager.subscribe({
                 userVisibleOnly: true,
                 applicationServerKey: urlBase64ToUint8Array(data.publicKey),
@@ -79,7 +109,7 @@
           });
       })
       .then(function (subscription) {
-        if (!subscription) return;
+        if (!subscription) return false;
         var payload = typeof subscription.toJSON === 'function' ? subscription.toJSON() : subscription;
         payload._csrf = getCsrfCookie();
         return fetch('/admin/push/subscribe', {
@@ -90,13 +120,33 @@
         }).then(function (res) {
           if (res && res.ok) {
             pushSubscribed = true;
+            return true;
           }
+          console.warn('[RuangUsahaRealtime] Push subscribe rejected:', res ? res.status : 'unknown');
+          return false;
         });
       })
-      .catch(function () {})
+      .catch(function (err) {
+        console.warn('[RuangUsahaRealtime] Push subscribe error:', err && err.message ? err.message : err);
+        return false;
+      })
       .finally(function () {
         pushSubscribing = false;
       });
+  }
+
+  function sendTestWebPush() {
+    if (!isAdminSession()) return Promise.resolve(null);
+    return subscribeAdminWebPush().then(function () {
+      return fetch('/admin/push/test', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ _csrf: getCsrfCookie() }),
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; });
+    });
   }
 
   function saveCoords(pos) {
@@ -322,13 +372,14 @@
     if (pushSubscribed) return;
 
     var title = ev.title || 'RuangUsaha';
-    var icon = window.__STORE_FAVICON__ || '/favicon.ico';
+    var icon = window.__STORE_NOTIF_ICON__ || '/static/images/icon-192.png';
     var options = {
       body: ev.body || '',
       icon: icon,
-      badge: icon,
+      badge: '/static/images/icon-192.png',
       tag: ev.id || 'ruangusaha-notif',
       renotify: true,
+      silent: false,
       vibrate: [200, 100, 200],
       data: { url: ev.url || '/admin' },
     };
@@ -408,6 +459,7 @@
 
   window.RuangUsahaRealtime = {
     requestPermissions: requestNativePermissionsSequentially,
+    testPush: sendTestWebPush,
   };
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -417,6 +469,10 @@
     var bell = document.getElementById('adminNotifBtn');
     if (bell) {
       bell.addEventListener('click', function () {
+        if (hasNotificationApi() && Notification.permission === 'granted') {
+          sendTestWebPush();
+          return;
+        }
         requestNativePermissionsSequentially();
         subscribeAdminWebPush();
       });

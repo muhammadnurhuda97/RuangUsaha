@@ -47,7 +47,11 @@
     const rawTouchLogo = (typeof storeLogo !== 'undefined' && storeLogo && !String(storeLogo).endsWith('.bin'))
       ? String(storeLogo)
       : rawFavicon;
+    const rawNotifIcon = (typeof storeLogo !== 'undefined' && storeLogo && /\.(png|jpe?g|webp)$/i.test(String(storeLogo)))
+      ? String(storeLogo)
+      : '/static/images/icon-192.png';
   %>
+  <link rel="manifest" href="/manifest.webmanifest">
   <% if (rawFavicon) { %>
   <link rel="icon" href="<%= rawFavicon %>">
   <link rel="shortcut icon" href="<%= rawFavicon %>">
@@ -66,7 +70,11 @@
   <link rel="stylesheet" href="/static/css/pages.css">
   <link rel="stylesheet" href="/static/css/storefront.css">
   <link rel="stylesheet" href="/static/css/admin.css">
-  <script>window.__STORE_FAVICON__ = <%- JSON.stringify(rawFavicon || '/favicon.ico') %>;</script>
+  <script>
+    window.__STORE_FAVICON__ = <%- JSON.stringify(rawFavicon || '/favicon.ico') %>;
+    window.__STORE_NOTIF_ICON__ = <%- JSON.stringify(rawNotifIcon) %>;
+    window.__IS_ADMIN__ = <%= typeof isAdmin !== 'undefined' && isAdmin ? 'true' : 'false' %>;
+  </script>
   <script src="/static/js/realtime-client.js" defer></script>
   <script>
   (function() {

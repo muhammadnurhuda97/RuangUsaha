@@ -118,6 +118,38 @@ async function bootstrap() {
       return reply.status(404).send('Service worker not found');
     }
 
+    if (url === '/manifest.webmanifest' || url.startsWith('/manifest.webmanifest?')) {
+      const name = cachedStoreName || (await settingsService.get('store_name')) || 'RuangUsaha';
+      const logo = cachedStoreLogo || (await settingsService.get('store_logo')) || '';
+      const validPngLogo = logo && /\.(png)$/i.test(logo) ? logo : '/static/images/icon-192.png';
+      return reply
+        .header('Content-Type', 'application/manifest+json; charset=utf-8')
+        .header('Cache-Control', 'public, max-age=300')
+        .send(
+          JSON.stringify({
+            name,
+            short_name: name.slice(0, 12),
+            start_url: '/',
+            display: 'standalone',
+            background_color: '#ffffff',
+            theme_color: '#0066cc',
+            icons: [
+              {
+                src: validPngLogo,
+                sizes: '192x192',
+                type: 'image/png',
+                purpose: 'any maskable',
+              },
+              {
+                src: '/static/images/icon-192.png',
+                sizes: '192x192',
+                type: 'image/png',
+              },
+            ],
+          }),
+        );
+    }
+
     if (url === '/favicon.ico') {
       const rawPath = cachedStoreFavicon || cachedStoreLogo || (await settingsService.get('store_favicon')) || (await settingsService.get('store_logo')) || '';
       if (rawPath && rawPath.startsWith('/uploads/') && !rawPath.endsWith('.bin')) {

@@ -24,6 +24,7 @@ export class WebPushService implements OnModuleInit {
   private initialized = false;
   private initPromise: Promise<void> | null = null;
   private publicKey = '';
+  private subject = 'mailto:support@ruangusaha.com';
   private subscribedRealtime = false;
 
   constructor(
@@ -45,13 +46,35 @@ export class WebPushService implements OnModuleInit {
     }
   }
 
+  private resolveVapidSubject(storeEmail?: string | null): string {
+    const email = String(storeEmail || '').trim();
+    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !/\.(local|localhost)$/i.test(email) && !/@localhost$/i.test(email)) {
+      return `mailto:${email}`;
+    }
+    const envUrl = String(process.env.APP_URL || process.env.SITE_URL || '').trim();
+    if (envUrl && /^https:\/\//i.test(envUrl) && !/localhost|127\.0\.0\.1/i.test(envUrl)) {
+      return envUrl;
+    }
+    return 'mailto:support@ruangusaha.com';
+  }
+
+  private async resolveNotifIcon(): Promise<string> {
+    try {
+      const logo = String((await this.settingsService.get('store_logo')) || '').trim();
+      if (logo && /\.(png|jpe?g|webp)$/i.test(logo)) {
+        return logo;
+      }
+    } catch {}
+    return '/static/images/icon-192.png';
+  }
+
   private async ensureInitialized(): Promise<void> {
     if (this.initialized && this.publicKey) return;
     if (this.initPromise) return this.initPromise;
 
     this.initPromise = (async () => {
       try {
-        const existing = await this.settingsService.getMany([VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY]);
+        const existing = await this.settingsService.getMany([VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, 'store_email']);
         let pub = (existing[VAPID_PUBLIC_KEY] || '').trim();
         let priv = (existing[VAPID_PRIVATE_KEY] || '').trim();
 
@@ -63,7 +86,8 @@ export class WebPushService implements OnModuleInit {
           await this.settingsService.set(VAPID_PRIVATE_KEY, priv);
         }
 
-        webpush.setVapidDetails('mailto:admin@ruangusaha.local', pub, priv);
+        this.subject = this.resolveVapidSubject(existing.store_email);
+        webpush.setVapidDetails(this.subject, pub, priv);
         this.publicKey = pub;
         this.initialized = true;
       } finally {
@@ -114,22 +138,39 @@ export class WebPushService implements OnModuleInit {
       updatedAt: new Date().toISOString(),
     });
     await this.setAdminSubscriptions(filtered);
+    console.log(`[WebPushService] Saved admin push subscription (total=${Math.min(filtered.length, MAX_SUBSCRIPTIONS)})`);
     return true;
   }
 
-  async sendToAdmins(ev: RealtimeNotificationEvent): Promise<void> {
+  async getStatus(): Promise<{ initialized: boolean; subject: string; subscriptionCount: number }> {
+    await this.ensureInitialized();
+    const subs = await this.getAdminSubscriptions();
+    return {
+      initialized: this.initialized,
+      subject: this.subject,
+      subscriptionCount: subs.length,
+    };
+  }
+
+  async sendToAdmins(ev: RealtimeNotificationEvent): Promise<{ subscriptionCount: number; sent: number; failed: number; errors: string[] }> {
+    const errors: string[] = [];
+    let sent = 0;
+    let failed = 0;
     try {
       await this.ensureInitialized();
       const subs = await this.getAdminSubscriptions();
-      if (subs.length === 0) return;
+      if (subs.length === 0) {
+        return { subscriptionCount: 0, sent: 0, failed: 0, errors };
+      }
 
+      const icon = await this.resolveNotifIcon();
       const payload = JSON.stringify({
         id: ev.id,
         title: ev.title,
         body: ev.body,
         url: ev.url || '/admin',
-        icon: '/favicon.ico',
-        badge: '/favicon.ico',
+        icon,
+        badge: '/static/images/icon-192.png',
         tag: ev.id,
       });
 
@@ -144,14 +185,21 @@ export class WebPushService implements OnModuleInit {
                 keys: sub.keys,
               },
               payload,
-              { TTL: 86400 },
+              {
+                TTL: 86400,
+                urgency: 'high',
+              },
             );
+            sent++;
           } catch (err: any) {
+            failed++;
             const code = err?.statusCode;
+            const msg = String(code || err?.body || err?.message || err);
+            errors.push(msg);
             if (code === 404 || code === 410) {
               expiredEndpoints.add(sub.endpoint);
             } else {
-              console.warn('[WebPushService] Failed push delivery:', code || err?.message || err);
+              console.warn('[WebPushService] Failed push delivery:', msg);
             }
           }
         }),
@@ -161,8 +209,28 @@ export class WebPushService implements OnModuleInit {
         const remaining = subs.filter((s) => !expiredEndpoints.has(s.endpoint));
         await this.setAdminSubscriptions(remaining);
       }
+      console.log(`[WebPushService] Delivered push (${ev.type}) total=${subs.length} sent=${sent} failed=${failed}`);
+      return { subscriptionCount: subs.length, sent, failed, errors };
     } catch (err) {
-      console.warn('[WebPushService] sendToAdmins error:', (err as Error)?.message || err);
+      const msg = (err as Error)?.message || String(err);
+      console.warn('[WebPushService] sendToAdmins error:', msg);
+      errors.push(msg);
+      return { subscriptionCount: 0, sent, failed, errors };
     }
+  }
+
+  async sendTestToAdmins(): Promise<{ ok: boolean; subscriptionCount: number; sent: number; failed: number; errors: string[] }> {
+    const result = await this.sendToAdmins({
+      id: `test-${Date.now()}`,
+      type: 'order:created',
+      title: 'Tes Notifikasi RuangUsaha',
+      body: 'Notifikasi heads-up & lock screen aktif di perangkat ini.',
+      url: '/admin',
+      createdAt: new Date().toISOString(),
+    });
+    return {
+      ok: result.sent > 0,
+      ...result,
+    };
   }
 }

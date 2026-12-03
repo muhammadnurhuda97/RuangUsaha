@@ -17,13 +17,16 @@ self.addEventListener('push', function (event) {
   }
 
   var title = payload.title || 'RuangUsaha';
+  var defaultIcon = '/static/images/icon-192.png';
   var options = {
     body: payload.body || '',
-    icon: payload.icon || '/favicon.ico',
-    badge: payload.badge || payload.icon || '/favicon.ico',
+    icon: payload.icon || defaultIcon,
+    badge: payload.badge || defaultIcon,
     tag: payload.tag || payload.id || 'ruangusaha-notif',
     renotify: true,
+    silent: false,
     vibrate: [200, 100, 200],
+    timestamp: Date.now(),
     data: {
       url: payload.url || '/admin',
     },
