@@ -214,6 +214,19 @@ export class ProductService {
     }
   }
 
+  /** Lightweight listing of active products for dynamic sitemap.xml generation */
+  async listForSitemap(): Promise<Array<{ slug: string; category: string | null; updatedAt: Date | null; createdAt: Date | null }>> {
+    return db.select({
+      slug: products.slug,
+      category: products.category,
+      updatedAt: products.updatedAt,
+      createdAt: products.createdAt,
+    })
+      .from(products)
+      .where(eq(products.isActive, true))
+      .orderBy(desc(products.updatedAt));
+  }
+
   generateSlug(name: string): string {
     return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   }

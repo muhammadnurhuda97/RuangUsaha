@@ -784,4 +784,108 @@ export class StorefrontController {
     await this.saveProductReview(product.id, { name, rating, comment });
     return res.redirect(`/product/${slug}?reviewSaved=1#ulasan`, 302);
   }
+
+  private resolveBaseUrl(req: FastifyRequest): string {
+    const envUrl = String(process.env.APP_URL || process.env.SITE_URL || '').trim().replace(/\/+$/, '');
+    if (envUrl && /^https?:\/\//i.test(envUrl)) {
+      return envUrl;
+    }
+    const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+    const proto = rawProto === 'https' ? 'https' : 'http';
+    const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:4000').split(',')[0].trim();
+    return `${proto}://${rawHost}`;
+  }
+
+  private escapeXml(value: string): string {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
+  @Get('/sitemap.xml')
+  async sitemapXml(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    const baseUrl = this.resolveBaseUrl(req);
+    const items = typeof this.productService.listForSitemap === 'function'
+      ? await this.productService.listForSitemap()
+      : [];
+
+    const todayDate = new Date().toISOString().slice(0, 10);
+    const entries: Array<{ loc: string; lastmod?: string; changefreq: string; priority: string }> = [
+      { loc: `${baseUrl}/`, lastmod: todayDate, changefreq: 'daily', priority: '1.0' },
+      { loc: `${baseUrl}/products`, lastmod: todayDate, changefreq: 'daily', priority: '0.9' },
+      { loc: `${baseUrl}/service`, lastmod: todayDate, changefreq: 'weekly', priority: '0.8' },
+      { loc: `${baseUrl}/about`, changefreq: 'monthly', priority: '0.6' },
+    ];
+
+    const seenCategories = new Set<string>();
+    for (const item of items) {
+      const cat = String(item.category || '').trim();
+      if (cat && !seenCategories.has(cat)) {
+        seenCategories.add(cat);
+        entries.push({
+          loc: `${baseUrl}/products?category=${encodeURIComponent(cat)}`,
+          changefreq: 'weekly',
+          priority: '0.7',
+        });
+      }
+    }
+
+    for (const item of items) {
+      if (!item.slug) continue;
+      const modDate = item.updatedAt || item.createdAt;
+      const lastmod = modDate ? new Date(modDate).toISOString().slice(0, 10) : undefined;
+      entries.push({
+        loc: `${baseUrl}/product/${encodeURIComponent(item.slug)}`,
+        lastmod,
+        changefreq: 'weekly',
+        priority: '0.8',
+      });
+    }
+
+    const xmlLines = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...entries.map((e) => {
+        const parts = [`    <loc>${this.escapeXml(e.loc)}</loc>`];
+        if (e.lastmod) parts.push(`    <lastmod>${this.escapeXml(e.lastmod)}</lastmod>`);
+        parts.push(`    <changefreq>${e.changefreq}</changefreq>`);
+        parts.push(`    <priority>${e.priority}</priority>`);
+        return `  <url>\n${parts.join('\n')}\n  </url>`;
+      }),
+      '</urlset>',
+    ];
+
+    return res
+      .header('Content-Type', 'application/xml; charset=utf-8')
+      .header('Cache-Control', 'public, max-age=300')
+      .send(xmlLines.join('\n'));
+  }
+
+  @Get('/robots.txt')
+  async robotsTxt(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    const baseUrl = this.resolveBaseUrl(req);
+    const body = [
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /admin',
+      'Disallow: /dashboard',
+      'Disallow: /cart',
+      'Disallow: /checkout',
+      'Disallow: /payment',
+      'Disallow: /auth',
+      'Disallow: /api/',
+      'Disallow: /invoice/',
+      'Disallow: /setup',
+      `Sitemap: ${baseUrl}/sitemap.xml`,
+      '',
+    ].join('\n');
+
+    return res
+      .header('Content-Type', 'text/plain; charset=utf-8')
+      .header('Cache-Control', 'public, max-age=3600')
+      .send(body);
+  }
 }
