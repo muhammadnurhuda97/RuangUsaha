@@ -238,7 +238,7 @@ export class AdminSettingsWhatsappController {
       return res.status(400).send({ ok: false, message: 'Nomor tujuan dan isi pesan tes wajib diisi.' });
     }
 
-    const result = await this.waGateway.sendMessage(number, message);
+    const result = await this.waGateway.sendMessage(number, message, { skipRetry: true });
     return res.send(result);
   }
 }

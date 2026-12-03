@@ -1,10 +1,25 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { SettingsService } from './settings.service';
 import { AuthService } from './auth.service';
 import { resolveBaseUrl } from '../common/url.helper';
 import { renderWaTemplateString } from '../common/wa-templates';
 
 export const DEFAULT_WA_GATEWAY_BASE_URL = 'https://whatsapp.rmt-lumajangnetwork.my.id';
+const WA_RETRY_QUEUE_KEY = 'wa_gateway_retry_queue';
+const WA_RETRY_DELAYS_SEC = [15, 30, 60, 120, 300, 600, 900, 1800];
+const WA_RETRY_MAX_ITEMS = 100;
+
+export interface WaRetryQueueItem {
+  id: string;
+  to: string;
+  message: string;
+  footer?: string;
+  attempts: number;
+  maxAttempts: number;
+  nextRetryAt: number;
+  createdAt: number;
+  lastError?: string;
+}
 
 export interface WaGatewayConfig {
   enabled: boolean;
@@ -22,13 +37,43 @@ export interface WaGatewayOverrides {
 }
 
 @Injectable()
-export class WhatsappGatewayService {
+export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
   private readonly manualReminderTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private retryTimer: ReturnType<typeof setInterval> | null = null;
+  private retrySweepRunning = false;
 
   constructor(
     private readonly settingsService: SettingsService,
     @Optional() private readonly authService?: AuthService,
   ) {}
+
+  onModuleInit() {
+    if (process.env.VITEST) return;
+    const startupTimer = setTimeout(() => {
+      this.processRetryQueue().catch((err) => {
+        console.warn(`[${this.formatLogTime()}] [wa-gateway] Initial retry sweep failed:`, err);
+      });
+    }, 5000);
+    if (typeof (startupTimer as any).unref === 'function') {
+      (startupTimer as any).unref();
+    }
+
+    this.retryTimer = setInterval(() => {
+      this.processRetryQueue().catch((err) => {
+        console.warn(`[${this.formatLogTime()}] [wa-gateway] Periodic retry sweep failed:`, err);
+      });
+    }, 15 * 1000);
+    if (typeof (this.retryTimer as any).unref === 'function') {
+      (this.retryTimer as any).unref();
+    }
+  }
+
+  onModuleDestroy() {
+    if (this.retryTimer) {
+      clearInterval(this.retryTimer);
+      this.retryTimer = null;
+    }
+  }
 
   private formatLogTime(date = new Date()): string {
     const parts = new Intl.DateTimeFormat('en-GB', {
@@ -312,18 +357,141 @@ export class WhatsappGatewayService {
     };
   }
 
+  private isPermanentSendFailure(status: number, msg: string): boolean {
+    if (status === 401 || status === 403 || status === 404) return true;
+    return /not\s+registered|invalid\s+number|nomor\s+tidak\s+terdaftar|invalid\s+api\s*key|unauthorized/i.test(msg || '');
+  }
+
+  private async loadRetryQueue(): Promise<WaRetryQueueItem[]> {
+    if (typeof this.settingsService?.get !== 'function') return [];
+    try {
+      const raw = await this.settingsService.get(WA_RETRY_QUEUE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((x) => x && typeof x.to === 'string' && typeof x.message === 'string')
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private async saveRetryQueue(items: WaRetryQueueItem[]): Promise<void> {
+    if (typeof this.settingsService?.set !== 'function') return;
+    await this.settingsService.set(WA_RETRY_QUEUE_KEY, JSON.stringify(items.slice(-WA_RETRY_MAX_ITEMS)));
+  }
+
+  private async enqueueRetry(to: string, message: string, footer: string | undefined, lastError: string): Promise<boolean> {
+    if (typeof this.settingsService?.set !== 'function') return false;
+    try {
+      const now = Date.now();
+      const queue = await this.loadRetryQueue();
+      const dup = queue.find((item) => item.to === to && item.message === message && now - item.createdAt < 10 * 60 * 1000);
+      if (dup) return true;
+
+      queue.push({
+        id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+        to,
+        message,
+        footer,
+        attempts: 0,
+        maxAttempts: WA_RETRY_DELAYS_SEC.length,
+        nextRetryAt: now + WA_RETRY_DELAYS_SEC[0] * 1000,
+        createdAt: now,
+        lastError: String(lastError || '').slice(0, 200),
+      });
+      await this.saveRetryQueue(queue);
+      console.log(`[${this.formatLogTime()}] [wa-gateway] Queued failed WA message for retry to=${to} (pending=${Math.min(queue.length, WA_RETRY_MAX_ITEMS)})`);
+      return true;
+    } catch (err) {
+      console.warn(`[${this.formatLogTime()}] [wa-gateway] Failed to enqueue retry:`, err);
+      return false;
+    }
+  }
+
+  async getRetryQueueStats(): Promise<{ pendingCount: number; items: WaRetryQueueItem[] }> {
+    const items = await this.loadRetryQueue();
+    return { pendingCount: items.length, items };
+  }
+
+  async processRetryQueue(): Promise<{ processed: number; delivered: number; requeued: number; dropped: number; pending: number }> {
+    if (this.retrySweepRunning) {
+      return { processed: 0, delivered: 0, requeued: 0, dropped: 0, pending: 0 };
+    }
+    this.retrySweepRunning = true;
+    try {
+      const queue = await this.loadRetryQueue();
+      if (queue.length === 0) {
+        return { processed: 0, delivered: 0, requeued: 0, dropped: 0, pending: 0 };
+      }
+
+      const cfg = await this.getConfig();
+      if (!cfg.enabled || !cfg.apiKey || !cfg.sender) {
+        return { processed: 0, delivered: 0, requeued: 0, dropped: 0, pending: queue.length };
+      }
+
+      const now = Date.now();
+      const remaining: WaRetryQueueItem[] = [];
+      let processed = 0;
+      let delivered = 0;
+      let requeued = 0;
+      let dropped = 0;
+
+      for (const item of queue) {
+        if (item.nextRetryAt > now) {
+          remaining.push(item);
+          continue;
+        }
+        processed++;
+        const res = await this.sendMessage(item.to, item.message, {
+          footer: item.footer,
+          skipRetry: true,
+        });
+        if (res.ok) {
+          delivered++;
+          console.log(`[${this.formatLogTime()}] [wa-gateway] retry DELIVERED to=${item.to} attempt=${item.attempts + 1}`);
+        } else {
+          const nextAttempts = item.attempts + 1;
+          const permanent = Boolean((res as any).permanent);
+          if (permanent || nextAttempts >= item.maxAttempts) {
+            dropped++;
+            console.warn(`[${this.formatLogTime()}] [wa-gateway] retry DROPPED to=${item.to} attempts=${nextAttempts}: ${res.message}`);
+          } else {
+            const delaySec = WA_RETRY_DELAYS_SEC[Math.min(nextAttempts, WA_RETRY_DELAYS_SEC.length - 1)];
+            remaining.push({
+              ...item,
+              attempts: nextAttempts,
+              nextRetryAt: Date.now() + delaySec * 1000,
+              lastError: String(res.message || '').slice(0, 200),
+            });
+            requeued++;
+            console.warn(`[${this.formatLogTime()}] [wa-gateway] retry REQUEUED to=${item.to} attempt=${nextAttempts}/${item.maxAttempts} nextIn=${delaySec}s: ${res.message}`);
+          }
+        }
+      }
+
+      if (processed > 0) {
+        await this.saveRetryQueue(remaining);
+      }
+
+      return { processed, delivered, requeued, dropped, pending: remaining.length };
+    } finally {
+      this.retrySweepRunning = false;
+    }
+  }
+
   async sendMessage(
     to: string,
     message: string,
-    opts?: { footer?: string; overrides?: WaGatewayOverrides },
-  ) {
+    opts?: { footer?: string; overrides?: WaGatewayOverrides; skipRetry?: boolean },
+  ): Promise<{ ok: boolean; message: string; raw: any; queuedForRetry?: boolean; permanent?: boolean }> {
     const auth = await this.resolveAuth(opts?.overrides);
     const number = this.normalizePhone(to);
     if (!auth.apiKey || !auth.sender) {
-      return { ok: false, message: 'API Key dan Nomor Device Pengirim belum dikonfigurasi.', raw: null };
+      return { ok: false, queuedForRetry: false, permanent: true, message: 'API Key dan Nomor Device Pengirim belum dikonfigurasi.', raw: null };
     }
     if (!number || !String(message || '').trim()) {
-      return { ok: false, message: 'Nomor tujuan dan isi pesan wajib diisi.', raw: null };
+      return { ok: false, queuedForRetry: false, permanent: true, message: 'Nomor tujuan dan isi pesan wajib diisi.', raw: null };
     }
 
     const payload: Record<string, unknown> = {
@@ -344,27 +512,52 @@ export class WhatsappGatewayService {
 
     if (res.error) {
       console.warn(`[${this.formatLogTime()}] [wa-gateway] sendMessage error from=${auth.sender} to=${number}: ${res.error}`);
-      return { ok: false, message: res.error, raw: null };
+      let queuedForRetry = false;
+      if (!opts?.skipRetry && !opts?.overrides) {
+        queuedForRetry = await this.enqueueRetry(number, String(message), footer, res.error);
+      }
+      return { ok: false, queuedForRetry, permanent: false, message: res.error, raw: null };
     }
 
     const data = res.data || {};
-    const ok = Boolean(data.status === true || (res.ok && data.status !== false));
+    const ok = Boolean(
+      res.ok &&
+      data.status !== false &&
+      data.status !== 'false' &&
+      data.success !== false &&
+      !data.error,
+    );
     const msg = String(data.msg || data.message || (ok ? 'Pesan berhasil dikirim!' : 'Gagal mengirim pesan.'));
     if (ok) {
       console.log(`[${this.formatLogTime()}] [wa-gateway] sendMessage OK from=${auth.sender} to=${number}: ${msg}`);
-    } else {
-      let rawSnippet = '';
-      try {
-        const sanitized = { ...data };
-        delete sanitized.api_key;
-        rawSnippet = JSON.stringify(sanitized).slice(0, 300);
-      } catch {
-        rawSnippet = String(data).slice(0, 300);
-      }
-      console.warn(`[${this.formatLogTime()}] [wa-gateway] sendMessage FAILED from=${auth.sender} to=${number} status=${res.status}: ${msg} raw=${rawSnippet}`);
+      return {
+        ok: true,
+        queuedForRetry: false,
+        permanent: false,
+        message: msg,
+        raw: data,
+      };
+    }
+
+    let rawSnippet = '';
+    try {
+      const sanitized = { ...data };
+      delete sanitized.api_key;
+      rawSnippet = JSON.stringify(sanitized).slice(0, 300);
+    } catch {
+      rawSnippet = String(data).slice(0, 300);
+    }
+    console.warn(`[${this.formatLogTime()}] [wa-gateway] sendMessage FAILED from=${auth.sender} to=${number} status=${res.status}: ${msg} raw=${rawSnippet}`);
+
+    const permanent = this.isPermanentSendFailure(res.status, msg);
+    let queuedForRetry = false;
+    if (!permanent && !opts?.skipRetry && !opts?.overrides) {
+      queuedForRetry = await this.enqueueRetry(number, String(message), footer, msg);
     }
     return {
-      ok,
+      ok: false,
+      queuedForRetry,
+      permanent,
       message: msg,
       raw: data,
     };
