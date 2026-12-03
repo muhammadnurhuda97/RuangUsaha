@@ -483,6 +483,18 @@
     );
   }
 
+  function isMobileOrTabletDevice() {
+    var ua = (window.navigator && window.navigator.userAgent) || '';
+    var isMobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|Silk|Kindle/i.test(ua);
+    var isIpadOs = /Macintosh/i.test(ua) && Number(window.navigator.maxTouchPoints || 0) > 1;
+    var isCoarseTouch = Boolean(
+      window.matchMedia &&
+      window.matchMedia('(pointer: coarse)').matches &&
+      window.innerWidth <= 1024,
+    );
+    return isMobileUa || isIpadOs || isCoarseTouch;
+  }
+
   function isIosSafari() {
     var ua = (window.navigator && window.navigator.userAgent) || '';
     var isIos = /iPad|iPhone|iPod/.test(ua) || (ua.indexOf('Mac') !== -1 && 'ontouchend' in document);
@@ -527,7 +539,7 @@
   }
 
   function renderPwaInstallBanner(mode) {
-    if (isStandalonePwa() || isPwaBannerDismissed()) return;
+    if (!isMobileOrTabletDevice() || isStandalonePwa() || isPwaBannerDismissed()) return;
     if (document.getElementById('ruPwaInstallBanner') || !document.body) return;
 
     var storeName = window.__STORE_NAME__ || 'RuangUsaha';
@@ -605,6 +617,7 @@
   }
 
   window.addEventListener('beforeinstallprompt', function (e) {
+    if (!isMobileOrTabletDevice()) return;
     e.preventDefault();
     deferredInstallPrompt = e;
     renderPwaInstallBanner('android');
