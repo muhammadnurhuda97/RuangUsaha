@@ -20,6 +20,41 @@ export class AdminProductsController {
     return requireAdmin(req, res, this.authService);
   }
 
+  private resolveProductsReturnUrl(
+    rawReturnTo?: string,
+    fallbackReferer?: string,
+    removedCategory?: string,
+  ): string {
+    let candidate = '';
+    const cleanReturn = String(rawReturnTo || '').trim();
+    if (cleanReturn.startsWith('/admin/products') && !cleanReturn.startsWith('//')) {
+      candidate = cleanReturn;
+    } else if (fallbackReferer) {
+      try {
+        const parsed = new URL(String(fallbackReferer));
+        if (parsed.pathname === '/admin/products') {
+          candidate = `${parsed.pathname}${parsed.search}`;
+        }
+      } catch {}
+    }
+
+    if (!candidate) return '/admin/products';
+
+    if (removedCategory) {
+      try {
+        const u = new URL(candidate, 'http://localhost');
+        const activeCat = (u.searchParams.get('category') || '').trim();
+        if (activeCat && activeCat.toLowerCase() === removedCategory.trim().toLowerCase()) {
+          u.searchParams.delete('category');
+          u.searchParams.delete('page');
+        }
+        return `${u.pathname}${u.search}`;
+      } catch {}
+    }
+
+    return candidate;
+  }
+
   /**
    * Load AI config for direct browser-side calls from the product form.
    * API key is returned to the admin's own browser (same-origin, admin-only
@@ -265,14 +300,14 @@ export class AdminProductsController {
 
     if (!name) {
       if (isJson) return res.status(400).send({ ok: false, error: 'Nama kategori wajib diisi.' });
-      return res.redirect('/admin/products', 302);
+      return res.redirect(this.resolveProductsReturnUrl(undefined, String(req.headers.referer || '')), 302);
     }
 
     const categories = await this.deleteCategoryName(name);
     if (isJson) {
       return res.send({ ok: true, deleted: name, categories });
     }
-    return res.redirect('/admin/products', 302);
+    return res.redirect(this.resolveProductsReturnUrl(undefined, String(req.headers.referer || ''), name), 302);
   }
 
   @Post('/quick')
@@ -404,6 +439,11 @@ export class AdminProductsController {
     const product = await this.productService.getById(id);
     if (!product) return res.status(404).send('Product not found');
 
+    const returnTo = this.resolveProductsReturnUrl(
+      String((req.query as any)?.returnTo || ''),
+      String(req.headers.referer || ''),
+    );
+
     return res.view('admin/product-form.ejs', {
       pageTitle: `Edit ${product.name} — Admin`,
       userName: user?.name || 'Admin',
@@ -412,6 +452,7 @@ export class AdminProductsController {
       categories: await this.getAllCategoryNames(),
       error: null,
       aiConfig: await this.getAiConfig(),
+      returnTo,
     });
   }
 
@@ -489,7 +530,7 @@ export class AdminProductsController {
       }
     }
 
-    return res.redirect('/admin/products', 302);
+    return res.redirect(this.resolveProductsReturnUrl(fields.returnTo, String(req.headers.referer || '')), 302);
   }
 
   @Post('/:id/toggle')
@@ -498,16 +539,7 @@ export class AdminProductsController {
     if (!auth) return;
 
     await this.productService.toggleActive(id);
-    const referer = String(req.headers.referer || '');
-    try {
-      if (referer) {
-        const parsed = new URL(referer);
-        if (parsed.pathname === '/admin/products') {
-          return res.redirect(`${parsed.pathname}${parsed.search}`, 302);
-        }
-      }
-    } catch {}
-    return res.redirect('/admin/products', 302);
+    return res.redirect(this.resolveProductsReturnUrl(undefined, String(req.headers.referer || '')), 302);
   }
 
   @Post('/:id/delete')
@@ -516,7 +548,7 @@ export class AdminProductsController {
     if (!auth) return;
 
     await this.productService.delete(id);
-    return res.redirect('/admin/products', 302);
+    return res.redirect(this.resolveProductsReturnUrl(undefined, String(req.headers.referer || '')), 302);
   }
 
   /* ── Image Management ────────────────────────── */

@@ -88,7 +88,7 @@ function adminProductsUrl(overrides) {
       <% categoryList.forEach(function(cat) { %>
       <div style="display:inline-flex;align-items:center;border-radius:9999px;overflow:hidden;border:1px solid <%= currentCat === cat ? 'var(--color-primary, #0066cc)' : 'var(--color-border, #e2e8f0)' %>;background:<%= currentCat === cat ? 'var(--color-primary, #0066cc)' : 'var(--color-surface, #fff)' %>;">
         <a href="<%= adminProductsUrl({ category: cat, page: 1 }) %>" class="btn btn-sm" style="border:none;border-radius:0;background:transparent;color:<%= currentCat === cat ? '#fff' : 'inherit' %>;padding-right:6px;"><%= cat %></a>
-        <form action="/admin/products/categories/delete" method="post" style="display:inline;margin:0;" onsubmit="return confirm('Hapus kategori &quot;<%= cat %>&quot;? Produk dengan kategori ini akan menjadi tanpa kategori.');">
+        <form action="/admin/products/categories/delete" method="post" class="js-preserve-scroll-form" style="display:inline;margin:0;" onsubmit="return confirm('Hapus kategori &quot;<%= cat %>&quot;? Produk dengan kategori ini akan menjadi tanpa kategori.');">
           <input type="hidden" name="name" value="<%= cat %>">
           <button type="submit" title="Hapus kategori <%= cat %>" aria-label="Hapus kategori <%= cat %>" style="border:none;background:transparent;color:<%= currentCat === cat ? 'rgba(255,255,255,0.85)' : '#94a3b8' %>;padding:4px 9px 4px 4px;cursor:pointer;font-size:14px;line-height:1;font-weight:700;">&times;</button>
         </form>
@@ -154,10 +154,10 @@ function adminProductsUrl(overrides) {
               </td>
               <td>
                 <div class="admin-actions">
-                  <a href="/admin/products/<%= product.id %>/edit" class="admin-action-btn" title="<%= t('admin.edit') %>">
+                  <a href="/admin/products/<%= product.id %>/edit?returnTo=<%= encodeURIComponent(adminProductsUrl({ page: currentPageNum })) %>" class="admin-action-btn js-preserve-scroll" title="<%= t('admin.edit') %>">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   </a>
-                  <form action="/admin/products/<%= product.id %>/toggle" method="post" style="display:inline;">
+                  <form action="/admin/products/<%= product.id %>/toggle" method="post" class="js-preserve-scroll-form" style="display:inline;">
                     <% if (product.isActive) { %>
                     <button type="submit" class="admin-action-btn" title="Sembunyikan dari toko">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -168,7 +168,7 @@ function adminProductsUrl(overrides) {
                     </button>
                     <% } %>
                   </form>
-                  <form action="/admin/products/<%= product.id %>/delete" method="post" style="display:inline;" onsubmit="return confirm('<%= t('admin.confirm_delete_product', 'Are you sure you want to delete this product?') %>');">
+                  <form action="/admin/products/<%= product.id %>/delete" method="post" class="js-preserve-scroll-form" style="display:inline;" onsubmit="return confirm('<%= t('admin.confirm_delete_product', 'Are you sure you want to delete this product?') %>');">
                     <button type="submit" class="admin-action-btn admin-action-danger" title="<%= t('admin.delete') %>">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     </button>
@@ -237,6 +237,38 @@ function adminProductsUrl(overrides) {
   </div>
 </div>
 
+<script>
+(function() {
+  var SCROLL_KEY = 'ruangusaha_admin_products_scroll';
+  function saveScrollPos() {
+    try {
+      sessionStorage.setItem(SCROLL_KEY, JSON.stringify({
+        path: window.location.pathname + window.location.search,
+        y: window.scrollY || window.pageYOffset || 0
+      }));
+    } catch (e) {}
+  }
+  try {
+    var raw = sessionStorage.getItem(SCROLL_KEY);
+    if (raw) {
+      var saved = JSON.parse(raw);
+      sessionStorage.removeItem(SCROLL_KEY);
+      if (saved && typeof saved.y === 'number' && saved.y > 0) {
+        requestAnimationFrame(function() {
+          window.scrollTo(0, saved.y);
+        });
+      }
+    }
+  } catch (e) {}
+
+  document.querySelectorAll('.js-preserve-scroll').forEach(function(el) {
+    el.addEventListener('click', saveScrollPos);
+  });
+  document.querySelectorAll('.js-preserve-scroll-form').forEach(function(f) {
+    f.addEventListener('submit', saveScrollPos);
+  });
+})();
+</script>
 <script>
 (function() {
   var modal = document.getElementById('importXlsxModal');

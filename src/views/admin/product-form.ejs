@@ -4,6 +4,7 @@ function formatRp(amount) {
   return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
 }
 var isEdit = typeof product !== 'undefined' && product && product.id;
+var backToUrl = (typeof returnTo !== 'undefined' && returnTo) ? returnTo : '/admin/products';
 var p = isEdit ? product : { name: '', slug: '', sku: '', category: '', rack: '', description: '', price: '', wholesalePrice: '', wholesaleMinQty: '', weight: '', stock: '', minOrder: 1, metaTitle: '', metaDescription: '', allowDp: false, condition: '', isBestseller: false, customShippingEnabled: false, customShippingPrice: 0, isActive: true, images: [], variants: [] };
 var formAction = isEdit ? '/admin/products/' + p.id : '/admin/products';
 var images = p.images || [];
@@ -23,7 +24,7 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
     <!-- Header -->
     <div class="admin-topbar">
       <div class="admin-topbar-left" style="display:flex; align-items:center; gap:var(--space-4);">
-        <a href="/admin/products" class="admin-back-btn" title="<%= t('admin.back_to_products', 'Back to products') %>">
+        <a href="<%= backToUrl %>" class="admin-back-btn" title="<%= t('admin.back_to_products', 'Back to products') %>">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
         </a>
         <div>
@@ -41,6 +42,7 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
     <% } %>
 
     <form action="<%= formAction %>" method="post" enctype="multipart/form-data" id="productForm">
+      <input type="hidden" name="returnTo" value="<%= backToUrl %>">
       <div class="admin-form-grid">
         <!-- Left column -->
         <div class="admin-form-main">
