@@ -1,7 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { db } from '../db';
 import { products, productImages, productVariants } from '../db/schema';
-import { eq, like, desc, asc, gt, sql, and, SQL } from 'drizzle-orm';
+import { eq, ne, like, desc, asc, gt, sql, and, SQL } from 'drizzle-orm';
 import { normalizeProductCondition } from '../common/product-xlsx.helper';
 import { RedisService } from './redis.service';
 
@@ -139,14 +139,30 @@ export class ProductService {
       .orderBy(desc(productImages.isPrimary), asc(productImages.sortOrder));
   }
 
+  async ensureUniqueSlug(rawSlug: string, excludeId?: string): Promise<string> {
+    const base = this.generateSlug(rawSlug) || `product-${Date.now().toString(36)}`;
+    let candidate = base;
+    for (let i = 2; i <= 21; i++) {
+      const whereClause = excludeId
+        ? and(eq(products.slug, candidate), ne(products.id, excludeId))
+        : eq(products.slug, candidate);
+      const [existing] = await db.select({ id: products.id }).from(products).where(whereClause).limit(1);
+      if (!existing) return candidate;
+      candidate = `${base}-${i}`;
+    }
+    return `${base}-${Date.now().toString(36)}`;
+  }
+
   async create(data: {
     name: string; slug: string; sku?: string | null; category?: string | null; rack?: string | null; description?: string | null;
     price: number; wholesalePrice?: number | null; wholesaleMinQty?: number | null; weight: number; stock: number; minOrder?: number;
     metaTitle?: string | null; metaDescription?: string | null; ogImage?: string | null; allowDp?: boolean; condition?: string | null; isBestseller?: boolean; isActive?: boolean;
     customShippingEnabled?: boolean; customShippingPrice?: number;
   }) {
+    const slug = await this.ensureUniqueSlug(data.slug || data.name);
     const [product] = await db.insert(products).values({
       ...data,
+      slug,
       minOrder: data.minOrder || 1,
       allowDp: data.allowDp ?? false,
       condition: normalizeProductCondition(data.condition),
@@ -170,6 +186,9 @@ export class ProductService {
       ...(data.condition !== undefined ? { condition: normalizeProductCondition(data.condition) } : {}),
       updatedAt: new Date(),
     };
+    if (data.slug !== undefined) {
+      payload.slug = await this.ensureUniqueSlug(data.slug, id);
+    }
     const [product] = await db.update(products)
       .set(payload)
       .where(eq(products.id, id))
