@@ -314,6 +314,48 @@ Keluhan / Catatan: {service_notes}
 Kami akan mengirimkan informasi dan link invoice setelah pengerjaan selesai.`,
   },
   {
+    key: 'wa_tpl_service_direct_in_progress',
+    group: 'service',
+    title: 'Servis Langsung Outlet: Sedang Dikerjakan',
+    description: 'Dikirim ke pelanggan saat servis langsung di outlet mulai dikerjakan (pelanggan menunggu di outlet, tanpa transportasi).',
+    placeholders: [
+      { tag: '{customer_name}', desc: 'Nama pelanggan' },
+      { tag: '{store_name}', desc: 'Nama toko' },
+      { tag: '{invoice_number}', desc: 'Nomor service / invoice' },
+      { tag: '{dp_summary}', desc: 'Rincian DP (jika ada)' },
+    ],
+    defaultTemplate: `Halo *{customer_name}*,
+
+Layanan service langsung Anda *#{invoice_number}* di *{store_name}* saat ini *sedang dikerjakan* oleh teknisi kami di outlet. Silakan menunggu sebentar.
+{dp_summary}`,
+  },
+  {
+    key: 'wa_tpl_service_direct_completed',
+    group: 'service',
+    title: 'Servis Langsung Outlet: Selesai (Kirim Link Invoice)',
+    description: 'Dikirim ke pelanggan saat servis langsung di outlet selesai beserta total biaya dan link invoice (tanpa transportasi).',
+    placeholders: [
+      { tag: '{customer_name}', desc: 'Nama pelanggan' },
+      { tag: '{store_name}', desc: 'Nama toko' },
+      { tag: '{invoice_number}', desc: 'Nomor service / invoice' },
+      { tag: '{service_summary}', desc: 'Ringkasan biaya jasa, sparepart, & total' },
+      { tag: '{service_price}', desc: 'Biaya jasa service' },
+      { tag: '{sparepart_total}', desc: 'Total sparepart / produk' },
+      { tag: '{total}', desc: 'Total biaya service + sparepart' },
+      { tag: '{dp_summary}', desc: 'Rincian DP (jika ada)' },
+      { tag: '{invoice_url}', desc: 'Link invoice resmi service' },
+    ],
+    defaultTemplate: `Halo *{customer_name}*,
+
+Layanan service langsung Anda *#{invoice_number}* di *{store_name}* telah *selesai* dikerjakan!
+*Total Biaya: {total}*
+{dp_summary}
+
+Link Invoice: {invoice_url}
+
+Terima kasih telah menunggu dan menggunakan layanan kami!`,
+  },
+  {
     key: 'wa_tpl_service_in_progress',
     group: 'service',
     title: 'Status Service: Dalam Perjalanan / Dikerjakan',

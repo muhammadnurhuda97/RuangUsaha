@@ -1484,6 +1484,74 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
     return { ok: res.ok, message: res.message };
   }
 
+  async notifyServiceDirect(
+    service: any,
+    status: 'in_progress' | 'completed',
+    opts?: { storeName?: string; baseUrl?: string },
+  ): Promise<{ ok: boolean; skipped?: boolean; message: string }> {
+    const cfg = await this.getConfig();
+    if (!cfg.enabled || !cfg.apiKey || !cfg.sender) {
+      return { ok: false, skipped: true, message: 'WA Gateway nonaktif atau belum dikonfigurasi.' };
+    }
+
+    const customerPhone = this.normalizePhone(String(service?.customerPhone || ''));
+    if (!customerPhone) {
+      return { ok: false, skipped: true, message: 'Nomor HP pelanggan kosong.' };
+    }
+
+    const storeName = opts?.storeName || 'RuangUsaha';
+    const customerName = String(service?.customerName || 'Pelanggan').trim() || 'Pelanggan';
+    const inv = service?.invoiceNumber || '';
+    const dpLines = this.buildDpSummaryLines(service);
+    const resolvedBase = opts?.baseUrl ? opts.baseUrl.replace(/\/+$/, '') : resolveBaseUrl();
+    const serviceInvoiceUrl = inv ? `${resolvedBase}/${inv}` : '';
+
+    const customDirectTpl = await this.getCustomTemplate(`wa_tpl_service_direct_${status}`);
+    if (customDirectTpl) {
+      const svcPrice = Math.max(0, Number(service?.servicePrice || 0));
+      const svcSparepartTotal = (Array.isArray(service?.items) ? service.items : []).reduce((sum: number, item: any) => {
+        const qty = Math.max(1, Number(item?.qty || 1));
+        const price = Math.max(0, Number(item?.price || 0));
+        return sum + Number(item?.subtotal != null ? item.subtotal : price * qty);
+      }, 0);
+      const msg = renderWaTemplateString(customDirectTpl, {
+        customer_name: customerName,
+        store_name: storeName,
+        invoice_number: inv,
+        service_summary: this.buildServiceFeeSummaryLines({ ...service, transportFee: 0 }).join('\n'),
+        service_price: this.formatRp(svcPrice),
+        sparepart_total: this.formatRp(svcSparepartTotal),
+        total: this.formatRp(Number(service?.total || 0)),
+        dp_summary: dpLines.join('\n'),
+        invoice_url: serviceInvoiceUrl,
+      });
+      const res = await this.sendMessage(customerPhone, msg);
+      return { ok: res.ok, message: res.message };
+    }
+
+    const lines: string[] = [`Halo *${customerName}*,`, ''];
+    if (status === 'in_progress') {
+      lines.push(`Layanan service langsung Anda *#${inv}* di *${storeName}* saat ini *sedang dikerjakan* oleh teknisi kami di outlet. Silakan menunggu sebentar.`);
+      if (dpLines.length > 0) lines.push(...dpLines);
+    } else {
+      lines.push(`Layanan service langsung Anda *#${inv}* di *${storeName}* telah *selesai* dikerjakan!`);
+      if (dpLines.length > 0) {
+        lines.push(...dpLines);
+      } else {
+        lines.push(`*Total Biaya: ${this.formatRp(Number(service?.total || 0))}*`);
+      }
+      if (inv) {
+        lines.push('');
+        lines.push(`Link Invoice: ${serviceInvoiceUrl}`);
+      }
+      lines.push('');
+      lines.push('Terima kasih telah menunggu dan menggunakan layanan kami!');
+    }
+
+    const res = await this.sendMessage(customerPhone, lines.join('\n'));
+    return { ok: res.ok, message: res.message };
+  }
+
   async notifyServiceStatusChanged(
     service: any,
     status: string,
@@ -1541,7 +1609,11 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (status === 'in_progress') {
-      lines.push(`Layanan service Anda *#${inv}* di *${storeName}* saat ini sedang *dalam perjalanan / dikerjakan* oleh teknisi kami.`);
+      if (service?.serviceType === 'outlet') {
+        lines.push(`Layanan service Anda *#${inv}* di *${storeName}* saat ini *sedang dikerjakan* oleh teknisi kami di outlet.`);
+      } else {
+        lines.push(`Layanan service Anda *#${inv}* di *${storeName}* saat ini sedang *dalam perjalanan / dikerjakan* oleh teknisi kami.`);
+      }
       if (dpLines.length > 0) lines.push(...dpLines);
     } else if (status === 'completed') {
       lines.push(`Layanan service Anda *#${inv}* di *${storeName}* telah *selesai*!`);

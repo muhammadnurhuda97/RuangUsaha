@@ -219,8 +219,9 @@ export class AdminServicesController {
     const isDirectService =
       serviceType === 'outlet' &&
       (body.directService === '1' || body.directService === 'true');
+    const effectiveTransportFee = isDirectService ? 0 : transportFee;
     const initialStatus: 'pending' | 'in_progress' | 'completed' = isDirectService
-      ? servicePrice > 0 || transportFee > 0 || itemsTotal > 0
+      ? servicePrice > 0 || itemsTotal > 0
         ? 'completed'
         : 'in_progress'
       : 'pending';
@@ -237,7 +238,7 @@ export class AdminServicesController {
       scheduledTime: scheduledTime || undefined,
       serviceType,
       servicePrice,
-      transportFee,
+      transportFee: effectiveTransportFee,
       dpAmount,
       status: initialStatus,
       items,
@@ -260,10 +261,14 @@ export class AdminServicesController {
       try {
         const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
         const waRes = isDirectService
-          ? await this.waGatewayService.notifyServiceStatusChanged?.(created, initialStatus, {
-              storeName,
-              baseUrl: this.getBaseUrl(req),
-            })
+          ? await this.waGatewayService.notifyServiceDirect?.(
+              created,
+              initialStatus as 'in_progress' | 'completed',
+              {
+                storeName,
+                baseUrl: this.getBaseUrl(req),
+              },
+            )
           : await this.waGatewayService.notifyServiceCreated?.(created, { storeName });
         waSent = Boolean(waRes?.ok);
       } catch (err) {
