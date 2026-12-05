@@ -1,24 +1,67 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { db } from '../db';
 import { settings, bankAccounts, taxRates, currencies, shippingMethods } from '../db/schema';
 import { eq, sql } from 'drizzle-orm';
+import { RedisService } from './redis.service';
+
+const SETTINGS_CACHE_TTL_SEC = 600;
+const SETTINGS_KEY_PREFIX = 'settings:';
 
 @Injectable()
 export class SettingsService {
+  constructor(@Optional() private readonly redisService?: RedisService) {}
+
   async get(key: string): Promise<string | null> {
+    if (this.redisService?.isConnected()) {
+      const cached = await this.redisService.get(`${SETTINGS_KEY_PREFIX}${key}`);
+      if (cached !== null) {
+        return cached === '__NULL__' ? null : cached;
+      }
+    }
+
     const [row] = await db.select({ value: settings.value })
       .from(settings)
       .where(eq(settings.key, key))
       .limit(1);
-    return row?.value ?? null;
+    const val = row?.value ?? null;
+    if (this.redisService?.isConnected()) {
+      await this.redisService.set(`${SETTINGS_KEY_PREFIX}${key}`, val === null ? '__NULL__' : val, SETTINGS_CACHE_TTL_SEC);
+    }
+    return val;
   }
 
   async getMany(keys: string[]): Promise<Record<string, string | null>> {
+    if (keys.length === 0) return {};
+
+    if (this.redisService?.isConnected()) {
+      const cachedList = await this.redisService.mget(keys.map((k) => `${SETTINGS_KEY_PREFIX}${k}`));
+      if (cachedList && cachedList.every((v) => v !== null)) {
+        const map: Record<string, string | null> = {};
+        for (let i = 0; i < keys.length; i++) {
+          const val = cachedList[i];
+          map[keys[i]] = val === '__NULL__' ? null : val;
+        }
+        return map;
+      }
+    }
+
     const rows = await db.select().from(settings);
     const map: Record<string, string | null> = {};
     for (const k of keys) map[k] = null;
     for (const row of rows) {
       if (keys.includes(row.key)) map[row.key] = row.value;
+    }
+
+    if (this.redisService?.isConnected()) {
+      await Promise.all(
+        keys.map((k) =>
+          this.redisService!.set(
+            `${SETTINGS_KEY_PREFIX}${k}`,
+            map[k] === null ? '__NULL__' : String(map[k]),
+            SETTINGS_CACHE_TTL_SEC,
+          ),
+        ),
+      );
     }
     return map;
   }
@@ -31,6 +74,12 @@ export class SettingsService {
         target: settings.key,
         set: { value },
       });
+    if (this.redisService?.isConnected()) {
+      await this.redisService.set(`${SETTINGS_KEY_PREFIX}${key}`, value, SETTINGS_CACHE_TTL_SEC);
+      if (key === 'auto_hide_out_of_stock') {
+        await this.redisService.delByPrefix('sitemap:xml:');
+      }
+    }
   }
 
   async setMany(pairs: Record<string, string>) {
@@ -43,6 +92,16 @@ export class SettingsService {
         target: settings.key,
         set: { value: sql`excluded.value` },
       });
+    if (this.redisService?.isConnected()) {
+      await Promise.all(
+        entries.map((e) =>
+          this.redisService!.set(`${SETTINGS_KEY_PREFIX}${e.key}`, e.value, SETTINGS_CACHE_TTL_SEC),
+        ),
+      );
+      if ('auto_hide_out_of_stock' in pairs) {
+        await this.redisService.delByPrefix('sitemap:xml:');
+      }
+    }
   }
 
   // Bank accounts

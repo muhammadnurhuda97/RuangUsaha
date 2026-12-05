@@ -41,6 +41,7 @@ import { InvoicePdfService } from './services/invoice-pdf.service';
 import { WhatsappGatewayService } from './services/whatsapp-gateway.service';
 import { RealtimeEventsService } from './services/realtime-events.service';
 import { WebPushService } from './services/web-push.service';
+import { RedisService } from './services/redis.service';
 
 @Module({
   controllers: [
@@ -80,6 +81,7 @@ import { WebPushService } from './services/web-push.service';
     WhatsappGatewayService,
     RealtimeEventsService,
     WebPushService,
+    RedisService,
     RevenueService,
     SessionService,
     UploadService,

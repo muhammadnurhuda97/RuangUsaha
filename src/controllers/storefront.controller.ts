@@ -8,6 +8,7 @@ import { FlashSaleService } from '../services/flash-sale.service';
 import { ServiceOrderService } from '../services/service-order.service';
 import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
 import { RealtimeEventsService } from '../services/realtime-events.service';
+import { RedisService } from '../services/redis.service';
 import { getAuthFromRequest } from '../common/auth.helper';
 import { i18nContext } from '../common/view.helper';
 import {
@@ -32,6 +33,7 @@ export class StorefrontController {
     @Optional() private readonly serviceOrderService?: ServiceOrderService,
     @Optional() private readonly waGatewayService?: WhatsappGatewayService,
     @Optional() private readonly realtimeEvents?: RealtimeEventsService,
+    @Optional() private readonly redisService?: RedisService,
   ) {}
 
   private getAuth(req: FastifyRequest) {
@@ -822,6 +824,17 @@ export class StorefrontController {
   @Get('/sitemap.xml')
   async sitemapXml(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
     const baseUrl = this.resolveBaseUrl(req);
+    const cacheKey = `sitemap:xml:${baseUrl}`;
+    if (this.redisService?.isConnected()) {
+      const cachedXml = await this.redisService.get(cacheKey);
+      if (cachedXml) {
+        return res
+          .header('Content-Type', 'application/xml; charset=utf-8')
+          .header('Cache-Control', 'public, max-age=300')
+          .send(cachedXml);
+      }
+    }
+
     const hideOutOfStock = await this.isAutoHideOutOfStock();
     const items = typeof this.productService.listForSitemap === 'function'
       ? await this.productService.listForSitemap(hideOutOfStock)
@@ -873,10 +886,15 @@ export class StorefrontController {
       '</urlset>',
     ];
 
+    const xmlBody = xmlLines.join('\n');
+    if (this.redisService?.isConnected()) {
+      await this.redisService.set(cacheKey, xmlBody, 300);
+    }
+
     return res
       .header('Content-Type', 'application/xml; charset=utf-8')
       .header('Cache-Control', 'public, max-age=300')
-      .send(xmlLines.join('\n'));
+      .send(xmlBody);
   }
 
   @Get('/robots.txt')

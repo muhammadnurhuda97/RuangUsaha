@@ -1,11 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { db } from '../db';
 import { products, productImages, productVariants } from '../db/schema';
 import { eq, like, desc, asc, gt, sql, and, SQL } from 'drizzle-orm';
 import { normalizeProductCondition } from '../common/product-xlsx.helper';
+import { RedisService } from './redis.service';
 
 @Injectable()
 export class ProductService {
+  constructor(@Optional() private readonly redisService?: RedisService) {}
+
+  private async invalidateSitemapCache() {
+    if (this.redisService?.isConnected()) {
+      await this.redisService.delByPrefix('sitemap:xml:');
+    }
+  }
   async list(opts: { search?: string; category?: string; page?: number; limit?: number; activeOnly?: boolean; hideOutOfStock?: boolean; sort?: string } = {}) {
     const { search, category, page = 1, limit = 20, activeOnly = false, hideOutOfStock = false, sort } = opts;
     const offset = (page - 1) * limit;
@@ -147,6 +155,7 @@ export class ProductService {
       customShippingPrice: Math.max(0, Math.round(data.customShippingPrice || 0)),
       isActive: data.isActive ?? true,
     }).returning();
+    await this.invalidateSitemapCache();
     return product;
   }
 
@@ -165,11 +174,13 @@ export class ProductService {
       .set(payload)
       .where(eq(products.id, id))
       .returning();
+    await this.invalidateSitemapCache();
     return product;
   }
 
   async delete(id: string) {
     await db.delete(products).where(eq(products.id, id));
+    await this.invalidateSitemapCache();
   }
 
   async addImage(productId: string, url: string, isPrimary = false) {
@@ -226,6 +237,7 @@ export class ProductService {
     await db.update(products)
       .set({ isActive: nextState, updatedAt: new Date() })
       .where(eq(products.id, id));
+    await this.invalidateSitemapCache();
     return nextState;
   }
 

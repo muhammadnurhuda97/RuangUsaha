@@ -1,13 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { db } from '../db';
 import { sessions } from '../db/schema';
 import { eq, and, gt } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import type { FastifyRequest, FastifyReply } from 'fastify';
+import { RedisService } from './redis.service';
 
 const SESSION_COOKIE = 'sid';
 const GUEST_EXPIRY_DAYS = 14;
 const USER_EXPIRY_DAYS = 30;
+const SESSION_CACHE_TTL_SEC = 1800;
 
 export interface CartItem {
   productId: string;
@@ -27,18 +29,31 @@ export interface SessionData {
 
 @Injectable()
 export class SessionService {
+  constructor(@Optional() private readonly redisService?: RedisService) {}
+
   /** Get or create a session. Returns session id + data. */
   async getOrCreate(req: FastifyRequest, res: FastifyReply, userId?: string): Promise<{ sessionId: string; data: SessionData }> {
     const sid = (req.cookies as Record<string, string>)?.[SESSION_COOKIE];
 
     if (sid) {
+      if (this.redisService?.isConnected()) {
+        const cached = await this.redisService.getJson<SessionData>(`session:${sid}`);
+        if (cached) {
+          return { sessionId: sid, data: cached };
+        }
+      }
+
       const [existing] = await db.select()
         .from(sessions)
         .where(and(eq(sessions.id, sid), gt(sessions.expiresAt, new Date())))
         .limit(1);
 
       if (existing) {
-        return { sessionId: existing.id, data: (existing.data || {}) as SessionData };
+        const data = (existing.data || {}) as SessionData;
+        if (this.redisService?.isConnected()) {
+          await this.redisService.setJson(`session:${existing.id}`, data, SESSION_CACHE_TTL_SEC);
+        }
+        return { sessionId: existing.id, data };
       }
     }
 
@@ -53,6 +68,10 @@ export class SessionService {
       data: {},
       expiresAt,
     });
+
+    if (this.redisService?.isConnected()) {
+      await this.redisService.setJson(`session:${id}`, {}, SESSION_CACHE_TTL_SEC);
+    }
 
     res.setCookie(SESSION_COOKIE, id, {
       path: '/',
@@ -70,6 +89,9 @@ export class SessionService {
     await db.update(sessions)
       .set({ data: data as Record<string, unknown> })
       .where(eq(sessions.id, sessionId));
+    if (this.redisService?.isConnected()) {
+      await this.redisService.setJson(`session:${sessionId}`, data, SESSION_CACHE_TTL_SEC);
+    }
   }
 
   /** Get cart items from session */
