@@ -329,6 +329,21 @@ export class AdminController {
     return res.send(result);
   }
 
+  @Get('/events/recent')
+  async recentEvents(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    const auth = getAuthFromRequest(req, this.authService);
+    if (!auth) return res.status(401).send({ error: 'Unauthorized' });
+    if (auth.role !== 'seller') return res.status(403).send({ error: 'Forbidden' });
+
+    const since = String((req.query as Record<string, string> | undefined)?.since || '').trim();
+    const events = this.realtimeEvents ? this.realtimeEvents.getRecentSince(since) : [];
+    return res.send({
+      ok: true,
+      serverTime: new Date().toISOString(),
+      events,
+    });
+  }
+
   @Get('/events/stream')
   async streamEvents(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
     const auth = getAuthFromRequest(req, this.authService);
@@ -363,14 +378,23 @@ export class AdminController {
       }
     }, 25_000);
 
-    req.raw.on('close', () => {
+    let closed = false;
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
       clearInterval(heartbeat);
+      clearTimeout(maxLifeTimer);
       unsubscribe();
       try {
         raw.end();
       } catch {
         // ignore
       }
-    });
+    };
+
+    const maxLifeTimer = setTimeout(cleanup, 60_000);
+    req.raw.on('close', cleanup);
+    req.raw.on('aborted', cleanup);
+    raw.on('close', cleanup);
   }
 }

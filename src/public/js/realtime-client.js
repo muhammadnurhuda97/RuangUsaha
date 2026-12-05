@@ -445,59 +445,88 @@
   function connectAdminEventStream() {
     var path = window.location.pathname || '';
     if (path.indexOf('/admin') !== 0) return;
-    if (typeof EventSource === 'undefined') return;
 
-    var es = null;
-    var retryMs = 2000;
+    var POLL_MS = 15000;
+    var lastSince = new Date().toISOString();
+    var seenIds = {};
+    var timer = null;
+    var activeController = null;
+    var stopped = false;
 
-    function openStream() {
+    function pollOnce() {
+      if (stopped) return;
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      if (activeController) return;
+
       try {
-        es = new EventSource('/admin/events/stream');
+        activeController = typeof AbortController !== 'undefined' ? new AbortController() : null;
       } catch (e) {
-        return;
+        activeController = null;
       }
-      es.addEventListener('connected', function () {
-        retryMs = 2000;
-      });
-      es.addEventListener('notification', function (msg) {
-        if (!msg || !msg.data) return;
-        try {
-          var ev = JSON.parse(msg.data);
-          showBrowserNotification(ev);
-          showRealtimeToast(ev);
-          window.dispatchEvent(new CustomEvent('ruangusaha:realtime', { detail: ev }));
-        } catch (e) {}
-      });
-      es.onerror = function () {
-        if (es) {
-          try { es.close(); } catch (e) {}
-          es = null;
-        }
-        setTimeout(openStream, Math.min(retryMs, 15000));
-        retryMs = Math.min(retryMs * 2, 15000);
-      };
+
+      var url = '/admin/events/recent?since=' + encodeURIComponent(lastSince);
+      fetch(url, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+        signal: activeController ? activeController.signal : undefined,
+      })
+        .then(function (r) {
+          return r && r.ok ? r.json() : null;
+        })
+        .then(function (data) {
+          if (!data || !data.ok) return;
+          if (data.serverTime) lastSince = data.serverTime;
+          var list = Array.isArray(data.events) ? data.events : [];
+          for (var i = 0; i < list.length; i++) {
+            var ev = list[i];
+            if (!ev || !ev.id || seenIds[ev.id]) continue;
+            seenIds[ev.id] = true;
+            showBrowserNotification(ev);
+            showRealtimeToast(ev);
+            window.dispatchEvent(new CustomEvent('ruangusaha:realtime', { detail: ev }));
+          }
+        })
+        .catch(function () {})
+        .finally(function () {
+          activeController = null;
+        });
     }
 
-    function closeStream() {
-      if (es) {
-        try { es.close(); } catch (e) {}
-        es = null;
+    function stopPolling() {
+      stopped = true;
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      if (activeController) {
+        try { activeController.abort(); } catch (e) {}
+        activeController = null;
       }
     }
 
-    window.addEventListener('pagehide', closeStream);
-    window.addEventListener('beforeunload', closeStream);
+    function startPolling() {
+      if (timer) return;
+      stopped = false;
+      timer = setInterval(pollOnce, POLL_MS);
+    }
+
+    window.addEventListener('pagehide', stopPolling);
+    window.addEventListener('beforeunload', stopPolling);
     window.addEventListener('pageshow', function (e) {
-      if (e && e.persisted && !es) {
-        openStream();
+      if (e && e.persisted) {
+        startPolling();
+      }
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (!stopped && document.visibilityState === 'visible') {
+        pollOnce();
       }
     });
 
-    openStream();
+    startPolling();
   }
 
   function setupSmoothPwaNavigation() {
-    var prefetched = {};
     function isInternalNavLink(a) {
       if (!a || !a.getAttribute) return false;
       var href = a.getAttribute('href');
@@ -530,18 +559,6 @@
       bar.style.opacity = '0';
       bar.style.width = '0';
     }
-
-    document.addEventListener('touchstart', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-      if (!isInternalNavLink(a) || prefetched[a.href]) return;
-      prefetched[a.href] = true;
-      try {
-        var link = document.createElement('link');
-        link.rel = 'prefetch';
-        link.href = a.href;
-        document.head.appendChild(link);
-      } catch (err) {}
-    }, { passive: true });
 
     document.addEventListener('click', function (e) {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

@@ -21,6 +21,8 @@ export interface RealtimeNotificationEvent {
 @Injectable()
 export class RealtimeEventsService {
   private readonly emitter = new EventEmitter();
+  private readonly recentEvents: RealtimeNotificationEvent[] = [];
+  private readonly maxBufferSize = 50;
 
   constructor() {
     this.emitter.setMaxListeners(100);
@@ -36,8 +38,19 @@ export class RealtimeEventsService {
       createdAt: payload.createdAt || new Date().toISOString(),
       meta: payload.meta,
     };
+    this.recentEvents.push(event);
+    if (this.recentEvents.length > this.maxBufferSize) {
+      this.recentEvents.splice(0, this.recentEvents.length - this.maxBufferSize);
+    }
     this.emitter.emit('notification', event);
     return event;
+  }
+
+  getRecentSince(sinceIso?: string): RealtimeNotificationEvent[] {
+    if (!sinceIso) return [];
+    const sinceMs = Date.parse(sinceIso);
+    if (!Number.isFinite(sinceMs)) return [];
+    return this.recentEvents.filter((ev) => Date.parse(ev.createdAt) > sinceMs);
   }
 
   subscribe(listener: (event: RealtimeNotificationEvent) => void): () => void {
