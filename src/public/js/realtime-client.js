@@ -320,19 +320,24 @@
   }
 
   function attachGesturePermissionListener() {
-    function onUserGesture() {
+    var promptedThisPage = false;
+    function onUserGesture(e) {
       var notifDone = !hasNotificationApi() || Notification.permission !== 'default';
       var geoActed = false;
-      try { geoActed = localStorage.getItem(GEO_ACTED_KEY) === '1'; } catch (e) {}
+      try { geoActed = localStorage.getItem(GEO_ACTED_KEY) === '1'; } catch (err) {}
       if (notifDone && geoActed) {
-        window.removeEventListener('pointerdown', onUserGesture, true);
-        window.removeEventListener('keydown', onUserGesture, true);
+        window.removeEventListener('click', onUserGesture, false);
+        window.removeEventListener('keydown', onUserGesture, false);
         return;
       }
+      if (promptedThisPage) return;
+      var target = e && e.target && e.target.closest ? e.target.closest('a[href], button[type="submit"]') : null;
+      if (target) return;
+      promptedThisPage = true;
       requestNativePermissionsSequentially();
     }
-    window.addEventListener('pointerdown', onUserGesture, { capture: true });
-    window.addEventListener('keydown', onUserGesture, { capture: true });
+    window.addEventListener('click', onUserGesture, { passive: true });
+    window.addEventListener('keydown', onUserGesture, { passive: true });
   }
 
   function showRealtimeToast(ev) {
@@ -473,7 +478,79 @@
       };
     }
 
+    function closeStream() {
+      if (es) {
+        try { es.close(); } catch (e) {}
+        es = null;
+      }
+    }
+
+    window.addEventListener('pagehide', closeStream);
+    window.addEventListener('beforeunload', closeStream);
+    window.addEventListener('pageshow', function (e) {
+      if (e && e.persisted && !es) {
+        openStream();
+      }
+    });
+
     openStream();
+  }
+
+  function setupSmoothPwaNavigation() {
+    var prefetched = {};
+    function isInternalNavLink(a) {
+      if (!a || !a.getAttribute) return false;
+      var href = a.getAttribute('href');
+      if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0 || href.indexOf('mailto:') === 0 || href.indexOf('tel:') === 0) return false;
+      if (a.target === '_blank' || a.hasAttribute('download')) return false;
+      try {
+        var u = new URL(a.href, window.location.origin);
+        return u.origin === window.location.origin && u.pathname !== window.location.pathname;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function showNavProgress() {
+      var bar = document.getElementById('ruPwaNavProgress');
+      if (!bar && document.body) {
+        bar = document.createElement('div');
+        bar.id = 'ruPwaNavProgress';
+        bar.style.cssText = 'position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,#2563eb,#38bdf8);z-index:99999;pointer-events:none;transition:width 0.35s ease,opacity 0.2s ease;opacity:0;';
+        document.body.appendChild(bar);
+      }
+      if (!bar) return;
+      bar.style.opacity = '1';
+      bar.style.width = '72%';
+    }
+
+    function hideNavProgress() {
+      var bar = document.getElementById('ruPwaNavProgress');
+      if (!bar) return;
+      bar.style.opacity = '0';
+      bar.style.width = '0';
+    }
+
+    document.addEventListener('touchstart', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!isInternalNavLink(a) || prefetched[a.href]) return;
+      prefetched[a.href] = true;
+      try {
+        var link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.href = a.href;
+        document.head.appendChild(link);
+      } catch (err) {}
+    }, { passive: true });
+
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!isInternalNavLink(a)) return;
+      showNavProgress();
+    }, { passive: true });
+
+    window.addEventListener('pageshow', hideNavProgress);
   }
 
   function isStandalonePwa() {
@@ -656,5 +733,6 @@
     requestNativePermissionsSequentially();
     attachGesturePermissionListener();
     connectAdminEventStream();
+    setupSmoothPwaNavigation();
   });
 })();

@@ -2969,10 +2969,25 @@ button {
 /* ------------------------------------------------------------
    33. GLOBAL RESPONSIVE GRIDS & MOBILE SAFEGUARDS
    ------------------------------------------------------------ */
+@view-transition {
+  navigation: auto;
+}
+
 html,
 body {
   max-width: 100%;
   overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a,
+button,
+summary,
+[role="button"],
+input[type="submit"],
+input[type="button"],
+select {
+  touch-action: manipulation;
 }
 
 .grid > * {
