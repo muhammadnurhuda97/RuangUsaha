@@ -99,4 +99,22 @@ export class AdminCustomersController {
 
     return res.redirect('/admin/customers', 302);
   }
+
+  @Post('/:id/delete')
+  async deleteCustomer(
+    @Param('id') id: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) res: FastifyReply,
+  ) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const cleanId = String(id || '').trim();
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (uuidRegex.test(cleanId)) {
+      await db.delete(users).where(and(eq(users.id, cleanId), eq(users.role, 'customer')));
+    }
+
+    return res.redirect('/admin/customers', 302);
+  }
 }
