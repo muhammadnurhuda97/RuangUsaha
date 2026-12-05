@@ -350,51 +350,8 @@ export class AdminController {
     if (!auth) return res.status(401).send({ error: 'Unauthorized' });
     if (auth.role !== 'seller') return res.status(403).send({ error: 'Forbidden' });
 
-    res.hijack();
-    const raw = res.raw;
-    raw.writeHead(200, {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-    raw.write('event: connected\ndata: {"ok":true}\n\n');
-
-    const unsubscribe = this.realtimeEvents
-      ? this.realtimeEvents.subscribe((ev) => {
-          try {
-            raw.write(`event: notification\ndata: ${JSON.stringify(ev)}\n\n`);
-          } catch {
-            // ignore closed stream
-          }
-        })
-      : () => {};
-
-    const heartbeat = setInterval(() => {
-      try {
-        raw.write(': ping\n\n');
-      } catch {
-        // ignore closed stream
-      }
-    }, 25_000);
-
-    let closed = false;
-    const cleanup = () => {
-      if (closed) return;
-      closed = true;
-      clearInterval(heartbeat);
-      clearTimeout(maxLifeTimer);
-      unsubscribe();
-      try {
-        raw.end();
-      } catch {
-        // ignore
-      }
-    };
-
-    const maxLifeTimer = setTimeout(cleanup, 60_000);
-    req.raw.on('close', cleanup);
-    req.raw.on('aborted', cleanup);
-    raw.on('close', cleanup);
+    // Return 204 so any cached client still calling legacy EventSource stops immediately
+    // without holding open sockets/workers in shared hosting; new clients poll /admin/events/recent.
+    return res.status(204).send();
   }
 }
