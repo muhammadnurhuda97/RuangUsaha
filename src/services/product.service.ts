@@ -183,6 +183,15 @@ export class ProductService {
     await this.invalidateSitemapCache();
   }
 
+  async clearCategory(categoryName: string) {
+    const clean = String(categoryName || '').trim().toLowerCase();
+    if (!clean) return;
+    await db.update(products)
+      .set({ category: null, updatedAt: new Date() })
+      .where(sql`LOWER(TRIM(${products.category})) = ${clean}`);
+    await this.invalidateSitemapCache();
+  }
+
   async addImage(productId: string, url: string, isPrimary = false) {
     const [img] = await db.insert(productImages).values({ productId, url, isPrimary }).returning();
     return img;

@@ -65,13 +65,16 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
                 </div>
                 <div class="form-group">
                   <label for="category" class="form-label"><%= t('admin.product_category', 'Kategori') %></label>
-                  <select id="category" name="category" class="select">
-                    <option value="">-- Pilih Kategori --</option>
-                    <% categoryList.forEach(function(cat) { %>
-                    <option value="<%= cat %>" <%= p.category === cat ? 'selected' : '' %>><%= cat %></option>
-                    <% }); %>
-                    <option value="__new__">+ Tambahkan Kategori Baru</option>
-                  </select>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <select id="category" name="category" class="select" style="flex:1;min-width:0;">
+                      <option value="">-- Pilih Kategori --</option>
+                      <% categoryList.forEach(function(cat) { %>
+                      <option value="<%= cat %>" <%= p.category === cat ? 'selected' : '' %>><%= cat %></option>
+                      <% }); %>
+                      <option value="__new__">+ Tambahkan Kategori Baru</option>
+                    </select>
+                    <button type="button" id="deleteCategoryBtn" class="btn btn-ghost btn-sm" style="display:none;color:var(--color-danger,#dc2626);border:1px solid #fecaca;white-space:nowrap;" title="Hapus kategori terpilih">Hapus</button>
+                  </div>
                   <div id="newCategoryWrap" style="display:none;margin-top:8px;">
                     <div style="display:flex;gap:8px;align-items:center;">
                       <input type="text" id="newCategory" name="newCategory" class="input" placeholder="Nama kategori baru..." autocomplete="off">
@@ -446,10 +449,17 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
   var input = document.getElementById('newCategory');
   var saveBtn = document.getElementById('saveCategoryBtn');
   var cancelBtn = document.getElementById('cancelCategoryBtn');
+  var deleteBtn = document.getElementById('deleteCategoryBtn');
   var feedback = document.getElementById('categoryFeedback');
   if (!sel || !wrap || !input || !saveBtn || !cancelBtn) return;
 
   var prevVal = sel.value === '__new__' ? '' : sel.value;
+
+  function syncDeleteBtn() {
+    if (!deleteBtn) return;
+    deleteBtn.style.display = (sel.value && sel.value !== '__new__') ? 'inline-flex' : 'none';
+  }
+  syncDeleteBtn();
 
   function showFeedback(msg, isError) {
     if (!feedback) return;
@@ -480,6 +490,7 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
 
     if (selectedName) sel.value = selectedName;
     prevVal = sel.value;
+    syncDeleteBtn();
   }
 
   sel.addEventListener('change', function() {
@@ -492,6 +503,7 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
       prevVal = sel.value;
       wrap.style.display = 'none';
     }
+    syncDeleteBtn();
   });
 
   cancelBtn.addEventListener('click', function() {
@@ -499,7 +511,47 @@ if (p.category && categoryList.indexOf(p.category) === -1) {
     input.value = '';
     sel.value = prevVal;
     showFeedback('', false);
+    syncDeleteBtn();
   });
+
+  if (deleteBtn) {
+    deleteBtn.addEventListener('click', function() {
+      var targetCat = (sel.value || '').trim();
+      if (!targetCat || targetCat === '__new__') return;
+      if (!confirm('Hapus kategori "' + targetCat + '"? Produk dengan kategori ini akan menjadi tanpa kategori.')) return;
+      var m = document.cookie.match(/(?:^|; )_csrf=([^;]+)/);
+      var csrf = m ? decodeURIComponent(m[1]) : '';
+      deleteBtn.disabled = true;
+      deleteBtn.textContent = 'Menghapus...';
+
+      fetch('/admin/products/categories/delete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'x-csrf-token': csrf
+        },
+        body: JSON.stringify({ name: targetCat, _csrf: csrf })
+      })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data && data.ok) {
+            rebuildOptions(data.categories, '');
+            showFeedback('Kategori "' + targetCat + '" berhasil dihapus.', false);
+          } else {
+            showFeedback((data && data.error) || 'Gagal menghapus kategori.', true);
+          }
+        })
+        .catch(function() {
+          showFeedback('Gagal menghubungi server.', true);
+        })
+        .finally(function() {
+          deleteBtn.disabled = false;
+          deleteBtn.textContent = 'Hapus';
+          syncDeleteBtn();
+        });
+    });
+  }
 
   function saveNewCategory() {
     var name = (input.value || '').trim();

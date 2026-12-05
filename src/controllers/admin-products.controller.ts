@@ -83,6 +83,22 @@ export class AdminProductsController {
     return list;
   }
 
+  private async deleteCategoryName(name: string): Promise<string[]> {
+    const clean = (name || '').trim();
+    if (!clean) return this.getAllCategoryNames();
+
+    if (typeof this.productService.clearCategory === 'function') {
+      await this.productService.clearCategory(clean);
+    }
+
+    const list = await this.getAllCategoryNames();
+    const filtered = list.filter((c) => c.toLowerCase() !== clean.toLowerCase());
+    if (typeof this.settingsService.set === 'function') {
+      await this.settingsService.set('product_categories', JSON.stringify(filtered));
+    }
+    return filtered;
+  }
+
   @Get()
   async productList(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
     const auth = await this.guardAdmin(req, res);
@@ -236,6 +252,27 @@ export class AdminProductsController {
     const categories = await this.saveCategoryName(name);
     const matched = categories.find((c) => c.toLowerCase() === name.toLowerCase()) || name;
     return res.send({ ok: true, name: matched, categories });
+  }
+
+  @Post('/categories/delete')
+  async deleteCategory(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const name = String((req.body as any)?.name || '').trim();
+    const isJson = String(req.headers['content-type'] || '').includes('application/json') ||
+      String(req.headers.accept || '').includes('application/json');
+
+    if (!name) {
+      if (isJson) return res.status(400).send({ ok: false, error: 'Nama kategori wajib diisi.' });
+      return res.redirect('/admin/products', 302);
+    }
+
+    const categories = await this.deleteCategoryName(name);
+    if (isJson) {
+      return res.send({ ok: true, deleted: name, categories });
+    }
+    return res.redirect('/admin/products', 302);
   }
 
   @Post()

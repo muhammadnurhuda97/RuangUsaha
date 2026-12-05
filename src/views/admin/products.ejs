@@ -86,7 +86,13 @@ function adminProductsUrl(overrides) {
     <nav aria-label="Filter cepat kategori" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
       <a href="<%= adminProductsUrl({ category: '', page: 1 }) %>" class="btn btn-sm <%= !currentCat ? 'btn-primary' : 'btn-secondary' %>" style="border-radius:9999px;">Semua</a>
       <% categoryList.forEach(function(cat) { %>
-      <a href="<%= adminProductsUrl({ category: cat, page: 1 }) %>" class="btn btn-sm <%= currentCat === cat ? 'btn-primary' : 'btn-secondary' %>" style="border-radius:9999px;"><%= cat %></a>
+      <div style="display:inline-flex;align-items:center;border-radius:9999px;overflow:hidden;border:1px solid <%= currentCat === cat ? 'var(--color-primary, #0066cc)' : 'var(--color-border, #e2e8f0)' %>;background:<%= currentCat === cat ? 'var(--color-primary, #0066cc)' : 'var(--color-surface, #fff)' %>;">
+        <a href="<%= adminProductsUrl({ category: cat, page: 1 }) %>" class="btn btn-sm" style="border:none;border-radius:0;background:transparent;color:<%= currentCat === cat ? '#fff' : 'inherit' %>;padding-right:6px;"><%= cat %></a>
+        <form action="/admin/products/categories/delete" method="post" style="display:inline;margin:0;" onsubmit="return confirm('Hapus kategori &quot;<%= cat %>&quot;? Produk dengan kategori ini akan menjadi tanpa kategori.');">
+          <input type="hidden" name="name" value="<%= cat %>">
+          <button type="submit" title="Hapus kategori <%= cat %>" aria-label="Hapus kategori <%= cat %>" style="border:none;background:transparent;color:<%= currentCat === cat ? 'rgba(255,255,255,0.85)' : '#94a3b8' %>;padding:4px 9px 4px 4px;cursor:pointer;font-size:14px;line-height:1;font-weight:700;">&times;</button>
+        </form>
+      </div>
       <% }); %>
     </nav>
     <% } %>
