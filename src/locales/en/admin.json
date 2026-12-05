@@ -310,5 +310,6 @@
   "service_status_completed": "Completed",
   "service_status_paid": "Paid",
   "service_status_cancelled": "Cancelled",
-  "save_and_send_wa": "Save & Create WA Invoice Link"
+  "save_and_send_wa": "Save & Create WA Invoice Link",
+  "save_service": "Save Service"
 }

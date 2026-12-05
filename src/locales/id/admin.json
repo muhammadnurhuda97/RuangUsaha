@@ -311,5 +311,6 @@
   "service_status_completed": "Selesai",
   "service_status_paid": "Lunas",
   "service_status_cancelled": "Dibatalkan",
-  "save_and_send_wa": "Simpan & Buat Link Invoice WA"
+  "save_and_send_wa": "Simpan & Buat Link Invoice WA",
+  "save_service": "Simpan Service"
 }
