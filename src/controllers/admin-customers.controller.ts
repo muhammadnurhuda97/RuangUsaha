@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthService } from '../services/auth.service';
 import { requireAdmin } from '../common/auth.helper';
 import { db } from '../db';
-import { users } from '../db/schema';
+import { customerAddresses, orders, passwordResetTokens, sessions, users } from '../db/schema';
 import { and, desc, eq } from 'drizzle-orm';
 
 @Controller('/admin/customers')
@@ -112,7 +112,19 @@ export class AdminCustomersController {
     const cleanId = String(id || '').trim();
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (uuidRegex.test(cleanId)) {
-      await db.delete(users).where(and(eq(users.id, cleanId), eq(users.role, 'customer')));
+      const [target] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, cleanId), eq(users.role, 'customer')))
+        .limit(1);
+
+      if (target) {
+        await db.update(orders).set({ customerId: null }).where(eq(orders.customerId, cleanId));
+        await db.update(sessions).set({ userId: null }).where(eq(sessions.userId, cleanId));
+        await db.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, cleanId));
+        await db.delete(customerAddresses).where(eq(customerAddresses.userId, cleanId));
+        await db.delete(users).where(and(eq(users.id, cleanId), eq(users.role, 'customer')));
+      }
     }
 
     return res.redirect('/admin/customers', 302);

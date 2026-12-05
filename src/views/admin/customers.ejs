@@ -106,6 +106,7 @@ var customerTotal = typeof customerCount !== 'undefined' ? customerCount : 0;
               <td>
                 <div style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;">
                   <form action="/admin/customers/<%= cust.id %>/type" method="post" style="display:inline-flex;gap:8px;align-items:center;margin:0;">
+                    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                     <% if (isWholesale) { %>
                     <input type="hidden" name="customerType" value="<%= isGuest ? 'guest' : 'member' %>">
                     <button type="submit" class="btn btn-sm btn-secondary">
@@ -116,7 +117,8 @@ var customerTotal = typeof customerCount !== 'undefined' ? customerCount : 0;
                     <button type="submit" class="btn btn-sm btn-primary">Jadikan Grosir</button>
                     <% } %>
                   </form>
-                  <form action="/admin/customers/<%= cust.id %>/delete" method="post" style="display:inline;margin:0;" onsubmit="return confirm('Hapus data customer <%= (cust.name || '').replace(/'/g, '\\\'') %>? Riwayat pesanan dan servis tetap tersimpan.');">
+                  <form action="/admin/customers/<%= cust.id %>/delete" method="post" style="display:inline;margin:0;" data-customer-name="<%= cust.name || 'customer ini' %>" onsubmit="return confirm('Hapus data customer ' + this.getAttribute('data-customer-name') + '? Riwayat pesanan dan servis tetap tersimpan.');">
+                    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                     <button type="submit" class="btn btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;" title="Hapus Customer">
                       Hapus
                     </button>
