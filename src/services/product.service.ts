@@ -211,6 +211,16 @@ export class ProductService {
     await this.invalidateSitemapCache();
   }
 
+  async renameCategory(oldName: string, newName: string) {
+    const cleanOld = String(oldName || '').trim().toLowerCase();
+    const cleanNew = String(newName || '').trim();
+    if (!cleanOld || !cleanNew) return;
+    await db.update(products)
+      .set({ category: cleanNew, updatedAt: new Date() })
+      .where(sql`LOWER(TRIM(${products.category})) = ${cleanOld}`);
+    await this.invalidateSitemapCache();
+  }
+
   async addImage(productId: string, url: string, isPrimary = false) {
     const [img] = await db.insert(productImages).values({ productId, url, isPrimary }).returning();
     return img;

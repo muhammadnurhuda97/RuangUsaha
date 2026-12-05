@@ -24,6 +24,7 @@ export class AdminProductsController {
     rawReturnTo?: string,
     fallbackReferer?: string,
     removedCategory?: string,
+    renamedCategory?: { oldName: string; newName: string },
   ): string {
     let candidate = '';
     const cleanReturn = String(rawReturnTo || '').trim();
@@ -47,6 +48,17 @@ export class AdminProductsController {
         if (activeCat && activeCat.toLowerCase() === removedCategory.trim().toLowerCase()) {
           u.searchParams.delete('category');
           u.searchParams.delete('page');
+        }
+        return `${u.pathname}${u.search}`;
+      } catch {}
+    }
+
+    if (renamedCategory) {
+      try {
+        const u = new URL(candidate, 'http://localhost');
+        const activeCat = (u.searchParams.get('category') || '').trim();
+        if (activeCat && activeCat.toLowerCase() === renamedCategory.oldName.trim().toLowerCase()) {
+          u.searchParams.set('category', renamedCategory.newName.trim());
         }
         return `${u.pathname}${u.search}`;
       } catch {}
@@ -132,6 +144,32 @@ export class AdminProductsController {
       await this.settingsService.set('product_categories', JSON.stringify(filtered));
     }
     return filtered;
+  }
+
+  private async renameCategoryName(oldName: string, newName: string): Promise<string[]> {
+    const cleanOld = (oldName || '').trim();
+    const cleanNew = (newName || '').trim();
+    if (!cleanOld || !cleanNew) return this.getAllCategoryNames();
+
+    if (typeof this.productService.renameCategory === 'function') {
+      await this.productService.renameCategory(cleanOld, cleanNew);
+    }
+
+    const list = await this.getAllCategoryNames();
+    const map = new Map<string, string>();
+    for (const c of list) {
+      const val = c.toLowerCase() === cleanOld.toLowerCase() ? cleanNew : c;
+      const key = val.toLowerCase();
+      if (!map.has(key)) map.set(key, val);
+    }
+    if (!map.has(cleanNew.toLowerCase())) {
+      map.set(cleanNew.toLowerCase(), cleanNew);
+    }
+    const updated = Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'id'));
+    if (typeof this.settingsService.set === 'function') {
+      await this.settingsService.set('product_categories', JSON.stringify(updated));
+    }
+    return updated;
   }
 
   @Get()
@@ -308,6 +346,31 @@ export class AdminProductsController {
       return res.send({ ok: true, deleted: name, categories });
     }
     return res.redirect(this.resolveProductsReturnUrl(undefined, String(req.headers.referer || ''), name), 302);
+  }
+
+  @Post('/categories/rename')
+  async renameCategory(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const oldName = String((req.body as any)?.oldName || '').trim();
+    const newName = String((req.body as any)?.newName || '').trim();
+    const isJson = String(req.headers['content-type'] || '').includes('application/json') ||
+      String(req.headers.accept || '').includes('application/json');
+
+    if (!oldName || !newName) {
+      if (isJson) return res.status(400).send({ ok: false, error: 'Nama kategori lama dan baru wajib diisi.' });
+      return res.redirect(this.resolveProductsReturnUrl(undefined, String(req.headers.referer || '')), 302);
+    }
+
+    const categories = await this.renameCategoryName(oldName, newName);
+    if (isJson) {
+      return res.send({ ok: true, oldName, newName, categories });
+    }
+    return res.redirect(
+      this.resolveProductsReturnUrl(undefined, String(req.headers.referer || ''), undefined, { oldName, newName }),
+      302,
+    );
   }
 
   @Post('/quick')
