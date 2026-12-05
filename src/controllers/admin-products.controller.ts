@@ -275,6 +275,43 @@ export class AdminProductsController {
     return res.redirect('/admin/products', 302);
   }
 
+  @Post('/quick')
+  async quickCreateProduct(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    if (!(await this.guardAdmin(req, res))) {
+      return res.code(403).send({ ok: false, message: 'Forbidden' });
+    }
+
+    const body = (req.body as Record<string, any>) || {};
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const rawPrice = body.price;
+    const price = typeof rawPrice === 'number' ? rawPrice : parseInt(String(rawPrice ?? ''), 10);
+
+    if (!name) {
+      return res.code(400).send({ ok: false, message: 'Nama produk / sparepart wajib diisi.' });
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      return res.code(400).send({ ok: false, message: 'Harga produk / sparepart tidak valid.' });
+    }
+
+    let slug = this.productService.generateSlug(name) || `sparepart-${Date.now().toString(36)}`;
+    const existing = await this.productService.getBySlug(slug);
+    if (existing) {
+      slug = `${slug}-${Date.now().toString(36)}`;
+    }
+
+    const product = await this.productService.create({
+      name,
+      slug,
+      weight: 100,
+      stock: 1,
+      minOrder: 1,
+      price: Math.floor(price),
+      isActive: true,
+    });
+
+    return res.send({ ok: true, product });
+  }
+
   @Post()
   async createProduct(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
     const auth = await this.guardAdmin(req, res);

@@ -215,6 +215,16 @@ export class AdminServicesController {
       });
     }
 
+    const itemsTotal = items.reduce((sum, item) => sum + item.subtotal, 0);
+    const isDirectService =
+      serviceType === 'outlet' &&
+      (body.directService === '1' || body.directService === 'true');
+    const initialStatus: 'pending' | 'in_progress' | 'completed' = isDirectService
+      ? servicePrice > 0 || transportFee > 0 || itemsTotal > 0
+        ? 'completed'
+        : 'in_progress'
+      : 'pending';
+
     const created = await this.serviceOrderService.create({
       customerName,
       customerPhone,
@@ -229,6 +239,7 @@ export class AdminServicesController {
       servicePrice,
       transportFee,
       dpAmount,
+      status: initialStatus,
       items,
     });
 
@@ -248,10 +259,15 @@ export class AdminServicesController {
     if (this.waGatewayService) {
       try {
         const storeName = (await this.settingsService.get('store_name')) || 'RuangUsaha';
-        const waRes = await this.waGatewayService.notifyServiceCreated?.(created, { storeName });
+        const waRes = isDirectService
+          ? await this.waGatewayService.notifyServiceStatusChanged?.(created, initialStatus, {
+              storeName,
+              baseUrl: this.getBaseUrl(req),
+            })
+          : await this.waGatewayService.notifyServiceCreated?.(created, { storeName });
         waSent = Boolean(waRes?.ok);
       } catch (err) {
-        console.warn('[admin-services] Failed to send WA service created notification:', err);
+        console.warn('[admin-services] Failed to send WA service notification:', err);
       }
     }
 

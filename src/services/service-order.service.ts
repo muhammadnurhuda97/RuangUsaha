@@ -153,6 +153,7 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
     servicePrice: number;
     transportFee?: number;
     dpAmount?: number;
+    status?: 'pending' | 'in_progress' | 'completed';
     items: ServiceProductItem[];
   }) {
     const servicePrice = Math.max(0, Math.round(data.servicePrice || 0));
@@ -198,7 +199,7 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
           dpAmount,
           remainingAmount,
           total,
-          status: 'pending',
+          status: data.status || 'pending',
         }).returning();
 
         return created;

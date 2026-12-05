@@ -123,6 +123,20 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
               </div>
             </div>
 
+            <% if (!isEdit) { %>
+            <div id="directServiceToggleRow" class="mt-4" style="padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-surface-alt, #f8fafc); display: <%= curServiceType === 'outlet' ? 'block' : 'none' %>;">
+              <label class="flex items-center justify-between gap-3" style="cursor: pointer; margin: 0;">
+                <div>
+                  <div style="font-weight: 600; font-size: 14px;">Servis Langsung (Tanpa Antrean)</div>
+                  <div style="font-size: 12px; color: var(--color-text-muted); margin-top: 2px;">
+                    Aktif = langsung proses/selesai &amp; kirim notifikasi WA ke pelanggan. Nonaktif = masuk antrean seperti biasa.
+                  </div>
+                </div>
+                <input type="checkbox" id="directServiceToggle" name="directService" value="1" style="width: 20px; height: 20px; accent-color: var(--color-primary); cursor: pointer;">
+              </label>
+            </div>
+            <% } %>
+
             <div class="admin-form-row mt-4">
               <div class="form-group">
                 <label for="scheduledDate" class="form-label">Tanggal Kunjungan (Opsional)</label>
@@ -195,6 +209,31 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
                 <button type="button" id="addProductBtn" class="btn btn-secondary">
                   + Tambah Sparepart
                 </button>
+              </div>
+
+              <div id="quickAddProductContainer" class="mb-4">
+                <select id="quickAddActionSelect" class="select" style="max-width: 360px;">
+                  <option value="">-- Menu Tambah Produk / Sparepart Baru --</option>
+                  <option value="new">+ Tambah Produk / Sparepart Baru (Nama &amp; Harga)</option>
+                </select>
+
+                <div id="quickAddProductBox" class="mt-3" style="display: none; padding: var(--space-3); border: 1px dashed var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-alt, #f8fafc);">
+                  <div class="admin-form-row" style="gap: var(--space-3);">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label for="quickProductName" class="form-label">Nama Produk / Sparepart *</label>
+                      <input type="text" id="quickProductName" class="input" placeholder="Contoh: Jarum Singer No. 14">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label for="quickProductPrice" class="form-label">Harga Satuan (Rp) *</label>
+                      <input type="number" id="quickProductPrice" class="input" min="0" step="500" placeholder="Contoh: 15000">
+                    </div>
+                  </div>
+                  <div id="quickProductError" style="display: none; color: #dc2626; font-size: 12px; margin-top: 6px;"></div>
+                  <div class="flex gap-2 mt-3">
+                    <button type="button" id="saveQuickProductBtn" class="btn btn-primary btn-sm">Simpan &amp; Tambahkan</button>
+                    <button type="button" id="cancelQuickProductBtn" class="btn btn-secondary btn-sm">Batal</button>
+                  </div>
+                </div>
               </div>
 
               <div class="admin-table-wrap">
@@ -522,6 +561,131 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
     });
   }
   if (dpAmountInput) dpAmountInput.addEventListener('input', updateSummary);
+
+  var serviceTypeSelect = document.getElementById('serviceType');
+  var directServiceToggleRow = document.getElementById('directServiceToggleRow');
+  var directServiceToggle = document.getElementById('directServiceToggle');
+  function syncDirectServiceVisibility() {
+    if (!serviceTypeSelect || !directServiceToggleRow) return;
+    var isOutlet = serviceTypeSelect.value === 'outlet';
+    directServiceToggleRow.style.display = isOutlet ? 'block' : 'none';
+    if (!isOutlet && directServiceToggle) {
+      directServiceToggle.checked = false;
+    }
+  }
+  if (serviceTypeSelect) {
+    serviceTypeSelect.addEventListener('change', syncDirectServiceVisibility);
+    syncDirectServiceVisibility();
+  }
+
+  var quickAddActionSelect = document.getElementById('quickAddActionSelect');
+  var quickAddProductBox = document.getElementById('quickAddProductBox');
+  var quickProductNameInput = document.getElementById('quickProductName');
+  var quickProductPriceInput = document.getElementById('quickProductPrice');
+  var quickProductErrorEl = document.getElementById('quickProductError');
+  var saveQuickProductBtn = document.getElementById('saveQuickProductBtn');
+  var cancelQuickProductBtn = document.getElementById('cancelQuickProductBtn');
+
+  function getCsrfTokenFromCookie() {
+    var m = document.cookie.match(/(?:^|;\s*)_csrf=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  function closeQuickAddBox() {
+    if (quickAddProductBox) quickAddProductBox.style.display = 'none';
+    if (quickAddActionSelect) quickAddActionSelect.value = '';
+    if (quickProductNameInput) quickProductNameInput.value = '';
+    if (quickProductPriceInput) quickProductPriceInput.value = '';
+    if (quickProductErrorEl) {
+      quickProductErrorEl.textContent = '';
+      quickProductErrorEl.style.display = 'none';
+    }
+  }
+
+  if (quickAddActionSelect) {
+    quickAddActionSelect.addEventListener('change', function() {
+      if (quickAddActionSelect.value === 'new') {
+        if (quickAddProductBox) quickAddProductBox.style.display = 'block';
+        if (quickProductNameInput) quickProductNameInput.focus();
+      } else {
+        closeQuickAddBox();
+      }
+    });
+  }
+
+  if (cancelQuickProductBtn) {
+    cancelQuickProductBtn.addEventListener('click', closeQuickAddBox);
+  }
+
+  if (saveQuickProductBtn) {
+    saveQuickProductBtn.addEventListener('click', async function() {
+      var name = quickProductNameInput ? String(quickProductNameInput.value || '').trim() : '';
+      var priceRaw = quickProductPriceInput ? String(quickProductPriceInput.value || '').trim() : '';
+      var price = parseInt(priceRaw, 10);
+
+      if (!name || priceRaw === '' || !Number.isFinite(price) || price < 0) {
+        if (quickProductErrorEl) {
+          quickProductErrorEl.textContent = 'Nama produk dan harga satuan wajib diisi dengan benar.';
+          quickProductErrorEl.style.display = 'block';
+        }
+        return;
+      }
+
+      if (quickProductErrorEl) {
+        quickProductErrorEl.textContent = '';
+        quickProductErrorEl.style.display = 'none';
+      }
+      saveQuickProductBtn.disabled = true;
+      var origLabel = saveQuickProductBtn.textContent;
+      saveQuickProductBtn.textContent = 'Menyimpan...';
+
+      try {
+        var resp = await fetch('/admin/products/quick', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: JSON.stringify({
+            name: name,
+            price: price,
+            _csrf: getCsrfTokenFromCookie(),
+          }),
+        });
+        var data = await resp.json();
+        if (!resp.ok || !data || !data.ok || !data.product) {
+          throw new Error((data && data.message) || 'Gagal menambahkan produk.');
+        }
+
+        var prod = data.product;
+        var opt = document.createElement('option');
+        opt.value = prod.id;
+        opt.setAttribute('data-name', prod.name);
+        opt.setAttribute('data-price', String(prod.price));
+        opt.setAttribute('data-stock', String(prod.stock || 1));
+        opt.textContent = prod.name + ' - ' + formatRp(prod.price) + ' (Stok: ' + (prod.stock || 1) + ')';
+        productSelect.appendChild(opt);
+
+        selectedItems.push({
+          productId: String(prod.id),
+          name: prod.name,
+          price: Number(prod.price || 0),
+          qty: 1,
+        });
+        renderTable();
+        closeQuickAddBox();
+      } catch (err) {
+        if (quickProductErrorEl) {
+          quickProductErrorEl.textContent = err && err.message ? err.message : 'Gagal menyimpan produk.';
+          quickProductErrorEl.style.display = 'block';
+        }
+      } finally {
+        saveQuickProductBtn.disabled = false;
+        saveQuickProductBtn.textContent = origLabel;
+      }
+    });
+  }
+
   renderTable();
   validateCompletedPrice();
   validateAdminSchedule();
