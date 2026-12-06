@@ -247,18 +247,53 @@ var gw = typeof gatewaySettings !== 'undefined' ? gatewaySettings : {
     }
   }
 
+  async function requestQrCode(isAutoRefresh) {
+    var res = await fetch('/admin/settings/whatsapp/qr', { headers: { Accept: 'application/json' } });
+    var data = await res.json();
+    if (data.alreadyConnected) {
+      if (qrBox) qrBox.style.display = 'none';
+      stopPolling();
+      await fetchStatus();
+      return data;
+    }
+    if (data.qrcode && qrImg && qrBox) {
+      if (qrImg.src !== data.qrcode) {
+        qrImg.src = data.qrcode;
+      }
+      qrBox.style.display = 'block';
+      if (qrHint) {
+        qrHint.textContent = isAutoRefresh
+          ? 'QR Code diperbarui otomatis (' + new Date().toLocaleTimeString('id-ID') + '). Status dicek tiap 5 detik...'
+          : 'Scan QR dengan WhatsApp Anda. QR diperbarui otomatis tiap 15 detik & status dicek tiap 5 detik...';
+      }
+      if (!isAutoRefresh && msgEl) {
+        msgEl.style.background = '#eff6ff';
+        msgEl.style.borderColor = '#bfdbfe';
+        msgEl.style.color = '#1e40af';
+        msgEl.textContent = data.message || 'QR Code siap di-scan.';
+      }
+    }
+    return data;
+  }
+
   function startQrPolling() {
     stopPolling();
     pollTimer = setInterval(async function() {
       pollCount++;
-      if (pollCount > 24) {
+      if (pollCount > 36) {
         stopPolling();
-        if (qrHint) qrHint.textContent = 'Polling dihentikan (2 menit). Klik Generate QR atau Cek Status untuk mencoba lagi.';
+        if (qrHint) qrHint.textContent = 'Polling dihentikan (3 menit). Klik Generate QR atau Cek Status untuk mencoba lagi.';
         return;
       }
       var st = await fetchStatus();
       if (st && st.connected) {
         stopPolling();
+        return;
+      }
+      if (pollCount % 3 === 0 && qrBox && qrBox.style.display !== 'none') {
+        try {
+          await requestQrCode(true);
+        } catch (err) {}
       }
     }, 5000);
   }
@@ -272,27 +307,13 @@ var gw = typeof gatewaySettings !== 'undefined' ? gatewaySettings : {
       qrBtn.disabled = true;
       if (msgEl) msgEl.textContent = 'Meminta QR Code ke server WA Gateway...';
       try {
-        var res = await fetch('/admin/settings/whatsapp/qr', { headers: { Accept: 'application/json' } });
-        var data = await res.json();
-        if (data.alreadyConnected) {
-          if (qrBox) qrBox.style.display = 'none';
-          await fetchStatus();
-          return;
-        }
-        if (data.qrcode && qrImg && qrBox) {
-          qrImg.src = data.qrcode;
-          qrBox.style.display = 'block';
-          if (qrHint) qrHint.textContent = 'Scan QR dengan WhatsApp Anda. Status diperiksa otomatis setiap 5 detik...';
-          if (msgEl) {
-            msgEl.style.background = '#eff6ff';
-            msgEl.style.borderColor = '#bfdbfe';
-            msgEl.style.color = '#1e40af';
-            msgEl.textContent = data.message || 'QR Code siap di-scan.';
-          }
+        var data = await requestQrCode(false);
+        if (data && data.alreadyConnected) return;
+        if (data && data.qrcode) {
           startQrPolling();
         } else {
           if (qrBox) qrBox.style.display = 'none';
-          renderStatus({ ok: false, configured: true, connected: false, statusText: 'QR Gagal', message: data.message || 'Gagal membuat QR Code.' });
+          renderStatus({ ok: false, configured: true, connected: false, statusText: 'QR Gagal', message: (data && data.message) || 'Gagal membuat QR Code.' });
         }
       } catch (err) {
         renderStatus({ ok: false, configured: true, connected: false, statusText: 'Error', message: 'Gagal meminta QR Code.' });
