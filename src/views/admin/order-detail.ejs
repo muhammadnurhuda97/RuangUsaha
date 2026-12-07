@@ -414,13 +414,13 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
 %>
 <% if (isDpUnsettled) { %>
 <form id="settleOnlyDpForm" action="/admin/orders/<%= o.id %>/settle-dp" method="post" style="display:none;"></form>
-<div id="dpSettleModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,0.55);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;">
-  <div style="width:100%;max-width:460px;background:var(--adm-surface,#ffffff);color:var(--adm-ink,#0f172a);border:1px solid var(--adm-border,#e2e8f0);border-radius:14px;box-shadow:0 20px 45px rgba(15,23,42,0.22);overflow:hidden;">
-    <div style="padding:16px 20px;border-bottom:1px solid var(--adm-border,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+<div id="dpSettleModal" style="display:none;position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,0.55);backdrop-filter:blur(3px);align-items:center;justify-content:center;overflow-y:auto;padding:max(20px, env(safe-area-inset-top, 20px)) 16px max(20px, env(safe-area-inset-bottom, 20px));">
+  <div style="width:100%;max-width:min(480px, 100%);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;margin:auto;background:var(--adm-surface,#ffffff);color:var(--adm-ink,#0f172a);border:1px solid var(--adm-border,#e2e8f0);border-radius:14px;box-shadow:0 20px 45px rgba(15,23,42,0.22);overflow:hidden;">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--adm-border,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0;">
       <h3 style="margin:0;font-size:16px;font-weight:700;">Konfirmasi Pelunasan DP</h3>
       <button type="button" id="closeDpSettleModalBtn" style="background:none;border:none;font-size:20px;line-height:1;cursor:pointer;color:var(--adm-muted,#64748b);">&times;</button>
     </div>
-    <div style="padding:18px 20px;font-size:14px;line-height:1.55;">
+    <div style="padding:18px 20px;font-size:14px;line-height:1.55;overflow-y:auto;">
       <p style="margin:0 0 12px 0;color:var(--adm-ink-2,#334155);">
         Pesanan <strong>#<%= o.orderNumber || o.id %></strong> menggunakan metode <strong>DP (Uang Muka)</strong> dan masih memiliki sisa pelunasan. Pastikan sisa pembayaran sudah diterima sebelum menandai lunas.
       </p>

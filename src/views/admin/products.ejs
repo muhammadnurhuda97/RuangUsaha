@@ -218,8 +218,8 @@ function adminProductsUrl(overrides) {
 </div>
 
 <!-- Rename Category Modal -->
-<div id="renameCategoryModal" role="dialog" aria-modal="true" aria-labelledby="renameCategoryModalTitle" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(15,23,42,0.55);align-items:center;justify-content:center;padding:16px;">
-  <div class="admin-card" style="width:100%;max-width:440px;padding:24px;position:relative;">
+<div id="renameCategoryModal" role="dialog" aria-modal="true" aria-labelledby="renameCategoryModalTitle" style="display:none;position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,0.55);align-items:center;justify-content:center;overflow-y:auto;padding:max(20px, env(safe-area-inset-top, 20px)) 16px max(20px, env(safe-area-inset-bottom, 20px));">
+  <div class="admin-card" style="width:100%;max-width:min(440px, 100%);max-height:calc(100dvh - 40px);overflow-y:auto;margin:auto;box-sizing:border-box;padding:24px;position:relative;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
       <h3 id="renameCategoryModalTitle" style="margin:0;font-size:18px;">Edit Nama Kategori</h3>
       <button type="button" id="closeRenameCategoryBtn" class="btn btn-ghost btn-sm" aria-label="Tutup">✕</button>
@@ -240,8 +240,8 @@ function adminProductsUrl(overrides) {
 </div>
 
 <!-- Import XLSX Modal -->
-<div id="importXlsxModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(15,23,42,0.55);align-items:center;justify-content:center;padding:16px;">
-  <div class="admin-card" style="width:100%;max-width:520px;padding:24px;position:relative;">
+<div id="importXlsxModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle" style="display:none;position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,0.55);align-items:center;justify-content:center;overflow-y:auto;padding:max(20px, env(safe-area-inset-top, 20px)) 16px max(20px, env(safe-area-inset-bottom, 20px));">
+  <div class="admin-card" style="width:100%;max-width:min(520px, 100%);max-height:calc(100dvh - 40px);overflow-y:auto;margin:auto;box-sizing:border-box;padding:24px;position:relative;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
       <h3 id="importModalTitle" style="margin:0;font-size:18px;">Import Produk dari XLSX</h3>
       <button type="button" id="closeImportModalBtn" class="btn btn-ghost btn-sm" aria-label="Tutup">✕</button>

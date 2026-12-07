@@ -2198,7 +2198,8 @@ button {
   align-items: center;
   justify-content: center;
   z-index: 3000;
-  padding: var(--space-6);
+  overflow-y: auto;
+  padding: max(20px, env(safe-area-inset-top, 20px)) 16px max(20px, env(safe-area-inset-bottom, 20px));
   animation: modalFadeIn var(--transition-fast) ease;
 }
 
@@ -2207,8 +2208,9 @@ button {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xl);
   width: 100%;
-  max-width: 520px;
-  max-height: 90vh;
+  max-width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px));
+  margin: auto;
   overflow-y: auto;
   animation: modalScaleIn var(--transition-base) ease;
 }
@@ -2871,8 +2873,9 @@ button {
   }
 
   .modal-content {
-    margin: var(--space-4);
-    max-height: 85vh;
+    margin: auto;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 36px - env(safe-area-inset-top, 0px));
   }
 
   .setup-card {
