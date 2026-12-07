@@ -26,6 +26,11 @@ var payLabel = addr.paymentLabel
 var isDpOrder = Boolean(o.isDp && Number(o.dpAmount || 0) > 0);
 var isDpSettled = Boolean(isDpOrder && o.dpSettled);
 var isDpUnsettled = Boolean(isDpOrder && !o.dpSettled);
+var isInStore = addr.channel === 'in_store';
+var hasShipping = Boolean((o.courier && o.courier !== 'pickup') || Number(o.shippingCost || 0) > 0);
+var cashReceivedAmt = addr.cashReceived != null && Number(addr.cashReceived) > 0 ? Number(addr.cashReceived) : 0;
+var changeAmt = Number(addr.changeAmount || 0);
+var cleanCustomerPhone = String(addr.phone || '').replace(/\D/g, '').replace(/^0+/, '62').replace(/^620+/, '62');
 var dpProductNet = Math.max(0, Number(o.total || 0) - Number(o.shippingCost || 0));
 var dpPaid = Math.min(dpProductNet, Math.max(0, Number(o.dpAmount || 0)));
 var dpRemaining = isDpSettled ? 0 : Math.max(0, dpProductNet - dpPaid);
@@ -57,7 +62,11 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
       </div>
       <div class="admin-topbar-actions" style="display:flex;flex-wrap:wrap;gap:8px;">
         <button type="button" class="btn btn-primary btn-sm" data-open-receipt-modal>Cetak Struk</button>
+        <a href="/invoice/order/<%= o.id %>" target="_blank" class="btn btn-secondary btn-sm">Lihat Invoice</a>
         <a href="/invoice/order/<%= o.id %>/pdf" class="btn btn-secondary btn-sm">Download PDF</a>
+        <% if (cleanCustomerPhone) { %>
+        <a href="https://wa.me/<%= cleanCustomerPhone %>?text=<%= encodeURIComponent('Halo ' + (addr.recipientName || addr.name || 'Pelanggan') + ', berikut detail invoice pesanan #' + (o.orderNumber || o.id) + ' (Total: ' + formatRp(o.total) + ')') %>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background:#16a34a;border-color:#16a34a;">Kirim WA</a>
+        <% } %>
       </div>
     </div>
 
@@ -147,14 +156,18 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
               <span><%= t('admin.subtotal', 'Subtotal') %></span>
               <span><%= formatRp(o.subtotal) %></span>
             </div>
+            <% if (Number(o.taxTotal || 0) > 0) { %>
             <div class="admin-order-summary-row">
               <span><%= t('admin.tax', 'Pajak') %></span>
               <span><%= formatRp(o.taxTotal || 0) %></span>
             </div>
+            <% } %>
+            <% if (hasShipping) { %>
             <div class="admin-order-summary-row">
-              <span><%= t('admin.shipping', 'Ongkos Kirim') %> (<%= o.courier || '-' %>)</span>
-              <span><%= formatRp(o.shippingCost || 0) %></span>
+              <span><%= t('admin.shipping', 'Ongkos Kirim') %><% if (o.courier && o.courier !== 'pickup') { %> (<%= o.courier %>)<% } %></span>
+              <span><%= Number(o.shippingCost || 0) > 0 ? formatRp(o.shippingCost || 0) : 'Gratis' %></span>
             </div>
+            <% } %>
             <% if (Number(o.discountAmount || 0) > 0) { %>
             <div class="admin-order-summary-row" style="color:#15803d;font-weight:600;">
               <span>Diskon Tambahan</span>
@@ -194,11 +207,21 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
               <span><%= formatRp(dpRemaining) %></span>
             </div>
             <% } %>
+            <% if (cashReceivedAmt > 0) { %>
+            <div class="admin-order-summary-row" style="margin-top:6px;">
+              <span>Uang Diterima</span>
+              <span><%= formatRp(cashReceivedAmt) %></span>
+            </div>
+            <div class="admin-order-summary-row" style="color:#15803d;font-weight:700;">
+              <span>Kembalian</span>
+              <span><%= formatRp(changeAmt) %></span>
+            </div>
+            <% } %>
           </div>
         </section>
 
         <section class="admin-card">
-          <h3 class="admin-card-title"><%= t('admin.shipping_address', 'Alamat Pengiriman') %></h3>
+          <h3 class="admin-card-title"><%= isInStore ? 'Data Pembeli (Pembelian di Toko)' : (o.courier === 'pickup' ? 'Data Penerima / Ambil di Toko' : t('admin.shipping_address', 'Alamat Pengiriman')) %></h3>
           <div style="font-size:14px;line-height:1.6;color:var(--adm-ink-2);">
             <p style="font-weight:600;color:var(--adm-ink);margin:0 0 4px 0;"><%= addr.recipientName || addr.name || '-' %></p>
             <% if (addr.phone) { %><p style="margin:0 0 4px 0;"><%= addr.phone %></p><% } %>
@@ -215,7 +238,7 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
           </div>
         </section>
 
-        <% if (o.paymentMethod === 'manual_transfer' || confirmations.length > 0) { %>
+        <% if ((!isInStore && o.paymentMethod === 'manual_transfer') || confirmations.length > 0) { %>
         <section class="admin-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
             <h3 class="admin-card-title" style="margin:0;">Bukti Konfirmasi Transfer</h3>
@@ -325,6 +348,7 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
           <% } %>
         </section>
 
+        <% if (hasShipping || o.trackingNumber) { %>
         <section class="admin-card">
           <h3 class="admin-card-title"><%= t('admin.tracking', 'Resi Pengiriman') %></h3>
           <form action="/admin/orders/<%= o.id %>/tracking" method="post">
@@ -335,6 +359,7 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
             <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;"><%= t('admin.save_tracking', 'Simpan Resi') %></button>
           </form>
         </section>
+        <% } %>
 
         <section class="admin-card">
           <h3 class="admin-card-title"><%= t('admin.order_info', 'Info Pesanan') %></h3>
@@ -348,13 +373,15 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
               <strong style="color:var(--adm-ink);"><%= o.currency || 'IDR' %></strong>
             </div>
             <div class="admin-kv-row">
-              <span style="color:var(--adm-muted);"><%= t('admin.courier', 'Kurir / Metode') %></span>
-              <span style="color:var(--adm-ink);text-align:right;"><%= o.courier || '-' %> <%= o.courierService || '' %></span>
+              <span style="color:var(--adm-muted);"><%= isInStore ? 'Saluran' : t('admin.courier', 'Kurir / Metode') %></span>
+              <span style="color:var(--adm-ink);text-align:right;"><%= o.courier === 'pickup' ? (o.courierService || 'Ambil di Toko / Outlet') : ((o.courier || '-') + (o.courierService ? ' ' + o.courierService : '')) %></span>
             </div>
+            <% if (!isInStore) { %>
             <div class="admin-kv-row">
               <span style="color:var(--adm-muted);"><%= t('admin.expires', 'Kedaluwarsa') %></span>
               <span class="admin-date"><%= formatDateTime(o.expiresAt) %></span>
             </div>
+            <% } %>
           </div>
         </section>
 
