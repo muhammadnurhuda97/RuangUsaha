@@ -67,6 +67,10 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
         <% if (cleanCustomerPhone) { %>
         <a href="https://wa.me/<%= cleanCustomerPhone %>?text=<%= encodeURIComponent('Halo ' + (addr.recipientName || addr.name || 'Pelanggan') + ', berikut detail invoice pesanan #' + (o.orderNumber || o.id) + ' (Total: ' + formatRp(o.total) + ')') %>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background:#16a34a;border-color:#16a34a;">Kirim WA</a>
         <% } %>
+        <form action="/admin/orders/<%= o.id %>/delete" method="post" style="display:inline;margin:0;" onsubmit="return confirm('Hapus pesanan #<%= o.orderNumber || o.id %>? Stok produk akan dikembalikan jika belum dibatalkan.');">
+          <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+          <button type="submit" class="btn btn-secondary btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;">Hapus Pesanan</button>
+        </form>
       </div>
     </div>
 

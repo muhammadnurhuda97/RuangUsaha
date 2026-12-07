@@ -469,4 +469,27 @@ export class AdminOrdersController {
       : '/admin/payments/confirmations';
     return res.redirect(redirectTo, 302);
   }
+
+  @Post('/orders/:id/delete')
+  async deleteOrder(@Param('id') id: string, @Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const cleanId = String(id || '').trim();
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (uuidRegex.test(cleanId)) {
+      await this.orderService.delete(cleanId);
+    }
+
+    const referer = String(req.headers?.referer || '');
+    try {
+      if (referer) {
+        const parsed = new URL(referer);
+        if (parsed.pathname === '/admin/orders') {
+          return res.redirect(`${parsed.pathname}${parsed.search}`, 302);
+        }
+      }
+    } catch {}
+    return res.redirect('/admin/orders', 302);
+  }
 }

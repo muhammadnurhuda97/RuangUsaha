@@ -1,6 +1,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { db } from '../db';
-import { orders, products, productVariants, settings } from '../db/schema';
+import { orders, paymentConfirmations, products, productVariants, settings } from '../db/schema';
 import { eq, desc, and, like, lt, sql, SQL } from 'drizzle-orm';
 import { SettingsService } from './settings.service';
 import { WhatsappGatewayService } from './whatsapp-gateway.service';
@@ -198,6 +198,20 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     await db.update(orders)
       .set({ trackingNumber, updatedAt: new Date() })
       .where(eq(orders.id, id));
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const existing = await this.getById(id);
+    if (!existing) return false;
+
+    if (existing.status !== 'cancelled' && existing.status !== 'expired') {
+      await this.restoreStock(existing);
+    }
+
+    this.waGatewayService?.cancelManualTransferReminder?.(id);
+    await db.delete(paymentConfirmations).where(eq(paymentConfirmations.orderId, id));
+    await db.delete(orders).where(eq(orders.id, id));
+    return true;
   }
 
   async updatePaymentInfo(id: string, paymentInvoiceId: string, paymentUrl: string) {
