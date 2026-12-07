@@ -7,7 +7,7 @@ function formatDateTime(val) {
   if (!val) return '-';
   var d = new Date(val);
   if (isNaN(d.getTime())) return String(val);
-  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return d.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
 }
 var orderList = typeof orders !== 'undefined' ? orders : [];
 var searchQuery = typeof search !== 'undefined' ? search : '';
