@@ -237,6 +237,16 @@ var remainAmt = (isDpOrder && !isDpSettled) ? Math.max(0, productNetTotal - dpAm
             <span><%= formatRp(remainAmt) %></span>
           </div>
           <% } %>
+          <% if (addr.cashReceived && Number(addr.cashReceived) > 0) { %>
+          <div style="display: flex; justify-content: space-between; padding: 8px 0 2px; font-size: 14px; color: #475569;">
+            <span>Uang Diterima</span>
+            <span><%= formatRp(Number(addr.cashReceived)) %></span>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 2px 0 0; font-size: 15px; color: #15803d; font-weight: 700;">
+            <span>Kembalian</span>
+            <span><%= formatRp(Number(addr.changeAmount || 0)) %></span>
+          </div>
+          <% } %>
         </div>
       </div>
 

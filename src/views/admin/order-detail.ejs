@@ -407,6 +407,7 @@ var dpSettlementPaid = isDpSettled ? Math.max(0, dpProductNet - dpPaid) : 0;
     dpSettled: Boolean(o.dpSettled),
     dpAmount: Number(o.dpAmount || 0),
     remainingAmount: Number(o.remainingAmount || 0),
+    cashReceived: addr.cashReceived != null && Number(addr.cashReceived) > 0 ? Number(addr.cashReceived) : null,
     discountSaveUrl: '/api/admin/orders/' + encodeURIComponent(o.id || '') + '/discount',
     pdfUrl: '/invoice/order/' + encodeURIComponent(o.id || '') + '/pdf',
     store: { name: stAdmin.name || 'RuangUsaha', phone: stAdmin.phone || '', address: stAdmin.address || '' }

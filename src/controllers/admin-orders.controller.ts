@@ -90,6 +90,7 @@ export class AdminOrdersController {
     const paymentMode = body.paymentMode === 'dp' ? 'dp' : 'full';
     const dpAmount = Math.max(0, parseInt(body.dpAmount || '0', 10) || 0);
     const discountAmount = Math.max(0, parseInt(body.discountAmount || '0', 10) || 0);
+    const cashReceived = Math.max(0, parseInt(body.cashReceived || '0', 10) || 0);
     const notes = (body.notes || '').trim();
 
     let rawItems: Array<{ productId?: string; qty?: number }> = [];
@@ -133,6 +134,8 @@ export class AdminOrdersController {
     const effectiveDp = isDp ? dpAmount : 0;
     const remainingAmount = isDp ? Math.max(0, total - effectiveDp) : 0;
     const status: 'completed' | 'paid' = isDp ? 'paid' : 'completed';
+    const targetPay = isDp ? effectiveDp : total;
+    const changeAmount = cashReceived > 0 ? Math.max(0, cashReceived - targetPay) : 0;
 
     const created = await this.orderService.create({
       paymentMethod: 'manual_transfer',
@@ -153,6 +156,8 @@ export class AdminOrdersController {
         address: 'Pembelian Langsung di Toko',
         channel: 'in_store',
         paymentLabel,
+        cashReceived: cashReceived > 0 ? cashReceived : undefined,
+        changeAmount: cashReceived > 0 ? changeAmount : undefined,
         notes: notes || undefined,
       },
       courier: 'pickup',
