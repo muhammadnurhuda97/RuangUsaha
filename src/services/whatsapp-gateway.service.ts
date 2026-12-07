@@ -841,6 +841,82 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
     return lines;
   }
 
+  async notifyInStoreOrder(
+    order: any,
+    opts?: { storeName?: string; baseUrl?: string },
+  ): Promise<{ ok: boolean; skipped?: boolean; message: string }> {
+    const cfg = await this.getConfig();
+    if (!cfg.enabled || !cfg.apiKey || !cfg.sender) {
+      return { ok: false, skipped: true, message: 'WA Gateway nonaktif atau belum dikonfigurasi.' };
+    }
+
+    const addr = (order?.shippingAddress || {}) as Record<string, any>;
+    const customerPhone = this.normalizePhone(String(addr.phone || ''));
+    if (!customerPhone) {
+      return { ok: false, skipped: true, message: 'Nomor HP pelanggan kosong.' };
+    }
+
+    const storeName = opts?.storeName || 'RuangUsaha';
+    const customerName = String(addr.recipientName || 'Pelanggan').trim() || 'Pelanggan';
+    const orderNumber = String(order?.orderNumber || '').trim();
+    const paymentLabel = String(addr.paymentLabel || 'Tunai').trim() || 'Tunai';
+    const resolvedBase = opts?.baseUrl ? opts.baseUrl.replace(/\/+$/, '') : resolveBaseUrl();
+    const invoiceUrl = order?.id ? `${resolvedBase}/invoice/order/${order.id}` : '';
+
+    const items = Array.isArray(order?.items) ? order.items : [];
+    const itemsList = items
+      .map((item: any) => {
+        const qty = Math.max(1, Number(item?.qty || 1));
+        const price = Math.max(0, Number(item?.price || 0));
+        const sub = Number(item?.subtotal != null ? item.subtotal : price * qty);
+        return `- ${item?.name || 'Produk'} x${qty} = ${this.formatRp(sub)}`;
+      })
+      .join('\n');
+
+    const dpLines: string[] = [];
+    if (order?.isDp && Number(order?.dpAmount || 0) > 0) {
+      dpLines.push(`DP Dibayar: ${this.formatRp(Number(order.dpAmount || 0))}`);
+      dpLines.push(`Sisa Pembayaran: ${this.formatRp(Number(order.remainingAmount || 0))}`);
+    }
+
+    const customTpl = await this.getCustomTemplate('wa_tpl_order_instore_completed');
+    if (customTpl) {
+      const msg = renderWaTemplateString(customTpl, {
+        customer_name: customerName,
+        store_name: storeName,
+        order_number: orderNumber,
+        items_list: itemsList || '-',
+        payment_method: paymentLabel,
+        total: this.formatRp(Number(order?.total || 0)),
+        dp_summary: dpLines.join('\n'),
+        invoice_url: invoiceUrl,
+      });
+      const res = await this.sendMessage(customerPhone, msg);
+      return { ok: res.ok, message: res.message };
+    }
+
+    const lines: string[] = [
+      `Halo *${customerName}*,`,
+      '',
+      `Terima kasih telah berbelanja langsung di *${storeName}*!`,
+      `No. Nota: *#${orderNumber}*`,
+      `Metode Pembayaran: ${paymentLabel}`,
+      '',
+      'Rincian Barang:',
+      itemsList || '-',
+      '',
+      `*Total: ${this.formatRp(Number(order?.total || 0))}*`,
+    ];
+    if (dpLines.length > 0) lines.push(...dpLines);
+    if (invoiceUrl) {
+      lines.push('');
+      lines.push(`Link Invoice: ${invoiceUrl}`);
+    }
+
+    const res = await this.sendMessage(customerPhone, lines.join('\n'));
+    return { ok: res.ok, message: res.message };
+  }
+
   async notifyOrderCreated(
     order: any,
     opts?: { storeName?: string; baseUrl?: string; paymentUrl?: string | null },

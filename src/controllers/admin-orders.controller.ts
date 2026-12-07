@@ -2,6 +2,7 @@ import { Controller, Get, Optional, Post, Param, Req, Res } from '@nestjs/common
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthService } from '../services/auth.service';
 import { OrderService } from '../services/order.service';
+import { ProductService } from '../services/product.service';
 import { PaymentConfirmationService } from '../services/payment-confirmation.service';
 import { EmailService } from '../services/email.service';
 import { SettingsService } from '../services/settings.service';
@@ -20,6 +21,7 @@ export class AdminOrdersController {
     @Optional() private readonly settingsService?: SettingsService,
     @Optional() private readonly waGatewayService?: WhatsappGatewayService,
     @Optional() private readonly realtimeEvents?: RealtimeEventsService,
+    @Optional() private readonly productService?: ProductService,
   ) {}
 
   private async guardAdmin(req: FastifyRequest, res: FastifyReply) {
@@ -54,6 +56,129 @@ export class AdminOrdersController {
       })),
       search: q, filterStatus: status, page: result.page, pages: result.pages,
     });
+  }
+
+  @Get('/orders/new')
+  async inStoreOrderForm(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const user = await this.authService.getUserById(auth.sub);
+    const productRes = this.productService ? await this.productService.list({ limit: 500 }) : { products: [] };
+    const query = (req.query || {}) as Record<string, string>;
+
+    return res.view('admin/order-form.ejs', {
+      pageTitle: 'Pembelian di Toko — Admin',
+      userName: user?.name || 'Admin',
+      adminPage: 'orders',
+      products: productRes.products || [],
+      error: query.error || null,
+    });
+  }
+
+  @Post('/orders/in-store')
+  async createInStoreOrder(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const body = (req.body as Record<string, string>) || {};
+    const customerName = (body.customerName || '').trim() || 'Pelanggan Umum';
+    const customerPhone = (body.customerPhone || '').trim();
+    const rawPaymentLabel = (body.paymentLabel || '').trim();
+    const paymentLabel = ['Tunai', 'Transfer Bank', 'QRIS'].includes(rawPaymentLabel) ? rawPaymentLabel : 'Tunai';
+    const paymentMode = body.paymentMode === 'dp' ? 'dp' : 'full';
+    const dpAmount = Math.max(0, parseInt(body.dpAmount || '0', 10) || 0);
+    const discountAmount = Math.max(0, parseInt(body.discountAmount || '0', 10) || 0);
+    const notes = (body.notes || '').trim();
+
+    let rawItems: Array<{ productId?: string; qty?: number }> = [];
+    if (body.itemsJson) {
+      try {
+        const parsed = JSON.parse(body.itemsJson);
+        if (Array.isArray(parsed)) rawItems = parsed;
+      } catch {
+        rawItems = [];
+      }
+    }
+
+    const items: Array<{ productId: string; name: string; price: number; qty: number; subtotal: number }> = [];
+    for (const entry of rawItems) {
+      if (!entry.productId || !this.productService) continue;
+      const qty = Math.max(1, parseInt(String(entry.qty || '1'), 10) || 1);
+      const prod = await this.productService.getById(entry.productId);
+      if (!prod) continue;
+
+      await this.productService.deductStock(prod.id, undefined, qty);
+      items.push({
+        productId: prod.id,
+        name: prod.name,
+        price: prod.price,
+        qty,
+        subtotal: prod.price * qty,
+      });
+    }
+
+    if (items.length === 0) {
+      return res.redirect(
+        `/admin/orders/new?error=${encodeURIComponent('Pilih minimal 1 produk/sparepart/mesin.')}`,
+        302,
+      );
+    }
+
+    const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
+    const discount = Math.min(subtotal, discountAmount);
+    const total = Math.max(0, subtotal - discount);
+    const isDp = paymentMode === 'dp' && dpAmount > 0 && dpAmount < total;
+    const effectiveDp = isDp ? dpAmount : 0;
+    const remainingAmount = isDp ? Math.max(0, total - effectiveDp) : 0;
+    const status: 'completed' | 'paid' = isDp ? 'paid' : 'completed';
+
+    const created = await this.orderService.create({
+      paymentMethod: 'manual_transfer',
+      subtotal,
+      taxTotal: 0,
+      shippingCost: 0,
+      discountAmount: discount,
+      total,
+      isDp,
+      dpAmount: effectiveDp,
+      remainingAmount,
+      status,
+      currency: 'IDR',
+      items,
+      shippingAddress: {
+        recipientName: customerName,
+        phone: customerPhone || undefined,
+        address: 'Pembelian Langsung di Toko',
+        channel: 'in_store',
+        paymentLabel,
+        notes: notes || undefined,
+      },
+      courier: 'pickup',
+      courierService: 'Pembelian Langsung di Toko',
+    });
+
+    this.realtimeEvents?.emit({
+      type: 'order:created',
+      title: `Pembelian di Toko #${created.orderNumber}`,
+      body: `${customerName} · Rp ${total.toLocaleString('id-ID')}`,
+      url: `/admin/orders/${created.id}`,
+      meta: { orderId: created.id },
+    });
+
+    if (customerPhone && this.waGatewayService?.notifyInStoreOrder) {
+      try {
+        const storeName = (await this.settingsService?.get('store_name')) || 'RuangUsaha';
+        await this.waGatewayService.notifyInStoreOrder(created, {
+          storeName,
+          baseUrl: this.getBaseUrl(req),
+        });
+      } catch (err) {
+        console.warn('[admin-orders] Failed to send WA in-store order notification:', err);
+      }
+    }
+
+    return res.redirect(`/invoice/order/${created.id}`, 302);
   }
 
   @Get('/orders/:id')

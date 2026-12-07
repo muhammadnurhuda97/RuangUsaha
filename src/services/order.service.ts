@@ -115,7 +115,9 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     subtotal: number;
     taxTotal: number;
     shippingCost: number;
+    discountAmount?: number;
     total: number;
+    status?: 'pending' | 'waiting_confirmation' | 'paid' | 'processing' | 'shipped' | 'completed' | 'cancelled' | 'expired';
     isDp?: boolean;
     dpAmount?: number;
     remainingAmount?: number;
@@ -148,7 +150,9 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
           subtotal: data.subtotal,
           taxTotal: data.taxTotal,
           shippingCost: data.shippingCost,
+          discountAmount: Math.max(0, Number(data.discountAmount || 0)),
           total: data.total,
+          status: data.status || 'pending',
           isDp,
           dpAmount,
           remainingAmount,

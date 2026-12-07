@@ -1,0 +1,470 @@
+<%# Admin In-Store Purchase Form (Pembelian Langsung di Toko) %>
+<%
+function formatRp(amount) {
+  return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount || 0);
+}
+var productList = typeof products !== 'undefined' && Array.isArray(products) ? products : [];
+%>
+<%- include('../partials/head', { pageTitle: typeof pageTitle !== 'undefined' ? pageTitle : 'Pembelian di Toko — Admin' }) %>
+<body>
+<div class="dashboard-layout">
+  <%- include('./partials/sidebar', { userName: typeof userName !== 'undefined' ? userName : 'Admin', adminPage: 'orders' }) %>
+
+  <main class="dashboard-main">
+    <div class="admin-topbar">
+      <div class="admin-topbar-left" style="display:flex; align-items:center; gap:var(--space-4);">
+        <a href="/admin/orders" class="admin-back-btn" title="Kembali ke daftar pesanan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </a>
+        <div>
+          <h1 class="admin-page-title">Pembelian Langsung di Toko</h1>
+          <p class="admin-page-subtitle">Catat pembelian produk, sparepart, atau mesin secara langsung di outlet.</p>
+        </div>
+      </div>
+    </div>
+
+    <% if (typeof error !== 'undefined' && error) { %>
+    <div class="admin-alert admin-alert-danger mb-4">
+      <span><%= error %></span>
+    </div>
+    <% } %>
+
+    <form action="/admin/orders/in-store" method="post" id="inStoreOrderForm">
+      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+      <input type="hidden" name="itemsJson" id="itemsJsonInput" value="[]">
+
+      <div class="admin-form-grid">
+        <div class="admin-form-main">
+
+          <!-- Data Pembeli -->
+          <div class="admin-form-card">
+            <div class="admin-form-card-header">
+              <div class="admin-form-card-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </div>
+              <h3>Data Pembeli</h3>
+            </div>
+            <div class="admin-form-card-body">
+              <div class="admin-form-row">
+                <div class="form-group">
+                  <label for="customerName" class="form-label">Nama Pembeli</label>
+                  <input type="text" id="customerName" name="customerName" class="input" placeholder="Contoh: Ibu Siti (default: Pelanggan Umum)">
+                </div>
+                <div class="form-group">
+                  <label for="customerPhone" class="form-label">Nomor WhatsApp (Opsional)</label>
+                  <input type="text" id="customerPhone" name="customerPhone" class="input" placeholder="081234567890 (untuk kirim nota WA)">
+                </div>
+              </div>
+              <div class="form-group mt-3">
+                <label for="notes" class="form-label">Catatan (Opsional)</label>
+                <input type="text" id="notes" name="notes" class="input" placeholder="Contoh: Garansi 1 tahun / ambil langsung di toko">
+              </div>
+            </div>
+          </div>
+
+          <!-- Pilih Produk / Sparepart / Mesin -->
+          <div class="admin-form-card">
+            <div class="admin-form-card-header">
+              <div class="admin-form-card-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+              </div>
+              <h3>Produk / Sparepart / Mesin</h3>
+            </div>
+            <div class="admin-form-card-body">
+              <div class="flex gap-3 items-end mb-4" style="flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 220px;">
+                  <label for="productSelect" class="form-label">Pilih dari Katalog</label>
+                  <select id="productSelect" class="select">
+                    <option value="">-- Pilih Produk / Sparepart / Mesin --</option>
+                    <% productList.forEach(function(p) { %>
+                    <option value="<%= p.id %>" data-name="<%= p.name %>" data-price="<%= p.price %>" data-stock="<%= p.stock %>">
+                      <%= p.name %> - <%= formatRp(p.price) %> (Stok: <%= p.stock %>)
+                    </option>
+                    <% }); %>
+                  </select>
+                </div>
+                <div style="width: 100px;">
+                  <label for="productQty" class="form-label">Qty</label>
+                  <input type="number" id="productQty" class="input" min="1" value="1">
+                </div>
+                <button type="button" id="addProductBtn" class="btn btn-secondary">
+                  + Tambah
+                </button>
+              </div>
+
+              <div id="quickAddProductContainer" class="mb-4">
+                <select id="quickAddActionSelect" class="select" style="max-width: 360px;">
+                  <option value="">-- Menu Tambah Produk / Sparepart Baru --</option>
+                  <option value="new">+ Tambah Produk / Sparepart Baru (Nama &amp; Harga)</option>
+                </select>
+
+                <div id="quickAddProductBox" class="mt-3" style="display: none; padding: var(--space-3); border: 1px dashed var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-alt, #f8fafc);">
+                  <div class="admin-form-row" style="gap: var(--space-3);">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label for="quickProductName" class="form-label">Nama Produk / Sparepart *</label>
+                      <input type="text" id="quickProductName" class="input" placeholder="Contoh: Dinamo Mesin Jahit 250W">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label for="quickProductPrice" class="form-label">Harga Satuan (Rp) *</label>
+                      <input type="number" id="quickProductPrice" class="input" min="0" step="500" placeholder="Contoh: 185000">
+                    </div>
+                  </div>
+                  <div id="quickProductError" style="display: none; color: #dc2626; font-size: 12px; margin-top: 6px;"></div>
+                  <div class="flex gap-2 mt-3">
+                    <button type="button" id="saveQuickProductBtn" class="btn btn-primary btn-sm">Simpan &amp; Tambahkan</button>
+                    <button type="button" id="cancelQuickProductBtn" class="btn btn-secondary btn-sm">Batal</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="admin-table-wrap">
+                <table class="admin-table" id="selectedProductsTable" style="display: none;">
+                  <thead>
+                    <tr>
+                      <th>Produk</th>
+                      <th>Harga</th>
+                      <th style="width: 100px;">Qty</th>
+                      <th>Subtotal</th>
+                      <th style="width: 60px;"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="selectedProductsBody"></tbody>
+                </table>
+                <div id="emptyItemsNotice" style="padding: 18px; text-align: center; color: var(--color-text-muted); font-size: 13.5px; border: 1px dashed var(--color-border-light); border-radius: var(--radius-md);">
+                  Belum ada barang dipilih. Pilih produk dari katalog atau tambahkan produk baru di atas.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pembayaran & Diskon -->
+          <div class="admin-form-card">
+            <div class="admin-form-card-header">
+              <div class="admin-form-card-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+              </div>
+              <h3>Pembayaran</h3>
+            </div>
+            <div class="admin-form-card-body">
+              <div class="admin-form-row">
+                <div class="form-group">
+                  <label for="paymentLabel" class="form-label">Metode Pembayaran</label>
+                  <select id="paymentLabel" name="paymentLabel" class="select">
+                    <option value="Tunai">Tunai (Cash)</option>
+                    <option value="Transfer Bank">Transfer Bank</option>
+                    <option value="QRIS">QRIS</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="paymentMode" class="form-label">Status Pembayaran</label>
+                  <select id="paymentMode" name="paymentMode" class="select">
+                    <option value="full">Lunas di Tempat</option>
+                    <option value="dp">DP / Bayar Sebagian</option>
+                  </select>
+                </div>
+              </div>
+              <div class="admin-form-row mt-3">
+                <div class="form-group">
+                  <label for="discountAmount" class="form-label">Diskon (Rp)</label>
+                  <input type="number" id="discountAmount" name="discountAmount" class="input" min="0" step="1000" value="0">
+                </div>
+                <div class="form-group" id="dpAmountGroup" style="display: none;">
+                  <label for="dpAmount" class="form-label">Nominal DP (Rp)</label>
+                  <input type="number" id="dpAmount" name="dpAmount" class="input" min="0" step="1000" value="0">
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Ringkasan -->
+        <div class="admin-form-side">
+          <div class="admin-form-card" style="position: sticky; top: 24px;">
+            <div class="admin-form-card-header">
+              <h3>Ringkasan Pembelian</h3>
+            </div>
+            <div class="admin-form-card-body">
+              <div class="flex justify-between mb-3" style="font: var(--font-body-md);">
+                <span style="color: var(--color-text-muted);">Subtotal Barang</span>
+                <span id="summarySubtotal">Rp 0</span>
+              </div>
+              <div class="flex justify-between mb-3" style="font: var(--font-body-md); color: #dc2626;">
+                <span>Diskon</span>
+                <span id="summaryDiscount">- Rp 0</span>
+              </div>
+              <div class="flex justify-between mb-3" style="font: 700 20px/1.3 var(--font-family); padding-top: var(--space-3); border-top: 1px solid var(--color-border-light);">
+                <span>Total</span>
+                <span id="summaryTotal" style="color: var(--color-primary);">Rp 0</span>
+              </div>
+              <div id="summaryDpRow" class="flex justify-between mb-2" style="display: none; font: var(--font-body-md); color: #1d4ed8; font-weight: 600;">
+                <span>DP Dibayar</span>
+                <span id="summaryDp">Rp 0</span>
+              </div>
+              <div id="summaryRemainingRow" class="flex justify-between mb-5" style="display: none; font: var(--font-body-md); color: #b45309; font-weight: 700;">
+                <span>Sisa / Kurang</span>
+                <span id="summaryRemaining">Rp 0</span>
+              </div>
+
+              <div id="formSubmitError" style="display: none; color: #dc2626; font-size: 13px; margin-bottom: 12px;"></div>
+
+              <button type="submit" class="btn btn-primary w-full" style="justify-content: center; gap: 8px;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                Simpan Pembelian
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+  </main>
+</div>
+
+<script>
+(function() {
+  var selectedItems = [];
+  var productSelect = document.getElementById('productSelect');
+  var productQtyInput = document.getElementById('productQty');
+  var addProductBtn = document.getElementById('addProductBtn');
+  var selectedTable = document.getElementById('selectedProductsTable');
+  var emptyNotice = document.getElementById('emptyItemsNotice');
+  var tbody = document.getElementById('selectedProductsBody');
+  var itemsJsonInput = document.getElementById('itemsJsonInput');
+  var discountInput = document.getElementById('discountAmount');
+  var paymentModeSelect = document.getElementById('paymentMode');
+  var dpAmountGroup = document.getElementById('dpAmountGroup');
+  var dpAmountInput = document.getElementById('dpAmount');
+  var formEl = document.getElementById('inStoreOrderForm');
+  var formErrorEl = document.getElementById('formSubmitError');
+
+  function formatRp(num) {
+    return 'Rp ' + new Intl.NumberFormat('id-ID').format(num || 0);
+  }
+
+  function updateSummary() {
+    var subtotal = selectedItems.reduce(function(sum, item) {
+      return sum + (item.price * item.qty);
+    }, 0);
+    var rawDiscount = discountInput ? Math.max(0, parseInt(discountInput.value || '0', 10) || 0) : 0;
+    var discount = Math.min(subtotal, rawDiscount);
+    var total = Math.max(0, subtotal - discount);
+    var isDp = paymentModeSelect && paymentModeSelect.value === 'dp';
+    var dpVal = isDp && dpAmountInput ? Math.max(0, parseInt(dpAmountInput.value || '0', 10) || 0) : 0;
+    var remaining = isDp ? Math.max(0, total - dpVal) : 0;
+
+    document.getElementById('summarySubtotal').textContent = formatRp(subtotal);
+    document.getElementById('summaryDiscount').textContent = '- ' + formatRp(discount);
+    document.getElementById('summaryTotal').textContent = formatRp(total);
+
+    var dpRow = document.getElementById('summaryDpRow');
+    var remRow = document.getElementById('summaryRemainingRow');
+    if (isDp) {
+      dpRow.style.display = 'flex';
+      remRow.style.display = 'flex';
+      document.getElementById('summaryDp').textContent = formatRp(dpVal);
+      document.getElementById('summaryRemaining').textContent = formatRp(remaining);
+    } else {
+      dpRow.style.display = 'none';
+      remRow.style.display = 'none';
+    }
+    itemsJsonInput.value = JSON.stringify(selectedItems.map(function(i) {
+      return { productId: i.productId, qty: i.qty };
+    }));
+  }
+
+  function renderTable() {
+    tbody.innerHTML = '';
+    if (selectedItems.length === 0) {
+      selectedTable.style.display = 'none';
+      if (emptyNotice) emptyNotice.style.display = 'block';
+      updateSummary();
+      return;
+    }
+    selectedTable.style.display = 'table';
+    if (emptyNotice) emptyNotice.style.display = 'none';
+
+    selectedItems.forEach(function(item, idx) {
+      var tr = document.createElement('tr');
+      var tdName = document.createElement('td');
+      tdName.textContent = item.name;
+      tr.appendChild(tdName);
+
+      var tdPrice = document.createElement('td');
+      tdPrice.textContent = formatRp(item.price);
+      tr.appendChild(tdPrice);
+
+      var tdQty = document.createElement('td');
+      var qtyInput = document.createElement('input');
+      qtyInput.type = 'number';
+      qtyInput.min = '1';
+      qtyInput.value = String(item.qty);
+      qtyInput.className = 'input input-sm';
+      qtyInput.style.width = '76px';
+      qtyInput.addEventListener('change', function() {
+        selectedItems[idx].qty = Math.max(1, parseInt(qtyInput.value || '1', 10) || 1);
+        renderTable();
+      });
+      tdQty.appendChild(qtyInput);
+      tr.appendChild(tdQty);
+
+      var tdSub = document.createElement('td');
+      tdSub.style.fontWeight = '600';
+      tdSub.textContent = formatRp(item.price * item.qty);
+      tr.appendChild(tdSub);
+
+      var tdDel = document.createElement('td');
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'admin-action-btn admin-action-danger';
+      delBtn.innerHTML = '&times;';
+      delBtn.title = 'Hapus';
+      delBtn.addEventListener('click', function() {
+        selectedItems.splice(idx, 1);
+        renderTable();
+      });
+      tdDel.appendChild(delBtn);
+      tr.appendChild(tdDel);
+
+      tbody.appendChild(tr);
+    });
+    updateSummary();
+  }
+
+  if (addProductBtn) {
+    addProductBtn.addEventListener('click', function() {
+      var opt = productSelect.options[productSelect.selectedIndex];
+      if (!opt || !opt.value) return;
+      var productId = opt.value;
+      var name = opt.getAttribute('data-name') || opt.textContent;
+      var price = parseInt(opt.getAttribute('data-price') || '0', 10) || 0;
+      var qty = Math.max(1, parseInt(productQtyInput.value || '1', 10) || 1);
+
+      var existing = selectedItems.find(function(i) { return i.productId === productId; });
+      if (existing) {
+        existing.qty += qty;
+      } else {
+        selectedItems.push({ productId: productId, name: name, price: price, qty: qty });
+      }
+      productSelect.value = '';
+      productQtyInput.value = '1';
+      if (formErrorEl) formErrorEl.style.display = 'none';
+      renderTable();
+    });
+  }
+
+  if (paymentModeSelect) {
+    paymentModeSelect.addEventListener('change', function() {
+      var isDp = paymentModeSelect.value === 'dp';
+      if (dpAmountGroup) dpAmountGroup.style.display = isDp ? 'block' : 'none';
+      updateSummary();
+    });
+  }
+  if (discountInput) discountInput.addEventListener('input', updateSummary);
+  if (dpAmountInput) dpAmountInput.addEventListener('input', updateSummary);
+
+  var quickAddActionSelect = document.getElementById('quickAddActionSelect');
+  var quickAddProductBox = document.getElementById('quickAddProductBox');
+  var quickProductNameInput = document.getElementById('quickProductName');
+  var quickProductPriceInput = document.getElementById('quickProductPrice');
+  var quickProductErrorEl = document.getElementById('quickProductError');
+  var saveQuickProductBtn = document.getElementById('saveQuickProductBtn');
+  var cancelQuickProductBtn = document.getElementById('cancelQuickProductBtn');
+
+  function getCsrfTokenFromCookie() {
+    var m = document.cookie.match(/(?:^|;\s*)_csrf=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  function closeQuickAddBox() {
+    if (quickAddProductBox) quickAddProductBox.style.display = 'none';
+    if (quickAddActionSelect) quickAddActionSelect.value = '';
+    if (quickProductNameInput) quickProductNameInput.value = '';
+    if (quickProductPriceInput) quickProductPriceInput.value = '';
+    if (quickProductErrorEl) {
+      quickProductErrorEl.textContent = '';
+      quickProductErrorEl.style.display = 'none';
+    }
+  }
+
+  if (quickAddActionSelect) {
+    quickAddActionSelect.addEventListener('change', function() {
+      if (quickAddActionSelect.value === 'new') {
+        if (quickAddProductBox) quickAddProductBox.style.display = 'block';
+        if (quickProductNameInput) quickProductNameInput.focus();
+      } else {
+        closeQuickAddBox();
+      }
+    });
+  }
+  if (cancelQuickProductBtn) cancelQuickProductBtn.addEventListener('click', closeQuickAddBox);
+
+  if (saveQuickProductBtn) {
+    saveQuickProductBtn.addEventListener('click', async function() {
+      var name = quickProductNameInput ? String(quickProductNameInput.value || '').trim() : '';
+      var priceRaw = quickProductPriceInput ? String(quickProductPriceInput.value || '').trim() : '';
+      var price = parseInt(priceRaw, 10);
+      if (!name || priceRaw === '' || !Number.isFinite(price) || price < 0) {
+        if (quickProductErrorEl) {
+          quickProductErrorEl.textContent = 'Nama produk dan harga satuan wajib diisi dengan benar.';
+          quickProductErrorEl.style.display = 'block';
+        }
+        return;
+      }
+
+      saveQuickProductBtn.disabled = true;
+      var origLabel = saveQuickProductBtn.textContent;
+      saveQuickProductBtn.textContent = 'Menyimpan...';
+      try {
+        var resp = await fetch('/admin/products/quick', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ name: name, price: price, _csrf: getCsrfTokenFromCookie() }),
+        });
+        var data = await resp.json();
+        if (!resp.ok || !data || !data.ok || !data.product) {
+          throw new Error((data && data.message) || 'Gagal menambahkan produk.');
+        }
+        var prod = data.product;
+        var opt = document.createElement('option');
+        opt.value = prod.id;
+        opt.setAttribute('data-name', prod.name);
+        opt.setAttribute('data-price', String(prod.price));
+        opt.setAttribute('data-stock', String(prod.stock || 1));
+        opt.textContent = prod.name + ' - ' + formatRp(prod.price) + ' (Stok: ' + (prod.stock || 1) + ')';
+        productSelect.appendChild(opt);
+
+        selectedItems.push({ productId: String(prod.id), name: prod.name, price: Number(prod.price || 0), qty: 1 });
+        if (formErrorEl) formErrorEl.style.display = 'none';
+        renderTable();
+        closeQuickAddBox();
+      } catch (err) {
+        if (quickProductErrorEl) {
+          quickProductErrorEl.textContent = err && err.message ? err.message : 'Gagal menyimpan produk.';
+          quickProductErrorEl.style.display = 'block';
+        }
+      } finally {
+        saveQuickProductBtn.disabled = false;
+        saveQuickProductBtn.textContent = origLabel;
+      }
+    });
+  }
+
+  if (formEl) {
+    formEl.addEventListener('submit', function(e) {
+      if (selectedItems.length === 0) {
+        e.preventDefault();
+        if (formErrorEl) {
+          formErrorEl.textContent = 'Pilih minimal 1 produk, sparepart, atau mesin terlebih dahulu.';
+          formErrorEl.style.display = 'block';
+        }
+        return;
+      }
+      updateSummary();
+    });
+  }
+
+  renderTable();
+})();
+</script>
+</body>
+</html>

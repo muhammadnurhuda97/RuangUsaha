@@ -267,6 +267,35 @@ Pesanan Anda *#{order_number}* di *{store_name}* telah *dibatalkan*. Jika ada pe
 Pesanan Anda *#{order_number}* di *{store_name}* otomatis *kedaluwarsa / dibatalkan* karena melewati batas waktu pembayaran.`,
   },
   {
+    key: 'wa_tpl_order_instore_completed',
+    group: 'order_status',
+    title: 'Pembelian Langsung di Toko (Struk / Invoice)',
+    description: 'Dikirim ke pelanggan saat transaksi pembelian langsung di toko disimpan (tanpa ongkos kirim/ekspedisi).',
+    placeholders: [
+      { tag: '{customer_name}', desc: 'Nama pelanggan' },
+      { tag: '{store_name}', desc: 'Nama toko' },
+      { tag: '{order_number}', desc: 'Nomor nota / order' },
+      { tag: '{items_list}', desc: 'Daftar barang yang dibeli' },
+      { tag: '{payment_method}', desc: 'Metode pembayaran (Tunai/Transfer/QRIS)' },
+      { tag: '{total}', desc: 'Total pembelian' },
+      { tag: '{dp_summary}', desc: 'Rincian DP (jika ada)' },
+      { tag: '{invoice_url}', desc: 'Link invoice resmi' },
+    ],
+    defaultTemplate: `Halo *{customer_name}*,
+
+Terima kasih telah berbelanja langsung di *{store_name}*!
+No. Nota: *#{order_number}*
+Metode Pembayaran: {payment_method}
+
+Rincian Barang:
+{items_list}
+
+*Total: {total}*
+{dp_summary}
+
+Link Invoice: {invoice_url}`,
+  },
+  {
     key: 'wa_tpl_service_booking_created',
     group: 'service',
     title: 'Booking Service Berhasil (Pelanggan)',
