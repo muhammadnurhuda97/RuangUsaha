@@ -50,6 +50,7 @@ async function bootstrap() {
       currentLang: 'en',
       currentCurrency: 'IDR',
       csrfToken: '',
+      appTimeZone: process.env.TZ?.trim() || 'Asia/Jakarta',
       t: createTranslator('en'),
     },
   });

@@ -13,7 +13,8 @@ function formatDate(val) {
   }
   var d = new Date(val);
   if (isNaN(d.getTime())) return str;
-  return d.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
+  var tz = typeof appTimeZone !== 'undefined' && appTimeZone ? appTimeZone : 'Asia/Jakarta';
+  return d.toLocaleDateString('id-ID', { timeZone: tz, day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('id-ID', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false });
 }
 function isImageFile(url) {
   return /\.(jpe?g|png|webp|gif|avif)(\?.*)?$/i.test(String(url || '').trim());

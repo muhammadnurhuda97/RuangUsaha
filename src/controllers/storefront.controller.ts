@@ -343,7 +343,7 @@ export class StorefrontController {
   @Get('/api/service/schedule')
   async getServiceSchedule(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
     const query = (req.query as Record<string, string>) || {};
-    const nowMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()).slice(0, 7);
+    const nowMonth = new Intl.DateTimeFormat('en-CA', { timeZone: process.env.TZ?.trim() || 'Asia/Jakarta' }).format(new Date()).slice(0, 7);
     const month = /^\d{4}-\d{2}$/.test(String(query.month || '').trim())
       ? String(query.month).trim()
       : nowMonth;
@@ -382,7 +382,7 @@ export class StorefrontController {
     const operatingOpenTime = /^\d{2}:\d{2}$/.test(s.store_open_time || '') ? String(s.store_open_time) : '09:00';
     const operatingCloseTime = /^\d{2}:\d{2}$/.test(s.store_close_time || '') ? String(s.store_close_time) : '16:00';
     const serviceTimeSlots = this.buildServiceTimeSlots(operatingOpenTime, operatingCloseTime);
-    const currentMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()).slice(0, 7);
+    const currentMonth = new Intl.DateTimeFormat('en-CA', { timeZone: process.env.TZ?.trim() || 'Asia/Jakarta' }).format(new Date()).slice(0, 7);
     const initialBookedSchedule = this.serviceOrderService && typeof this.serviceOrderService.getBookedSlotsByMonth === 'function'
       ? await this.serviceOrderService.getBookedSlotsByMonth(currentMonth)
       : {};

@@ -531,7 +531,7 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
       const diffMinutes = (targetMs - now.getTime()) / 60000;
       if (diffMinutes > 0 && diffMinutes <= 60) {
         const logTime = new Intl.DateTimeFormat('sv-SE', {
-          timeZone: 'Asia/Jakarta',
+          timeZone: process.env.TZ?.trim() || 'Asia/Jakarta',
           year: 'numeric',
           month: '2-digit',
           day: '2-digit',

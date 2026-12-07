@@ -78,7 +78,7 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
 
   private formatLogTime(date = new Date()): string {
     const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Jakarta',
+      timeZone: process.env.TZ?.trim() || 'Asia/Jakarta',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
