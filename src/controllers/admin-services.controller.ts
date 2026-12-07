@@ -8,6 +8,7 @@ import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
 import { RealtimeEventsService } from '../services/realtime-events.service';
 import { requireAdmin } from '../common/auth.helper';
 import { resolveBaseUrl } from '../common/url.helper';
+import { formatPhonePlus62 } from '../common/phone.helper';
 import {
   SERVICE_BLOCKED_SCHEDULE_KEY,
   buildServiceTimeSlotsList,
@@ -152,7 +153,7 @@ export class AdminServicesController {
 
     const body = (req.body as Record<string, string>) || {};
     const customerName = (body.customerName || '').trim();
-    const customerPhone = (body.customerPhone || '').trim();
+    const customerPhone = formatPhonePlus62(body.customerPhone);
     const machineType = (body.machineType || '').trim();
     const customerAddress = (body.customerAddress || '').trim();
     const customerLat = (body.customerLat || '').trim();
@@ -432,7 +433,7 @@ export class AdminServicesController {
 
     const body = (req.body as Record<string, string>) || {};
     const customerName = (body.customerName || '').trim();
-    const customerPhone = (body.customerPhone || '').trim();
+    const customerPhone = formatPhonePlus62(body.customerPhone);
     const machineType = (body.machineType || '').trim();
     const customerAddress = (body.customerAddress || '').trim();
     const customerLat = (body.customerLat || '').trim();

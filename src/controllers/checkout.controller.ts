@@ -13,7 +13,7 @@ import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
 import { RealtimeEventsService } from '../services/realtime-events.service';
 import { getAuthFromRequest } from '../common/auth.helper';
 import { i18nContext } from '../common/view.helper';
-import { normalizeIndonesianPhone } from '../common/phone.helper';
+import { normalizeIndonesianPhone, normalizePhoneTo62 } from '../common/phone.helper';
 import { getBankLogoDataUri } from '../common/indonesian-banks';
 import { calculateLocalDeliveryCost, calculateRoadDistance } from '../common/distance.helper';
 import { resolveBaseUrl } from '../common/url.helper';
@@ -800,10 +800,7 @@ export class CheckoutController {
   ): string | null {
     if (!waNumber) return null;
 
-    let cleanPhone = waNumber.replace(/\D/g, '');
-    if (cleanPhone.startsWith('0')) {
-      cleanPhone = '62' + cleanPhone.slice(1);
-    }
+    const cleanPhone = normalizePhoneTo62(waNumber);
 
     const formatRp = (amt: number) => {
       return (currency === 'IDR' ? 'Rp ' : `${currency} `) + new Intl.NumberFormat('id-ID').format(amt || 0);

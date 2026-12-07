@@ -11,6 +11,7 @@ import { RealtimeEventsService } from '../services/realtime-events.service';
 import { RedisService } from '../services/redis.service';
 import { getAuthFromRequest } from '../common/auth.helper';
 import { i18nContext } from '../common/view.helper';
+import { formatPhonePlus62 } from '../common/phone.helper';
 import {
   SERVICE_BLOCKED_SCHEDULE_KEY,
   parseBlockedScheduleJson,
@@ -441,7 +442,7 @@ export class StorefrontController {
   async submitServiceRequest(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
     const body = (req.body as Record<string, string>) || {};
     const customerName = String(body.customerName || '').trim();
-    const customerPhone = String(body.customerPhone || '').trim();
+    const customerPhone = formatPhonePlus62(String(body.customerPhone || ''));
     const machineType = String(body.machineType || '').trim();
     const customerAddress = String(body.customerAddress || '').trim();
     const customerLat = String(body.customerLat || '').trim();

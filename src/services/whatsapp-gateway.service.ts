@@ -2,6 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/com
 import { SettingsService } from './settings.service';
 import { AuthService } from './auth.service';
 import { resolveBaseUrl } from '../common/url.helper';
+import { normalizePhoneTo62 } from '../common/phone.helper';
 import { renderWaTemplateString } from '../common/wa-templates';
 
 export const DEFAULT_WA_GATEWAY_BASE_URL = 'https://whatsapp.rmt-lumajangnetwork.my.id';
@@ -101,24 +102,7 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
   }
 
   normalizePhone(raw: string): string {
-    const parts = String(raw || '')
-      .split('|')
-      .map((part) => {
-        const s = part.trim();
-        if (!s) return '';
-        if (s.includes('@')) return s;
-        let digits = s.replace(/\D/g, '');
-        if (digits.startsWith('0')) {
-          digits = '62' + digits.slice(1);
-        } else if (digits.startsWith('620')) {
-          digits = '62' + digits.slice(3);
-        } else if (digits.startsWith('8')) {
-          digits = '62' + digits;
-        }
-        return digits;
-      })
-      .filter(Boolean);
-    return parts.join('|');
+    return normalizePhoneTo62(raw);
   }
 
   async getConfig(): Promise<WaGatewayConfig> {

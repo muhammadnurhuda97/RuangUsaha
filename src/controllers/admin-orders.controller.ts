@@ -10,6 +10,7 @@ import { WhatsappGatewayService } from '../services/whatsapp-gateway.service';
 import { RealtimeEventsService } from '../services/realtime-events.service';
 import { requireAdmin } from '../common/auth.helper';
 import { resolveBaseUrl } from '../common/url.helper';
+import { formatPhonePlus62 } from '../common/phone.helper';
 
 @Controller('/admin')
 export class AdminOrdersController {
@@ -83,7 +84,7 @@ export class AdminOrdersController {
 
     const body = (req.body as Record<string, string>) || {};
     const customerName = (body.customerName || '').trim() || 'Pelanggan Umum';
-    const customerPhone = (body.customerPhone || '').trim();
+    const customerPhone = formatPhonePlus62(body.customerPhone);
     const rawPaymentLabel = (body.paymentLabel || '').trim();
     const paymentLabel = ['Tunai', 'Transfer Bank', 'QRIS'].includes(rawPaymentLabel) ? rawPaymentLabel : 'Tunai';
     const paymentMode = body.paymentMode === 'dp' ? 'dp' : 'full';

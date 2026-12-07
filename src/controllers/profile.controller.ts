@@ -5,6 +5,7 @@ import { SettingsService } from '../services/settings.service';
 import { UploadService } from '../services/upload.service';
 import { SessionService } from '../services/session.service';
 import { getAuthFromRequest, requireAdmin, setAuthCookie } from '../common/auth.helper';
+import { formatPhonePlus62 } from '../common/phone.helper';
 import { i18nContext } from '../common/view.helper';
 
 @Controller()
@@ -47,7 +48,7 @@ export class ProfileController {
     const result = await this.authService.updateProfile(userId, {
       name: fields.name || '',
       email: fields.email || '',
-      phone: fields.phone || '',
+      phone: formatPhonePlus62(fields.phone || ''),
     });
 
     if ('error' in result) {

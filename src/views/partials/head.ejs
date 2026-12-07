@@ -92,8 +92,37 @@
       } catch (e) {}
     }
     function getCookie(n){var m=document.cookie.match(new RegExp('(^| )'+n+'=([^;]+)'));return m?m[2]:null}
-    var t=getCookie('_csrf');if(!t)return;
+    function normalizePlus62Input(val){
+      var s=String(val||'').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'').trim();
+      if(!s)return '';
+      return s.split('|').map(function(part){
+        var p=part.trim();
+        if(!p)return '';
+        if(p.indexOf('@')!==-1)return p;
+        var d=p.replace(/\D/g,'');
+        if(!d)return '';
+        if(d.indexOf('0062')===0)d='62'+d.slice(4);
+        if(d.indexOf('620')===0)d=d.replace(/^620+/,'62');
+        else if(d.charAt(0)==='0')d=d.replace(/^0+/,'62');
+        else if(d.charAt(0)==='8')d='62'+d;
+        return d.indexOf('62')===0?'+'+d:d;
+      }).filter(Boolean).join('|');
+    }
     document.addEventListener('DOMContentLoaded',function(){
+      var phoneSel='input[type="tel"],input[name="customerPhone"],input[name="phone"],input[name="recipientPhone"],input[name="whatsappNumber"],input[name="waGatewaySender"]';
+      document.querySelectorAll(phoneSel).forEach(function(el){
+        var fmt=function(){if(el.value&&el.value.trim())el.value=normalizePlus62Input(el.value);};
+        el.addEventListener('blur',fmt);
+        el.addEventListener('change',fmt);
+      });
+      document.querySelectorAll('form').forEach(function(f){
+        f.addEventListener('submit',function(){
+          f.querySelectorAll(phoneSel).forEach(function(el){
+            if(el.value&&el.value.trim())el.value=normalizePlus62Input(el.value);
+          });
+        });
+      });
+      var t=getCookie('_csrf');if(!t)return;
       document.querySelectorAll('form[method="post"]').forEach(function(f){
         if(f.querySelector('input[name="_csrf"]'))return;
         var i=document.createElement('input');i.type='hidden';i.name='_csrf';i.value=t;f.appendChild(i);

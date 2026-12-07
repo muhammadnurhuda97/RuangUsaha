@@ -4,6 +4,7 @@ import { serviceOrders, products, type ServiceProductItem } from '../db/schema';
 import { eq, ne, desc, and, or, like, ilike, inArray, isNotNull, isNull, sql, SQL } from 'drizzle-orm';
 import { SettingsService } from './settings.service';
 import { WhatsappGatewayService } from './whatsapp-gateway.service';
+import { normalizePhoneTo62 } from '../common/phone.helper';
 
 @Injectable()
 export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
@@ -74,12 +75,7 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
   }
 
   normalizePhoneDigits(raw?: string | null): string {
-    const digits = String(raw || '').replace(/\D/g, '');
-    if (!digits) return '';
-    if (digits.startsWith('0')) return `62${digits.slice(1)}`;
-    if (digits.startsWith('620')) return `62${digits.slice(3)}`;
-    if (digits.startsWith('8')) return `62${digits}`;
-    return digits;
+    return normalizePhoneTo62(raw);
   }
 
   async listByCustomerPhone(phone?: string | null) {
@@ -363,11 +359,7 @@ export class ServiceOrderService implements OnModuleInit, OnModuleDestroy {
   }
 
   normalizePhone(phone: string): string {
-    let digits = (phone || '').replace(/\D/g, '');
-    if (digits.startsWith('0')) {
-      digits = '62' + digits.slice(1);
-    }
-    return digits;
+    return normalizePhoneTo62(phone);
   }
 
   buildWhatsAppInvoiceUrl(
