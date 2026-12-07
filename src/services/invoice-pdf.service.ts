@@ -239,8 +239,9 @@ export class InvoicePdfService {
     const courierText = order?.courier === 'pickup'
       ? (order?.courierService || 'Ambil di Toko / Outlet')
       : [order?.courier, order?.courierService].filter(Boolean).join(' - ') || '-';
+    const paymentText = addr.paymentLabel ? String(addr.paymentLabel) : this.getPaymentLabel(order?.paymentMethod);
     const rightLines: Array<{ text: string; bold?: boolean; size?: number; color?: string }> = [
-      { text: `Pembayaran: ${this.getPaymentLabel(order?.paymentMethod)}` },
+      { text: `Pembayaran: ${paymentText}` },
     ];
     if (isDpOrder) {
       rightLines.push(Boolean(order?.dpSettled)
@@ -362,6 +363,10 @@ export class InvoicePdfService {
         drawSummaryRow('DP (Dibayar)', this.formatRp(dpAmt), false, '#1d4ed8');
         drawSummaryRow('Sisa / Kurang', this.formatRp(remainAmt), true, '#b45309');
       }
+    }
+    if (addr.cashReceived && Number(addr.cashReceived) > 0) {
+      drawSummaryRow('Uang Diterima', this.formatRp(Number(addr.cashReceived)));
+      drawSummaryRow('Kembalian', this.formatRp(Number(addr.changeAmount || 0)), true, '#15803d');
     }
 
     y += 18;

@@ -88,9 +88,21 @@ export class AdminOrdersController {
     const rawPaymentLabel = (body.paymentLabel || '').trim();
     const paymentLabel = ['Tunai', 'Transfer Bank', 'QRIS'].includes(rawPaymentLabel) ? rawPaymentLabel : 'Tunai';
     const paymentMode = body.paymentMode === 'dp' ? 'dp' : 'full';
-    const dpAmount = Math.max(0, parseInt(body.dpAmount || '0', 10) || 0);
-    const discountAmount = Math.max(0, parseInt(body.discountAmount || '0', 10) || 0);
-    const cashReceived = Math.max(0, parseInt(body.cashReceived || '0', 10) || 0);
+    const rawDp = parseInt(body.dpAmount || '0', 10);
+    const rawDiscount = parseInt(body.discountAmount || '0', 10);
+    const rawCashStr = String(body.cashReceived ?? '').trim();
+    const rawCash = rawCashStr !== '' ? parseInt(rawCashStr, 10) : null;
+
+    if ((Number.isFinite(rawDp) && rawDp < 0) || (Number.isFinite(rawDiscount) && rawDiscount < 0) || (rawCash !== null && (!Number.isFinite(rawCash) || rawCash < 0))) {
+      return res.redirect(
+        `/admin/orders/new?error=${encodeURIComponent('Nominal diskon, DP, atau uang pembayaran tidak boleh negatif.')}`,
+        302,
+      );
+    }
+
+    const dpAmount = Math.max(0, Number.isFinite(rawDp) ? rawDp : 0);
+    const discountAmount = Math.max(0, Number.isFinite(rawDiscount) ? rawDiscount : 0);
+    const cashReceived = rawCash !== null ? Math.max(0, rawCash) : 0;
     const notes = (body.notes || '').trim();
 
     let rawItems: Array<{ productId?: string; qty?: number }> = [];
@@ -110,7 +122,6 @@ export class AdminOrdersController {
       const prod = await this.productService.getById(entry.productId);
       if (!prod) continue;
 
-      await this.productService.deductStock(prod.id, undefined, qty);
       items.push({
         productId: prod.id,
         name: prod.name,
@@ -130,12 +141,35 @@ export class AdminOrdersController {
     const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
     const discount = Math.min(subtotal, discountAmount);
     const total = Math.max(0, subtotal - discount);
+
+    if (paymentMode === 'dp' && (dpAmount <= 0 || dpAmount >= total)) {
+      return res.redirect(
+        `/admin/orders/new?error=${encodeURIComponent('Untuk mode DP, nominal DP harus lebih dari Rp 0 dan kurang dari Total.')}`,
+        302,
+      );
+    }
+
     const isDp = paymentMode === 'dp' && dpAmount > 0 && dpAmount < total;
     const effectiveDp = isDp ? dpAmount : 0;
+    const targetPay = isDp ? effectiveDp : total;
+
+    if (rawCash !== null && cashReceived < targetPay) {
+      const msg = isDp
+        ? 'Uang diterima tidak boleh kurang dari nominal DP.'
+        : 'Uang pembayaran tidak boleh kurang dari total tagihan untuk pembayaran Lunas di Tempat.';
+      return res.redirect(
+        `/admin/orders/new?error=${encodeURIComponent(msg)}`,
+        302,
+      );
+    }
+
+    for (const item of items) {
+      await this.productService?.deductStock(item.productId, undefined, item.qty);
+    }
+
     const remainingAmount = isDp ? Math.max(0, total - effectiveDp) : 0;
     const status: 'completed' | 'paid' = isDp ? 'paid' : 'completed';
-    const targetPay = isDp ? effectiveDp : total;
-    const changeAmount = cashReceived > 0 ? Math.max(0, cashReceived - targetPay) : 0;
+    const changeAmount = rawCash !== null ? Math.max(0, cashReceived - targetPay) : 0;
 
     const created = await this.orderService.create({
       paymentMethod: 'manual_transfer',

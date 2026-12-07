@@ -18,9 +18,11 @@ var o = typeof order !== 'undefined' ? order : {};
 var items = o.items || [];
 var addr = o.shippingAddress || {};
 var statuses = ['pending', 'waiting_confirmation', 'paid', 'processing', 'shipped', 'completed', 'cancelled'];
-var payLabel = o.paymentMethod === 'xendit'
-  ? 'Virtual Account / Xendit'
-  : (o.paymentMethod === 'whatsapp' ? 'Tunai' : 'Transfer Bank');
+var payLabel = addr.paymentLabel
+  ? String(addr.paymentLabel)
+  : (o.paymentMethod === 'xendit'
+    ? 'Virtual Account / Xendit'
+    : (o.paymentMethod === 'whatsapp' ? 'Tunai' : 'Transfer Bank'));
 var isDpOrder = Boolean(o.isDp && Number(o.dpAmount || 0) > 0);
 var isDpSettled = Boolean(isDpOrder && o.dpSettled);
 var isDpUnsettled = Boolean(isDpOrder && !o.dpSettled);

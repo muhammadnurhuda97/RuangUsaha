@@ -28,9 +28,11 @@ var statusBadgeStyles = {
   expired: 'background: #f1f5f9; color: #475569;'
 };
 var curStatus = o.status || 'pending';
-var payLabel = o.paymentMethod === 'xendit'
-  ? 'Virtual Account / Xendit'
-  : (o.paymentMethod === 'whatsapp' || o.paymentMethod === 'cash' ? 'Tunai' : 'Transfer Bank');
+var payLabel = addr.paymentLabel
+  ? String(addr.paymentLabel)
+  : (o.paymentMethod === 'xendit'
+    ? 'Virtual Account / Xendit'
+    : (o.paymentMethod === 'whatsapp' || o.paymentMethod === 'cash' ? 'Tunai' : 'Transfer Bank'));
 var courierLabel = o.courier === 'pickup'
   ? (o.courierService || 'Ambil di Toko / Outlet')
   : ([o.courier, o.courierService].filter(Boolean).join(' - ') || '-');

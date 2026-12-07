@@ -430,9 +430,23 @@ var productList = typeof products !== 'undefined' && Array.isArray(products) ? p
       updateSummary();
     });
   }
-  if (discountInput) discountInput.addEventListener('input', updateSummary);
-  if (dpAmountInput) dpAmountInput.addEventListener('input', updateSummary);
-  if (cashInput) cashInput.addEventListener('input', updateSummary);
+  function clampNonNegative(inputEl) {
+    if (!inputEl) return;
+    inputEl.addEventListener('input', function() {
+      var raw = String(inputEl.value || '');
+      if (raw.indexOf('-') !== -1) {
+        inputEl.value = raw.replace(/-/g, '');
+      }
+      var num = parseInt(inputEl.value || '', 10);
+      if (!isNaN(num) && num < 0) {
+        inputEl.value = '0';
+      }
+      updateSummary();
+    });
+  }
+  clampNonNegative(discountInput);
+  clampNonNegative(dpAmountInput);
+  clampNonNegative(cashInput);
   if (cashResetBtn) {
     cashResetBtn.addEventListener('click', function() {
       if (cashInput) cashInput.value = '';
@@ -555,6 +569,60 @@ var productList = typeof products !== 'undefined' && Array.isArray(products) ? p
         }
         return;
       }
+
+      var subtotal = selectedItems.reduce(function(sum, item) { return sum + (item.price * item.qty); }, 0);
+      var rawDiscount = discountInput ? parseInt(discountInput.value || '0', 10) : 0;
+      if (isNaN(rawDiscount) || rawDiscount < 0) {
+        e.preventDefault();
+        if (formErrorEl) {
+          formErrorEl.textContent = 'Diskon tidak boleh bernilai negatif.';
+          formErrorEl.style.display = 'block';
+        }
+        if (discountInput) discountInput.focus();
+        return;
+      }
+      var discount = Math.min(subtotal, rawDiscount);
+      var total = Math.max(0, subtotal - discount);
+      var isDp = paymentModeSelect && paymentModeSelect.value === 'dp';
+      var dpVal = dpAmountInput ? parseInt(dpAmountInput.value || '0', 10) : 0;
+
+      if (isDp && (isNaN(dpVal) || dpVal <= 0 || dpVal >= total)) {
+        e.preventDefault();
+        if (formErrorEl) {
+          formErrorEl.textContent = 'Untuk pembayaran DP, nominal DP harus lebih dari Rp 0 dan kurang dari Total (' + formatRp(total) + ').';
+          formErrorEl.style.display = 'block';
+        }
+        if (dpAmountInput) dpAmountInput.focus();
+        return;
+      }
+
+      var cashRaw = cashInput ? String(cashInput.value || '').trim() : '';
+      if (cashRaw !== '') {
+        var cashVal = parseInt(cashRaw, 10);
+        if (isNaN(cashVal) || cashVal < 0) {
+          e.preventDefault();
+          if (formErrorEl) {
+            formErrorEl.textContent = 'Nominal uang pembayaran tidak boleh minus.';
+            formErrorEl.style.display = 'block';
+          }
+          if (cashInput) cashInput.focus();
+          return;
+        }
+        var targetPay = isDp ? dpVal : total;
+        if (cashVal < targetPay) {
+          e.preventDefault();
+          if (formErrorEl) {
+            formErrorEl.textContent = isDp
+              ? ('Uang diterima (' + formatRp(cashVal) + ') tidak boleh kurang dari nominal DP (' + formatRp(targetPay) + ').')
+              : ('Uang pembayaran (' + formatRp(cashVal) + ') kurang dari total tagihan (' + formatRp(targetPay) + '). Untuk Lunas di Tempat, tidak boleh kurang dari total atau ubah status ke DP.');
+            formErrorEl.style.display = 'block';
+          }
+          if (cashInput) cashInput.focus();
+          return;
+        }
+      }
+
+      if (formErrorEl) formErrorEl.style.display = 'none';
       updateSummary();
     });
   }
