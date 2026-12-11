@@ -7,9 +7,10 @@ var s = typeof service !== 'undefined' ? service : {};
 var items = Array.isArray(s.items) ? s.items : [];
 var st = typeof storeInfo !== 'undefined' ? storeInfo : { name: 'RuangUsaha', phone: '', whatsappNumber: '', address: '' };
 var showAdminBar = (typeof isAdmin !== 'undefined' && isAdmin) || (typeof autoOpenWa !== 'undefined' && autoOpenWa);
+var isBookingService = s.serviceType === 'booking';
 var statusLabels = {
   pending: 'Menunggu',
-  in_progress: 'Dalam Perjalanan',
+  in_progress: isBookingService ? 'Dalam Perjalanan' : 'Dalam Pengerjaan',
   completed: 'Selesai',
   paid: 'Selesai',
   cancelled: 'Dibatalkan'
@@ -22,7 +23,6 @@ var statusBadgeStyles = {
   cancelled: 'background: #fee2e2; color: #991b1b;'
 };
 var curStatus = s.status || 'pending';
-var isBookingService = s.serviceType === 'booking';
 var canShowInvoice = typeof invoiceReady !== 'undefined'
   ? Boolean(invoiceReady)
   : (!isBookingService || curStatus === 'completed' || curStatus === 'paid');

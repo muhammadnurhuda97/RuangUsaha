@@ -31,7 +31,7 @@ var initialItems = Array.isArray(svc.items) ? svc.items : [];
 var statuses = ['pending', 'in_progress', 'completed', 'cancelled'];
 var svcStatusLabels = {
   pending: 'Menunggu',
-  in_progress: 'Dalam Perjalanan',
+  in_progress: curServiceType === 'booking' ? 'Dalam Perjalanan' : 'Dalam Pengerjaan',
   completed: 'Selesai',
   cancelled: 'Dibatalkan'
 };
@@ -579,13 +579,23 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
   var serviceTypeSelect = document.getElementById('serviceType');
   var directServiceToggleRow = document.getElementById('directServiceToggleRow');
   var directServiceToggle = document.getElementById('directServiceToggle');
+  function syncServiceStatusLabel() {
+    if (!serviceStatusSelect || !serviceTypeSelect) return;
+    var inProgOpt = serviceStatusSelect.querySelector('option[value="in_progress"]');
+    if (inProgOpt) {
+      inProgOpt.textContent = serviceTypeSelect.value === 'booking' ? 'Dalam Perjalanan' : 'Dalam Pengerjaan';
+    }
+  }
   function syncDirectServiceVisibility() {
-    if (!serviceTypeSelect || !directServiceToggleRow) return;
+    if (!serviceTypeSelect) return;
     var isOutlet = serviceTypeSelect.value === 'outlet';
-    directServiceToggleRow.style.display = isOutlet ? 'block' : 'none';
+    if (directServiceToggleRow) {
+      directServiceToggleRow.style.display = isOutlet ? 'block' : 'none';
+    }
     if (!isOutlet && directServiceToggle) {
       directServiceToggle.checked = false;
     }
+    syncServiceStatusLabel();
   }
   if (serviceTypeSelect) {
     serviceTypeSelect.addEventListener('change', syncDirectServiceVisibility);

@@ -75,7 +75,7 @@ var cancelErr = typeof cancelError !== 'undefined' ? cancelError : null;
             </td>
             <td style="max-width:240px;white-space:normal;"><%= svc.customerAddress || '-' %></td>
             <td>
-              <span class="status <%= statusClasses[st] || 'status-pending' %>"><%= statusLabels[st] || st %></span>
+              <span class="status <%= statusClasses[st] || 'status-pending' %>"><%= st === 'in_progress' ? (svc.serviceType === 'booking' ? 'Dalam Perjalanan' : 'Dalam Pengerjaan') : (statusLabels[st] || st) %></span>
             </td>
             <td>
               <div class="flex items-center gap-3">
@@ -85,7 +85,7 @@ var cancelErr = typeof cancelError !== 'undefined' ? cancelError : null;
                   <button type="submit" style="background:none;border:none;padding:0;color:#dc2626;font:var(--font-label-sm);font-weight:600;cursor:pointer;">Batalkan</button>
                 </form>
                 <% } else if (st === 'in_progress') { %>
-                <span style="font-size:12.5px;color:#475569;font-weight:500;">Dalam Perjalanan</span>
+                <span style="font-size:12.5px;color:#475569;font-weight:500;"><%= svc.serviceType === 'booking' ? 'Dalam Perjalanan' : 'Dalam Pengerjaan' %></span>
                 <% } else if (canOpenInv && svc.invoiceNumber) { %>
                 <a href="/<%= svc.invoiceNumber %>" style="color: var(--color-primary); font: var(--font-label-sm); font-weight: 600;">Lihat Invoice</a>
                 <% } else { %>

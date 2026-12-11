@@ -56,10 +56,10 @@ export class InvoicePdfService {
     return map[status || 'pending'] || (status || 'Pending');
   }
 
-  private getServiceStatusLabel(status?: string): string {
+  private getServiceStatusLabel(status?: string, serviceType?: string): string {
     const map: Record<string, string> = {
       pending: 'Menunggu',
-      in_progress: 'Dalam Perjalanan',
+      in_progress: serviceType === 'booking' ? 'Dalam Perjalanan' : 'Dalam Pengerjaan',
       completed: 'Selesai',
       paid: 'Lunas',
       cancelled: 'Dibatalkan',
@@ -390,7 +390,7 @@ export class InvoicePdfService {
       'INVOICE SERVICE',
       String(service?.invoiceNumber || '-'),
       service?.status,
-      this.getServiceStatusLabel(service?.status),
+      this.getServiceStatusLabel(service?.status, service?.serviceType),
       this.formatDate(service?.createdAt),
     );
 

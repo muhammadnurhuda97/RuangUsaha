@@ -137,7 +137,7 @@ var svcStatusLabels = {
                       ? 'admin-badge-processing'
                       : (svc.status === 'cancelled' ? 'admin-badge-cancelled' : 'admin-badge-pending'));
                 %>
-                <span class="admin-badge <%= svcBadge %>"><%= svcStatusLabels[svc.status] || (svc.status || 'pending').replace(/_/g, ' ') %></span>
+                <span class="admin-badge <%= svcBadge %>"><%= svc.status === 'in_progress' ? (svc.serviceType === 'booking' ? 'Dalam Perjalanan' : 'Dalam Pengerjaan') : (svcStatusLabels[svc.status] || (svc.status || 'pending').replace(/_/g, ' ')) %></span>
               </td>
               <td><span class="admin-date"><%= svc.createdAt ? new Date(svc.createdAt).toLocaleDateString('id-ID') : '—' %></span></td>
               <td>
