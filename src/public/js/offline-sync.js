@@ -294,11 +294,14 @@
       global.sessionStorage.setItem('ruangusaha_sw_warmed_at', String(Date.now()));
     } catch (_e) {}
 
-    if (global.navigator && global.navigator.serviceWorker && global.navigator.serviceWorker.ready) {
-      global.navigator.serviceWorker.ready.then(function (reg) {
-        var sw = (reg && reg.active) || global.navigator.serviceWorker.controller;
-        if (sw) sw.postMessage({ type: 'WARM_ADMIN_PAGES' });
-      }).catch(function () {});
+    if (global.navigator && global.navigator.serviceWorker) {
+      global.navigator.serviceWorker.register('/sw.js', { scope: '/' })
+        .then(function () { return global.navigator.serviceWorker.ready; })
+        .then(function (reg) {
+          var sw = (reg && reg.active) || global.navigator.serviceWorker.controller;
+          if (sw) sw.postMessage({ type: 'WARM_ADMIN_PAGES' });
+        })
+        .catch(function () {});
     }
   }
 

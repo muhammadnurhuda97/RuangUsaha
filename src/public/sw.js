@@ -60,31 +60,36 @@ function fetchWithTimeout(request, ms) {
 }
 
 function findCachedPage(cache, req, url) {
-  return cache.match(req).then(function (exact) {
+  var fullPath = (url.pathname || '/') + (url.search || '');
+  var cleanPath = url.pathname || '/';
+  return cache.match(fullPath, { ignoreVary: true }).then(function (exact) {
     if (exact) return exact;
-    return cache.match(req, { ignoreSearch: true }).then(function (noSearch) {
+    return cache.match(cleanPath, { ignoreSearch: true, ignoreVary: true }).then(function (noSearch) {
       if (noSearch) return noSearch;
-      var path = url.pathname || '/';
-      var fallbacks = [];
-      if (path.indexOf('/admin/services') === 0) {
-        fallbacks.push('/admin/services/new', '/admin/services', '/admin');
-      } else if (path.indexOf('/admin/orders') === 0) {
-        fallbacks.push('/admin/orders/new', '/admin/orders', '/admin');
-      } else if (path.indexOf('/admin') === 0) {
-        fallbacks.push('/admin');
-      } else if (path.indexOf('/product') === 0) {
-        fallbacks.push('/products', '/');
-      } else {
-        fallbacks.push('/');
-      }
-      var chain = Promise.resolve(null);
-      fallbacks.forEach(function (fbPath) {
-        chain = chain.then(function (found) {
-          if (found) return found;
-          return cache.match(fbPath);
+      return cache.match(req, { ignoreSearch: true, ignoreVary: true }).then(function (reqMatch) {
+        if (reqMatch) return reqMatch;
+        var path = cleanPath;
+        var fallbacks = [];
+        if (path.indexOf('/admin/services') === 0) {
+          fallbacks.push('/admin/services/new', '/admin/services', '/admin');
+        } else if (path.indexOf('/admin/orders') === 0) {
+          fallbacks.push('/admin/orders/new', '/admin/orders', '/admin');
+        } else if (path.indexOf('/admin') === 0) {
+          fallbacks.push('/admin');
+        } else if (path.indexOf('/product') === 0) {
+          fallbacks.push('/products', '/');
+        } else {
+          fallbacks.push('/');
+        }
+        var chain = Promise.resolve(null);
+        fallbacks.forEach(function (fbPath) {
+          chain = chain.then(function (found) {
+            if (found) return found;
+            return cache.match(fbPath, { ignoreSearch: true, ignoreVary: true });
+          });
         });
+        return chain;
       });
-      return chain;
     });
   });
 }
@@ -218,7 +223,8 @@ self.addEventListener('fetch', function (event) {
         return fetchWithTimeout(req, 2800)
           .then(function (res) {
             if (res && res.ok && res.status === 200) {
-              cache.put(req, res.clone());
+              var cacheKey = (url.pathname || '/') + (url.search || '');
+              cache.put(cacheKey, res.clone());
               return res;
             }
             if (res && res.status >= 500) {
