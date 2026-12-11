@@ -587,13 +587,26 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
       var directChk = document.getElementById('directServiceToggle');
       if (directChk && directChk.checked) payload.directService = '1';
 
+      var svcPriceVal = Math.max(0, parseInt((servicePriceInput && servicePriceInput.value) || '0', 10) || 0);
+      var transFeeVal = Math.max(0, parseInt((transportFeeInput && transportFeeInput.value) || '0', 10) || 0);
+      var partsTotalVal = selectedItems.reduce(function(sum, it) { return sum + (Number(it.price || 0) * Number(it.qty || 1)); }, 0);
+      var partsCountVal = selectedItems.reduce(function(sum, it) { return sum + Number(it.qty || 1); }, 0);
+      var svcDisplayMeta = {
+        customerName: String(payload.customerName || 'Pelanggan').trim() || 'Pelanggan',
+        customerPhone: String(payload.customerPhone || '').trim(),
+        machineType: String(payload.machineType || '').trim(),
+        servicePrice: svcPriceVal,
+        partsCount: partsCountVal,
+        total: svcPriceVal + transFeeVal + partsTotalVal,
+      };
+
       window.RuangUsahaOffline.checkServerHealthy()
         .then(function(healthy) {
           if (healthy) {
             serviceFormEl.submit();
             return;
           }
-          return window.RuangUsahaOffline.enqueue('service_create', payload).then(function() {
+          return window.RuangUsahaOffline.enqueue('service_create', payload, svcDisplayMeta).then(function(rec) {
             selectedItems = [];
             renderTable();
             serviceFormEl.reset();
@@ -603,10 +616,10 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
               alertEl = document.createElement('div');
               alertEl.id = 'offlineServiceSavedAlert';
               alertEl.className = 'admin-alert mb-4';
-              alertEl.style.cssText = 'background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:12px 16px;border-radius:10px;font-weight:600;';
+              alertEl.style.cssText = 'background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:12px 16px;border-radius:10px;font-weight:600;';
               serviceFormEl.parentNode.insertBefore(alertEl, serviceFormEl);
             }
-            alertEl.textContent = 'Mode Offline / Server Gangguan: Data service disimpan aman di perangkat dan akan otomatis tersinkron + kirim WA saat koneksi kembali stabil.';
+            alertEl.innerHTML = 'Mode Offline / Server Gangguan: Service <strong>#' + ((rec && rec.displayMeta && rec.displayMeta.tempNumber) || 'OFFLINE') + '</strong> tersimpan di perangkat (belum sinkron) &amp; akan otomatis tersinkron + kirim WA saat online. <a href="/admin/services" style="color:#dc2626;text-decoration:underline;font-weight:700;margin-left:6px;">Lihat di Daftar Service &rarr;</a>';
             alertEl.style.display = 'block';
             window.scrollTo({ top: 0, behavior: 'smooth' });
           });

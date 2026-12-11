@@ -637,22 +637,29 @@ var productList = typeof products !== 'undefined' && Array.isArray(products) ? p
         if (key !== '_csrf') payload[key] = val;
       });
 
+      var displayMeta = {
+        customerName: String(payload.customerName || 'Pelanggan Toko').trim() || 'Pelanggan Toko',
+        customerPhone: String(payload.customerPhone || '').trim(),
+        paymentLabel: String(payload.paymentLabel || 'Tunai').trim() || 'Tunai',
+        total: total,
+      };
+
       window.RuangUsahaOffline.checkServerHealthy()
         .then(function(healthy) {
           if (healthy) {
             formEl.submit();
             return;
           }
-          return window.RuangUsahaOffline.enqueue('in_store_order', payload).then(function() {
+          return window.RuangUsahaOffline.enqueue('in_store_order', payload, displayMeta).then(function(rec) {
             selectedItems = [];
             renderTable();
             formEl.reset();
             syncPaymentMode();
             if (formErrorEl) {
-              formErrorEl.style.background = '#f0fdf4';
-              formErrorEl.style.color = '#15803d';
-              formErrorEl.style.borderColor = '#bbf7d0';
-              formErrorEl.textContent = 'Mode Offline / Server Gangguan: Transaksi disimpan aman di perangkat dan akan otomatis tersinkron + kirim WA saat koneksi kembali stabil.';
+              formErrorEl.style.background = '#fef2f2';
+              formErrorEl.style.color = '#b91c1c';
+              formErrorEl.style.borderColor = '#fecaca';
+              formErrorEl.innerHTML = 'Mode Offline / Server Gangguan: Transaksi <strong>#' + ((rec && rec.displayMeta && rec.displayMeta.tempNumber) || 'OFFLINE') + '</strong> tersimpan di perangkat (belum sinkron) &amp; akan otomatis tersinkron + kirim WA saat online. <a href="/admin/orders" style="color:#dc2626;text-decoration:underline;font-weight:700;margin-left:6px;">Lihat di Daftar Pesanan &rarr;</a>';
               formErrorEl.style.display = 'block';
             }
           });

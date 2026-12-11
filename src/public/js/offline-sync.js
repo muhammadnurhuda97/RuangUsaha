@@ -260,6 +260,11 @@
             if (syncedNumbers.length > 0) {
               showToast('Auto-sinkron selesai (' + syncedNumbers.join(', ') + '). Notifikasi WA diproses.', 'ok');
               refreshSnapshotIfStale(true);
+              renderPendingRowsInAdminTables();
+              var p = global.location ? global.location.pathname : '';
+              if (p === '/admin/orders' || p === '/admin/services') {
+                setTimeout(function () { global.location.reload(); }, 900);
+              }
             }
             return getAllOutboxItems().then(function (left) {
               stopPeriodicCheckIfEmpty(left.length);
@@ -272,15 +277,189 @@
     });
   }
 
-  function enqueue(type, payload) {
+  function makeTempNumber() {
+    var d = new Date();
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mm = String(d.getMinutes()).padStart(2, '0');
+    var ss = String(d.getSeconds()).padStart(2, '0');
+    return 'OFFLINE-' + hh + mm + ss;
+  }
+
+  function formatRp(num) {
+    return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(Number(num) || 0));
+  }
+
+  function formatLocalDateTime(iso) {
+    var d = iso ? new Date(iso) : new Date();
+    if (isNaN(d.getTime())) return '-';
+    return d.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric' }) +
+      ', ' +
+      d.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+
+  function createCell(text, styleText) {
+    var td = global.document.createElement('td');
+    if (styleText) td.style.cssText = styleText;
+    if (text !== undefined && text !== null) td.textContent = String(text);
+    return td;
+  }
+
+  function renderPendingRowsInAdminTables() {
+    if (!global.__IS_ADMIN__ || !global.document) return Promise.resolve();
+    var path = global.location ? global.location.pathname : '';
+    var isOrdersPage = path === '/admin/orders';
+    var isServicesPage = path === '/admin/services';
+    if (!isOrdersPage && !isServicesPage) return Promise.resolve();
+
+    return getAllOutboxItems().then(function (items) {
+      var tbody = global.document.querySelector('.admin-table tbody');
+      if (!tbody) return;
+
+      var oldRows = tbody.querySelectorAll('tr.js-offline-outbox-row');
+      Array.prototype.forEach.call(oldRows, function (r) { r.remove(); });
+
+      var targetType = isOrdersPage ? 'in_store_order' : 'service_create';
+      var matching = items.filter(function (it) { return it && it.type === targetType; });
+      if (matching.length === 0) return;
+
+      matching.slice().reverse().forEach(function (item) {
+        var meta = item.displayMeta || {};
+        var payload = item.payload || {};
+        var tr = global.document.createElement('tr');
+        tr.className = 'js-offline-outbox-row';
+        tr.style.cssText = 'background: rgba(220, 38, 38, 0.06); box-shadow: inset 3px 0 0 #dc2626;';
+
+        var tempNum = meta.tempNumber || makeTempNumber();
+        var custName = meta.customerName || payload.customerName || 'Pelanggan';
+        var custPhone = meta.customerPhone || payload.customerPhone || '';
+
+        if (isOrdersPage) {
+          var tdNum = global.document.createElement('td');
+          var numSpan = global.document.createElement('span');
+          numSpan.className = 'admin-order-num';
+          numSpan.style.color = '#dc2626';
+          numSpan.textContent = '#' + tempNum;
+          var subOffline = global.document.createElement('div');
+          subOffline.style.cssText = 'font-size:11px;color:#dc2626;font-weight:700;margin-top:2px;';
+          subOffline.textContent = 'BELUM SINKRON';
+          tdNum.appendChild(numSpan);
+          tdNum.appendChild(subOffline);
+          tr.appendChild(tdNum);
+
+          var tdCust = global.document.createElement('td');
+          var cNameP = global.document.createElement('p');
+          cNameP.className = 'admin-customer-name';
+          cNameP.style.color = '#dc2626';
+          cNameP.textContent = custName;
+          tdCust.appendChild(cNameP);
+          if (custPhone) {
+            var cPhoneP = global.document.createElement('p');
+            cPhoneP.className = 'admin-customer-email';
+            cPhoneP.textContent = custPhone;
+            tdCust.appendChild(cPhoneP);
+          }
+          tr.appendChild(tdCust);
+
+          var tdTot = global.document.createElement('td');
+          var totSpan = global.document.createElement('span');
+          totSpan.className = 'admin-amount';
+          totSpan.style.color = '#dc2626';
+          totSpan.textContent = formatRp(meta.total || 0);
+          tdTot.appendChild(totSpan);
+          tr.appendChild(tdTot);
+
+          var tdPay = global.document.createElement('td');
+          var payBadge = global.document.createElement('span');
+          payBadge.className = 'admin-badge';
+          payBadge.style.cssText = 'background:#fee2e2;color:#b91c1c;';
+          payBadge.textContent = meta.paymentLabel || payload.paymentLabel || 'Tunai';
+          tdPay.appendChild(payBadge);
+          tr.appendChild(tdPay);
+
+          var tdStatus = global.document.createElement('td');
+          var stBadge = global.document.createElement('span');
+          stBadge.className = 'admin-badge';
+          stBadge.style.cssText = 'background:#fee2e2;color:#dc2626;border:1px solid #fecaca;font-weight:700;';
+          stBadge.textContent = 'Offline · Menunggu Sinkron';
+          tdStatus.appendChild(stBadge);
+          tr.appendChild(tdStatus);
+
+          tr.appendChild(createCell(formatLocalDateTime(item.createdAt), 'color:#dc2626;font-size:12.5px;font-weight:600;'));
+          tr.appendChild(createCell('Auto-sync saat online', 'color:#dc2626;font-size:12px;font-weight:600;'));
+        } else {
+          var tdSNum = global.document.createElement('td');
+          var sNumSpan = global.document.createElement('span');
+          sNumSpan.className = 'admin-order-num';
+          sNumSpan.style.color = '#dc2626';
+          sNumSpan.textContent = '#' + tempNum;
+          var sSub = global.document.createElement('div');
+          sSub.style.cssText = 'font-size:11px;color:#dc2626;font-weight:700;margin-top:2px;';
+          sSub.textContent = 'OFFLINE (BELUM SINKRON)';
+          tdSNum.appendChild(sNumSpan);
+          tdSNum.appendChild(sSub);
+          tr.appendChild(tdSNum);
+
+          var tdSCust = global.document.createElement('td');
+          var sNameP = global.document.createElement('p');
+          sNameP.className = 'admin-customer-name';
+          sNameP.style.color = '#dc2626';
+          sNameP.textContent = custName;
+          tdSCust.appendChild(sNameP);
+          if (custPhone) {
+            var sPhoneP = global.document.createElement('p');
+            sPhoneP.className = 'admin-customer-email';
+            sPhoneP.textContent = custPhone;
+            tdSCust.appendChild(sPhoneP);
+          }
+          if (meta.machineType || payload.machineType) {
+            var sMachP = global.document.createElement('p');
+            sMachP.className = 'admin-customer-email';
+            sMachP.style.cssText = 'color:#dc2626;font-weight:600;margin-top:2px;';
+            sMachP.textContent = 'Mesin: ' + (meta.machineType || payload.machineType);
+            tdSCust.appendChild(sMachP);
+          }
+          tr.appendChild(tdSCust);
+
+          tr.appendChild(createCell(formatRp(meta.servicePrice || payload.servicePrice || 0)));
+          tr.appendChild(createCell(String(meta.partsCount || 0) + ' item'));
+
+          var tdSTot = global.document.createElement('td');
+          var sTotSpan = global.document.createElement('span');
+          sTotSpan.className = 'admin-amount';
+          sTotSpan.style.color = '#dc2626';
+          sTotSpan.textContent = formatRp(meta.total || 0);
+          tdSTot.appendChild(sTotSpan);
+          tr.appendChild(tdSTot);
+
+          var tdSStatus = global.document.createElement('td');
+          var sBadge = global.document.createElement('span');
+          sBadge.className = 'admin-badge';
+          sBadge.style.cssText = 'background:#fee2e2;color:#dc2626;border:1px solid #fecaca;font-weight:700;';
+          sBadge.textContent = 'Offline · Menunggu Sinkron';
+          tdSStatus.appendChild(sBadge);
+          tr.appendChild(tdSStatus);
+
+          tr.appendChild(createCell(formatLocalDateTime(item.createdAt), 'color:#dc2626;font-size:12.5px;font-weight:600;'));
+          tr.appendChild(createCell('Auto-sync saat online', 'color:#dc2626;font-size:12px;font-weight:600;'));
+        }
+
+        tbody.insertBefore(tr, tbody.firstChild);
+      });
+    });
+  }
+
+  function enqueue(type, payload, displayMeta) {
+    var meta = Object.assign({ tempNumber: makeTempNumber() }, displayMeta || {});
     var record = {
       clientMutationId: makeUuid(),
       type: type,
       payload: payload,
+      displayMeta: meta,
       createdAt: new Date().toISOString(),
     };
     return putOutboxItem(record).then(function () {
       schedulePeriodicCheck();
+      renderPendingRowsInAdminTables();
       return record;
     });
   }
@@ -309,6 +488,7 @@
     if (global.__IS_ADMIN__) {
       refreshSnapshotIfStale(false);
       warmAdminPagesOnce();
+      renderPendingRowsInAdminTables();
       flushOutbox();
       global.addEventListener('online', function () {
         setTimeout(function () {
@@ -352,6 +532,7 @@
     flushOutbox: flushOutbox,
     checkServerHealthy: checkServerHealthy,
     getAllOutboxItems: getAllOutboxItems,
+    renderPendingRowsInAdminTables: renderPendingRowsInAdminTables,
     clearAdminLocalData: clearAdminLocalData,
   };
 })(window);
