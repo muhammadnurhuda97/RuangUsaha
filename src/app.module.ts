@@ -13,6 +13,7 @@ import { AdminSettingsTaxController } from './controllers/admin-settings-tax.con
 import { AdminSettingsShippingController } from './controllers/admin-settings-shipping.controller';
 import { AdminSettingsWhatsappController } from './controllers/admin-settings-whatsapp.controller';
 import { AdminServicesController } from './controllers/admin-services.controller';
+import { AdminOfflineController } from './controllers/admin-offline.controller';
 import { AdminFlashSalesController } from './controllers/admin-flash-sales.controller';
 import { AdminCustomersController } from './controllers/admin-customers.controller';
 import { InvoiceController } from './controllers/invoice.controller';
@@ -58,6 +59,7 @@ import { RedisService } from './services/redis.service';
     AdminOrdersController,
     AdminCustomersController,
     AdminServicesController,
+    AdminOfflineController,
     AdminFlashSalesController,
     AdminSettingsController,
     AdminSettingsBankController,

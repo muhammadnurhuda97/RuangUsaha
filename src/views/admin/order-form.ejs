@@ -624,7 +624,61 @@ var productList = typeof products !== 'undefined' && Array.isArray(products) ? p
 
       if (formErrorEl) formErrorEl.style.display = 'none';
       updateSummary();
+
+      if (!window.RuangUsahaOffline) return;
+
+      e.preventDefault();
+      var submitBtn = formEl.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+
+      var formData = new FormData(formEl);
+      var payload = {};
+      formData.forEach(function(val, key) {
+        if (key !== '_csrf') payload[key] = val;
+      });
+
+      window.RuangUsahaOffline.checkServerHealthy()
+        .then(function(healthy) {
+          if (healthy) {
+            formEl.submit();
+            return;
+          }
+          return window.RuangUsahaOffline.enqueue('in_store_order', payload).then(function() {
+            selectedItems = [];
+            renderTable();
+            formEl.reset();
+            syncPaymentMode();
+            if (formErrorEl) {
+              formErrorEl.style.background = '#f0fdf4';
+              formErrorEl.style.color = '#15803d';
+              formErrorEl.style.borderColor = '#bbf7d0';
+              formErrorEl.textContent = 'Mode Offline / Server Gangguan: Transaksi disimpan aman di perangkat dan akan otomatis tersinkron + kirim WA saat koneksi kembali stabil.';
+              formErrorEl.style.display = 'block';
+            }
+          });
+        })
+        .catch(function() {
+          formEl.submit();
+        })
+        .finally(function() {
+          if (submitBtn) submitBtn.disabled = false;
+        });
     });
+  }
+
+  if (productSelect && productSelect.options.length <= 1 && window.RuangUsahaOffline) {
+    var snap = window.RuangUsahaOffline.getSnapshot();
+    if (snap && Array.isArray(snap.products)) {
+      snap.products.forEach(function(p) {
+        var opt = document.createElement('option');
+        opt.value = p.id;
+        opt.setAttribute('data-name', p.name);
+        opt.setAttribute('data-price', String(p.price || 0));
+        opt.setAttribute('data-stock', String(p.stock || 0));
+        opt.textContent = p.name + ' - ' + formatRp(p.price || 0) + ' (Stok: ' + (p.stock || 0) + ')';
+        productSelect.appendChild(opt);
+      });
+    }
   }
 
   renderTable();

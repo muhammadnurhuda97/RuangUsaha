@@ -1,9 +1,165 @@
+var STATIC_CACHE = 'ruangusaha-static-v1';
+var PAGE_CACHE = 'ruangusaha-pages-v1';
+var PRECACHE_ASSETS = [
+  '/static/css/app.css',
+  '/static/css/pages.css',
+  '/static/css/storefront.css',
+  '/static/css/admin.css',
+  '/static/js/realtime-client.js',
+  '/static/js/offline-sync.js',
+  '/static/js/thermal-printer.js',
+];
+
+function shouldBypassUrl(url) {
+  var path = url.pathname || '';
+  if (path === '/health' || path === '/sw.js') return true;
+  if (path.indexOf('/api/') === 0) return true;
+  if (path.indexOf('/auth/') === 0) return true;
+  if (path.indexOf('/xendit/') === 0) return true;
+  if (path.indexOf('/invoice/') === 0 && path.slice(-4) === '/pdf') return true;
+  return false;
+}
+
+function isStaticAsset(url) {
+  var path = url.pathname || '';
+  return path.indexOf('/static/') === 0 || path.indexOf('/uploads/') === 0;
+}
+
+function fetchWithTimeout(request, ms) {
+  return new Promise(function (resolve, reject) {
+    var timer = setTimeout(function () {
+      reject(new Error('network-timeout'));
+    }, ms);
+    fetch(request).then(
+      function (res) {
+        clearTimeout(timer);
+        resolve(res);
+      },
+      function (err) {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 self.addEventListener('install', function (event) {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(
+    caches.open(STATIC_CACHE).then(function (cache) {
+      return Promise.all(
+        PRECACHE_ASSETS.map(function (assetUrl) {
+          return cache.add(assetUrl).catch(function () { return null; });
+        }),
+      );
+    }).then(function () {
+      return self.skipWaiting();
+    }),
+  );
 });
 
 self.addEventListener('activate', function (event) {
-  event.waitUntil(self.clients.claim());
+  var keep = [STATIC_CACHE, PAGE_CACHE];
+  event.waitUntil(
+    caches.keys().then(function (names) {
+      return Promise.all(
+        names.map(function (name) {
+          if (keep.indexOf(name) === -1) {
+            return caches.delete(name);
+          }
+          return null;
+        }),
+      );
+    }).then(function () {
+      return self.clients.claim();
+    }),
+  );
+});
+
+self.addEventListener('message', function (event) {
+  var data = event.data || {};
+  if (data.type === 'CLEAR_ADMIN_CACHE') {
+    event.waitUntil(
+      caches.open(PAGE_CACHE).then(function (cache) {
+        return cache.keys().then(function (keys) {
+          return Promise.all(
+            keys.map(function (req) {
+              try {
+                var u = new URL(req.url);
+                if (u.pathname.indexOf('/admin') === 0 || u.pathname.indexOf('/dashboard') === 0) {
+                  return cache.delete(req);
+                }
+              } catch (e) {}
+              return null;
+            }),
+          );
+        });
+      }),
+    );
+  }
+});
+
+self.addEventListener('fetch', function (event) {
+  var req = event.request;
+  if (!req || req.method !== 'GET') return;
+
+  var url;
+  try {
+    url = new URL(req.url);
+  } catch (e) {
+    return;
+  }
+
+  if (url.origin !== self.location.origin) return;
+  if (shouldBypassUrl(url)) return;
+
+  if (isStaticAsset(url)) {
+    event.respondWith(
+      caches.open(STATIC_CACHE).then(function (cache) {
+        return cache.match(req).then(function (cached) {
+          var networkFetch = fetch(req).then(function (res) {
+            if (res && res.ok && res.status === 200) {
+              cache.put(req, res.clone());
+            }
+            return res;
+          }).catch(function () {
+            return cached;
+          });
+          return cached || networkFetch;
+        });
+      }),
+    );
+    return;
+  }
+
+  var accept = req.headers.get('accept') || '';
+  if (req.mode === 'navigate' || accept.indexOf('text/html') !== -1) {
+    event.respondWith(
+      caches.open(PAGE_CACHE).then(function (cache) {
+        return fetchWithTimeout(req, 3800)
+          .then(function (res) {
+            if (res && res.ok && res.status === 200) {
+              cache.put(req, res.clone());
+              return res;
+            }
+            if (res && res.status >= 500) {
+              return cache.match(req).then(function (cached) {
+                return cached || res;
+              });
+            }
+            return res;
+          })
+          .catch(function () {
+            return cache.match(req).then(function (cached) {
+              if (cached) return cached;
+              return new Response(
+                '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title><style>body{font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px}.card{max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;text-align:center;box-shadow:0 8px 24px rgba(15,23,42,.06)}h1{font-size:18px;margin:0 0 8px}p{font-size:14px;color:#475569;margin:0 0 16px;line-height:1.5}button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer}</style></head><body><div class="card"><h1>Sedang Offline / Server Tidak Terjangkau</h1><p>Halaman ini belum tersimpan di cache lokal. Periksa koneksi Anda atau coba muat ulang beberapa saat lagi.</p><button onclick="location.reload()">Muat Ulang</button></div></body></html>',
+                { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+              );
+            });
+          });
+      }),
+    );
+  }
 });
 
 self.addEventListener('push', function (event) {

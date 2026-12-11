@@ -571,7 +571,52 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
       if (!validateCompletedPrice()) {
         e.preventDefault();
         servicePriceInput.focus();
+        return;
       }
+      if (isEditMode || !window.RuangUsahaOffline) return;
+
+      e.preventDefault();
+      var submitBtn = serviceFormEl.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+
+      var formData = new FormData(serviceFormEl);
+      var payload = {};
+      formData.forEach(function(val, key) {
+        if (key !== '_csrf') payload[key] = val;
+      });
+      var directChk = document.getElementById('directServiceToggle');
+      if (directChk && directChk.checked) payload.directService = '1';
+
+      window.RuangUsahaOffline.checkServerHealthy()
+        .then(function(healthy) {
+          if (healthy) {
+            serviceFormEl.submit();
+            return;
+          }
+          return window.RuangUsahaOffline.enqueue('service_create', payload).then(function() {
+            selectedItems = [];
+            renderTable();
+            serviceFormEl.reset();
+            if (typeof syncDirectServiceVisibility === 'function') syncDirectServiceVisibility();
+            var alertEl = document.getElementById('offlineServiceSavedAlert');
+            if (!alertEl) {
+              alertEl = document.createElement('div');
+              alertEl.id = 'offlineServiceSavedAlert';
+              alertEl.className = 'admin-alert mb-4';
+              alertEl.style.cssText = 'background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:12px 16px;border-radius:10px;font-weight:600;';
+              serviceFormEl.parentNode.insertBefore(alertEl, serviceFormEl);
+            }
+            alertEl.textContent = 'Mode Offline / Server Gangguan: Data service disimpan aman di perangkat dan akan otomatis tersinkron + kirim WA saat koneksi kembali stabil.';
+            alertEl.style.display = 'block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        })
+        .catch(function() {
+          serviceFormEl.submit();
+        })
+        .finally(function() {
+          if (submitBtn) submitBtn.disabled = false;
+        });
     });
   }
   if (dpAmountInput) dpAmountInput.addEventListener('input', updateSummary);
@@ -728,7 +773,24 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
       productComboLabel.classList.add('is-placeholder');
     }
     if (productComboSearch) productComboSearch.value = '';
-    renderComboList('');
+    if (productSelect && productSelect.options.length <= 1 && window.RuangUsahaOffline) {
+    var svcSnap = window.RuangUsahaOffline.getSnapshot();
+    if (svcSnap && Array.isArray(svcSnap.products)) {
+      svcSnap.products.forEach(function(p) {
+        var opt = document.createElement('option');
+        opt.value = p.id;
+        opt.setAttribute('data-name', p.name);
+        opt.setAttribute('data-price', String(p.price || 0));
+        opt.setAttribute('data-stock', String(p.stock || 0));
+        opt.setAttribute('data-sku', String(p.sku || ''));
+        opt.setAttribute('data-category', String(p.category || ''));
+        opt.textContent = p.name + ' - ' + formatRp(p.price || 0) + ' (Stok: ' + (p.stock || 0) + ')';
+        productSelect.appendChild(opt);
+      });
+    }
+  }
+
+  renderComboList('');
   }
 
   function positionComboPanel() {
@@ -909,6 +971,23 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
       if (productComboPanel.contains(e.target)) return;
       positionComboPanel();
     }, true);
+  }
+
+  if (productSelect && productSelect.options.length <= 1 && window.RuangUsahaOffline) {
+    var svcSnap = window.RuangUsahaOffline.getSnapshot();
+    if (svcSnap && Array.isArray(svcSnap.products)) {
+      svcSnap.products.forEach(function(p) {
+        var opt = document.createElement('option');
+        opt.value = p.id;
+        opt.setAttribute('data-name', p.name);
+        opt.setAttribute('data-price', String(p.price || 0));
+        opt.setAttribute('data-stock', String(p.stock || 0));
+        opt.setAttribute('data-sku', String(p.sku || ''));
+        opt.setAttribute('data-category', String(p.category || ''));
+        opt.textContent = p.name + ' - ' + formatRp(p.price || 0) + ' (Stok: ' + (p.stock || 0) + ')';
+        productSelect.appendChild(opt);
+      });
+    }
   }
 
   renderComboList('');
