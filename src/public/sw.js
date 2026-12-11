@@ -1,5 +1,5 @@
-var STATIC_CACHE = 'ruangusaha-static-v1';
-var PAGE_CACHE = 'ruangusaha-pages-v1';
+var STATIC_CACHE = 'ruangusaha-static-v2';
+var PAGE_CACHE = 'ruangusaha-pages-v2';
 var PRECACHE_ASSETS = [
   '/static/css/app.css',
   '/static/css/pages.css',
@@ -8,6 +8,22 @@ var PRECACHE_ASSETS = [
   '/static/js/realtime-client.js',
   '/static/js/offline-sync.js',
   '/static/js/thermal-printer.js',
+];
+var PRECACHE_PUBLIC_PAGES = [
+  '/',
+  '/products',
+  '/service',
+  '/about',
+];
+var ADMIN_WARM_PAGES = [
+  '/admin',
+  '/admin/services',
+  '/admin/services/new',
+  '/admin/services/new?type=outlet',
+  '/admin/services/new?type=booking',
+  '/admin/orders',
+  '/admin/orders/new',
+  '/admin/products',
 ];
 
 function shouldBypassUrl(url) {
@@ -43,15 +59,60 @@ function fetchWithTimeout(request, ms) {
   });
 }
 
+function findCachedPage(cache, req, url) {
+  return cache.match(req).then(function (exact) {
+    if (exact) return exact;
+    return cache.match(req, { ignoreSearch: true }).then(function (noSearch) {
+      if (noSearch) return noSearch;
+      var path = url.pathname || '/';
+      var fallbacks = [];
+      if (path.indexOf('/admin/services') === 0) {
+        fallbacks.push('/admin/services/new', '/admin/services', '/admin');
+      } else if (path.indexOf('/admin/orders') === 0) {
+        fallbacks.push('/admin/orders/new', '/admin/orders', '/admin');
+      } else if (path.indexOf('/admin') === 0) {
+        fallbacks.push('/admin');
+      } else if (path.indexOf('/product') === 0) {
+        fallbacks.push('/products', '/');
+      } else {
+        fallbacks.push('/');
+      }
+      var chain = Promise.resolve(null);
+      fallbacks.forEach(function (fbPath) {
+        chain = chain.then(function (found) {
+          if (found) return found;
+          return cache.match(fbPath);
+        });
+      });
+      return chain;
+    });
+  });
+}
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then(function (cache) {
-      return Promise.all(
-        PRECACHE_ASSETS.map(function (assetUrl) {
-          return cache.add(assetUrl).catch(function () { return null; });
-        }),
-      );
-    }).then(function () {
+    Promise.all([
+      caches.open(STATIC_CACHE).then(function (cache) {
+        return Promise.all(
+          PRECACHE_ASSETS.map(function (assetUrl) {
+            return cache.add(assetUrl).catch(function () { return null; });
+          }),
+        );
+      }),
+      caches.open(PAGE_CACHE).then(function (cache) {
+        return Promise.all(
+          PRECACHE_PUBLIC_PAGES.map(function (pageUrl) {
+            return fetch(pageUrl, { credentials: 'same-origin' })
+              .then(function (res) {
+                if (res && res.ok && res.status === 200) {
+                  return cache.put(pageUrl, res.clone());
+                }
+              })
+              .catch(function () { return null; });
+          }),
+        );
+      }),
+    ]).then(function () {
       return self.skipWaiting();
     }),
   );
@@ -77,6 +138,25 @@ self.addEventListener('activate', function (event) {
 
 self.addEventListener('message', function (event) {
   var data = event.data || {};
+  if (data.type === 'WARM_ADMIN_PAGES') {
+    event.waitUntil(
+      caches.open(PAGE_CACHE).then(function (cache) {
+        return Promise.all(
+          ADMIN_WARM_PAGES.map(function (pageUrl) {
+            return fetch(pageUrl, { credentials: 'same-origin' })
+              .then(function (res) {
+                if (res && res.ok && res.status === 200 && !res.redirected) {
+                  return cache.put(pageUrl, res.clone());
+                }
+              })
+              .catch(function () { return null; });
+          }),
+        );
+      }),
+    );
+    return;
+  }
+
   if (data.type === 'CLEAR_ADMIN_CACHE') {
     event.waitUntil(
       caches.open(PAGE_CACHE).then(function (cache) {
@@ -115,7 +195,7 @@ self.addEventListener('fetch', function (event) {
   if (isStaticAsset(url)) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(function (cache) {
-        return cache.match(req).then(function (cached) {
+        return cache.match(req, { ignoreSearch: true }).then(function (cached) {
           var networkFetch = fetch(req).then(function (res) {
             if (res && res.ok && res.status === 200) {
               cache.put(req, res.clone());
@@ -135,21 +215,21 @@ self.addEventListener('fetch', function (event) {
   if (req.mode === 'navigate' || accept.indexOf('text/html') !== -1) {
     event.respondWith(
       caches.open(PAGE_CACHE).then(function (cache) {
-        return fetchWithTimeout(req, 3800)
+        return fetchWithTimeout(req, 2800)
           .then(function (res) {
             if (res && res.ok && res.status === 200) {
               cache.put(req, res.clone());
               return res;
             }
             if (res && res.status >= 500) {
-              return cache.match(req).then(function (cached) {
+              return findCachedPage(cache, req, url).then(function (cached) {
                 return cached || res;
               });
             }
             return res;
           })
           .catch(function () {
-            return cache.match(req).then(function (cached) {
+            return findCachedPage(cache, req, url).then(function (cached) {
               if (cached) return cached;
               return new Response(
                 '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title><style>body{font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px}.card{max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;text-align:center;box-shadow:0 8px 24px rgba(15,23,42,.06)}h1{font-size:18px;margin:0 0 8px}p{font-size:14px;color:#475569;margin:0 0 16px;line-height:1.5}button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer}</style></head><body><div class="card"><h1>Sedang Offline / Server Tidak Terjangkau</h1><p>Halaman ini belum tersimpan di cache lokal. Periksa koneksi Anda atau coba muat ulang beberapa saat lagi.</p><button onclick="location.reload()">Muat Ulang</button></div></body></html>',

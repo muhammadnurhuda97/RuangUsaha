@@ -285,14 +285,33 @@
     });
   }
 
+  function warmAdminPagesOnce() {
+    if (!global.__IS_ADMIN__) return;
+    if (global.navigator && global.navigator.onLine === false) return;
+    try {
+      var warmedAt = Number(global.sessionStorage.getItem('ruangusaha_sw_warmed_at') || '0');
+      if (warmedAt && (Date.now() - warmedAt) < 10 * 60 * 1000) return;
+      global.sessionStorage.setItem('ruangusaha_sw_warmed_at', String(Date.now()));
+    } catch (_e) {}
+
+    if (global.navigator && global.navigator.serviceWorker && global.navigator.serviceWorker.ready) {
+      global.navigator.serviceWorker.ready.then(function (reg) {
+        var sw = (reg && reg.active) || global.navigator.serviceWorker.controller;
+        if (sw) sw.postMessage({ type: 'WARM_ADMIN_PAGES' });
+      }).catch(function () {});
+    }
+  }
+
   function init() {
     if (global.__IS_ADMIN__) {
       refreshSnapshotIfStale(false);
+      warmAdminPagesOnce();
       flushOutbox();
       global.addEventListener('online', function () {
         setTimeout(function () {
           flushOutbox();
           refreshSnapshotIfStale(false);
+          warmAdminPagesOnce();
         }, 1500);
       });
       global.addEventListener('focus', function () {
