@@ -191,17 +191,30 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
             </div>
 
             <div style="border-top: 1px solid var(--color-border-light); padding-top: var(--space-4);">
-              <label class="form-label"><%= t('admin.additional_products', 'Additional Product (Sparepart dari Katalog)') %></label>
+              <label for="productComboTrigger" class="form-label"><%= t('admin.additional_products', 'Additional Product (Sparepart dari Katalog)') %></label>
               <div class="flex gap-3 items-end mb-4" style="flex-wrap: wrap;">
-                <div style="flex: 1; min-width: 220px;">
-                  <select id="productSelect" class="select">
-                    <option value="">-- Pilih Produk / Sparepart --</option>
-                    <% productList.forEach(function(p) { %>
-                    <option value="<%= p.id %>" data-name="<%= p.name %>" data-price="<%= p.price %>" data-stock="<%= p.stock %>">
-                      <%= p.name %> - <%= formatRp(p.price) %> (Stok: <%= p.stock %>)
-                    </option>
-                    <% }); %>
-                  </select>
+                <div style="flex: 1; min-width: 240px;">
+                  <div class="sf-combobox" id="productCombobox">
+                    <select id="productSelect" style="display:none;" aria-hidden="true" tabindex="-1">
+                      <option value="">-- Pilih Produk / Sparepart --</option>
+                      <% productList.forEach(function(p) { %>
+                      <option value="<%= p.id %>" data-name="<%= p.name %>" data-price="<%= p.price %>" data-stock="<%= p.stock %>" data-sku="<%= p.sku || '' %>" data-category="<%= p.category || '' %>">
+                        <%= p.name %> - <%= formatRp(p.price) %> (Stok: <%= p.stock %>)
+                      </option>
+                      <% }); %>
+                    </select>
+                    <button type="button" id="productComboTrigger" class="select sf-combo-trigger" aria-haspopup="listbox" aria-expanded="false">
+                      <span id="productComboLabel" class="sf-combo-label is-placeholder">-- Pilih Produk / Sparepart --</span>
+                    </button>
+                    <div id="productComboPanel" class="sf-combo-panel" role="listbox" aria-label="Pilih Produk / Sparepart" hidden>
+                      <div class="sf-combo-search-wrap">
+                        <svg class="sf-combo-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="productComboSearch" class="input sf-combo-search" placeholder="Cari nama, kategori, atau SKU produk..." autocomplete="off">
+                      </div>
+                      <div id="productComboList" class="sf-combo-list"></div>
+                      <div id="productComboEmpty" class="sf-combo-empty" hidden>Produk tidak ditemukan.</div>
+                    </div>
+                  </div>
                 </div>
                 <div style="width: 100px;">
                   <input type="number" id="productQty" class="input" min="1" value="1" placeholder="Qty">
@@ -438,6 +451,7 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
     }
 
     productSelect.value = '';
+    if (typeof resetProductCombo === 'function') resetProductCombo();
     productQtyInput.value = '1';
     renderTable();
   });
@@ -663,8 +677,11 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
         opt.setAttribute('data-name', prod.name);
         opt.setAttribute('data-price', String(prod.price));
         opt.setAttribute('data-stock', String(prod.stock || 1));
+        opt.setAttribute('data-sku', String(prod.sku || ''));
+        opt.setAttribute('data-category', String(prod.category || ''));
         opt.textContent = prod.name + ' - ' + formatRp(prod.price) + ' (Stok: ' + (prod.stock || 1) + ')';
         productSelect.appendChild(opt);
+        if (typeof renderComboList === 'function') renderComboList(productComboSearch ? productComboSearch.value : '');
 
         selectedItems.push({
           productId: String(prod.id),
@@ -686,10 +703,268 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
     });
   }
 
+  var productCombobox = document.getElementById('productCombobox');
+  var productComboTrigger = document.getElementById('productComboTrigger');
+  var productComboLabel = document.getElementById('productComboLabel');
+  var productComboPanel = document.getElementById('productComboPanel');
+  var productComboSearch = document.getElementById('productComboSearch');
+  var productComboList = document.getElementById('productComboList');
+  var productComboEmpty = document.getElementById('productComboEmpty');
+  var comboActiveIndex = -1;
+
+  function resetProductCombo() {
+    if (productComboLabel) {
+      productComboLabel.textContent = '-- Pilih Produk / Sparepart --';
+      productComboLabel.classList.add('is-placeholder');
+    }
+    if (productComboSearch) productComboSearch.value = '';
+    renderComboList('');
+  }
+
+  function closeProductCombo() {
+    if (!productComboPanel || !productComboTrigger) return;
+    productComboPanel.hidden = true;
+    productComboTrigger.setAttribute('aria-expanded', 'false');
+    comboActiveIndex = -1;
+  }
+
+  function openProductCombo() {
+    if (!productComboPanel || !productComboTrigger) return;
+    renderComboList(productComboSearch ? productComboSearch.value : '');
+    productComboPanel.hidden = false;
+    productComboTrigger.setAttribute('aria-expanded', 'true');
+    if (productComboSearch) {
+      setTimeout(function() {
+        productComboSearch.focus();
+      }, 10);
+    }
+  }
+
+  function selectComboOption(opt) {
+    if (!opt) return;
+    productSelect.value = opt.value;
+    if (productComboLabel) {
+      productComboLabel.textContent = opt.textContent.trim();
+      productComboLabel.classList.remove('is-placeholder');
+    }
+    closeProductCombo();
+  }
+
+  function renderComboList(query) {
+    if (!productComboList || !productSelect) return;
+    var q = String(query || '').trim().toLowerCase();
+    var terms = q ? q.split(/\s+/).filter(Boolean) : [];
+    productComboList.innerHTML = '';
+    comboActiveIndex = -1;
+
+    var matched = [];
+    for (var i = 0; i < productSelect.options.length; i++) {
+      var opt = productSelect.options[i];
+      if (!opt.value) continue;
+      var name = (opt.getAttribute('data-name') || '').toLowerCase();
+      var sku = (opt.getAttribute('data-sku') || '').toLowerCase();
+      var cat = (opt.getAttribute('data-category') || '').toLowerCase();
+      var fullText = (opt.textContent || '').toLowerCase();
+      var haystack = name + ' ' + sku + ' ' + cat + ' ' + fullText;
+      var ok = terms.every(function(term) { return haystack.indexOf(term) !== -1; });
+      if (ok) matched.push(opt);
+    }
+
+    if (matched.length === 0) {
+      if (productComboEmpty) productComboEmpty.hidden = false;
+      return;
+    }
+    if (productComboEmpty) productComboEmpty.hidden = true;
+
+    matched.forEach(function(opt) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sf-combo-option' + (productSelect.value === opt.value ? ' is-selected' : '');
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', productSelect.value === opt.value ? 'true' : 'false');
+      btn.setAttribute('data-value', opt.value);
+
+      var titleSpan = document.createElement('span');
+      titleSpan.className = 'sf-combo-option-name';
+      titleSpan.textContent = opt.getAttribute('data-name') || opt.textContent.trim();
+
+      var metaSpan = document.createElement('span');
+      metaSpan.className = 'sf-combo-option-meta';
+      var priceVal = parseInt(opt.getAttribute('data-price') || '0', 10) || 0;
+      var stockVal = opt.getAttribute('data-stock') || '0';
+      var skuVal = opt.getAttribute('data-sku') || '';
+      metaSpan.textContent = formatRp(priceVal) + ' · Stok: ' + stockVal + (skuVal ? ' · SKU: ' + skuVal : '');
+
+      btn.appendChild(titleSpan);
+      btn.appendChild(metaSpan);
+      btn.addEventListener('click', function() {
+        selectComboOption(opt);
+      });
+      productComboList.appendChild(btn);
+    });
+  }
+
+  if (productComboTrigger && productComboPanel) {
+    productComboTrigger.addEventListener('click', function() {
+      if (productComboPanel.hidden) openProductCombo();
+      else closeProductCombo();
+    });
+
+    if (productComboSearch) {
+      productComboSearch.addEventListener('input', function() {
+        renderComboList(productComboSearch.value);
+      });
+      productComboSearch.addEventListener('keydown', function(e) {
+        var items = productComboList ? productComboList.querySelectorAll('.sf-combo-option') : [];
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeProductCombo();
+          productComboTrigger.focus();
+          return;
+        }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (items.length > 0) {
+            comboActiveIndex = (comboActiveIndex + 1) % items.length;
+            Array.prototype.forEach.call(items, function(el, idx) {
+              el.classList.toggle('is-active', idx === comboActiveIndex);
+            });
+            items[comboActiveIndex].scrollIntoView({ block: 'nearest' });
+          }
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (items.length > 0) {
+            comboActiveIndex = comboActiveIndex <= 0 ? items.length - 1 : comboActiveIndex - 1;
+            Array.prototype.forEach.call(items, function(el, idx) {
+              el.classList.toggle('is-active', idx === comboActiveIndex);
+            });
+            items[comboActiveIndex].scrollIntoView({ block: 'nearest' });
+          }
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var targetBtn = comboActiveIndex >= 0 && items[comboActiveIndex] ? items[comboActiveIndex] : items[0];
+          if (targetBtn) targetBtn.click();
+        }
+      });
+    }
+
+    document.addEventListener('click', function(e) {
+      if (productCombobox && !productCombobox.contains(e.target)) {
+        closeProductCombo();
+      }
+    });
+  }
+
+  renderComboList('');
   renderTable();
   validateCompletedPrice();
   validateAdminSchedule();
 })();
 </script>
+<style>
+.sf-combobox {
+  position: relative;
+  width: 100%;
+}
+.sf-combo-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+  padding-right: 34px;
+}
+.sf-combo-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-combo-label.is-placeholder {
+  color: var(--color-text-muted, #64748b);
+}
+.sf-combo-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #cbd5e1);
+  border-radius: var(--radius-md, 8px);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+}
+.sf-combo-panel[hidden] {
+  display: none;
+}
+.sf-combo-search-wrap {
+  position: relative;
+  padding: 8px;
+  border-bottom: 1px solid var(--color-border-light, #e2e8f0);
+  background: var(--color-surface-alt, #f8fafc);
+}
+.sf-combo-search-icon {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-muted, #64748b);
+  pointer-events: none;
+}
+.sf-combo-search {
+  width: 100%;
+  padding-left: 32px !important;
+  min-height: 36px;
+  font-size: 13px;
+}
+.sf-combo-list {
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.sf-combo-option {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text, #0f172a);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.sf-combo-option:hover,
+.sf-combo-option.is-active {
+  background: var(--color-surface-alt, #f1f5f9);
+}
+.sf-combo-option.is-selected {
+  background: rgba(37, 99, 235, 0.1);
+}
+.sf-combo-option-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.sf-combo-option-meta {
+  font-size: 12px;
+  color: var(--color-text-muted, #64748b);
+}
+.sf-combo-empty {
+  padding: 14px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-muted, #64748b);
+}
+</style>
 </body>
 </html>
