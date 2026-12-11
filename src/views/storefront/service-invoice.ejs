@@ -287,6 +287,7 @@ var adminViewing = typeof isAdmin !== 'undefined' && isAdmin;
     type: 'service',
     number: s.invoiceNumber || '',
     date: s.createdAt || '',
+    timeZone: (typeof appTimeZone !== 'undefined' && appTimeZone ? appTimeZone : 'Asia/Jakarta'),
     statusLabel: statusLabels[curStatus] || curStatus,
     customerName: s.customerName || '',
     customerPhone: s.customerPhone || '',

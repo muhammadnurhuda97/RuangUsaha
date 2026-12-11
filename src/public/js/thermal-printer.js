@@ -60,10 +60,29 @@
     return 'Rp ' + num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
 
-  function formatDateTime(val) {
+  function formatDateTime(val, timeZone) {
     if (!val) return '-';
     var d = new Date(val);
     if (isNaN(d.getTime())) return sanitizeAscii(String(val));
+    var tz = (typeof timeZone === 'string' && timeZone.trim()) ? timeZone.trim() : 'Asia/Jakarta';
+    try {
+      var parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: tz,
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(d);
+      var map = {};
+      for (var i = 0; i < parts.length; i++) {
+        map[parts[i].type] = parts[i].value;
+      }
+      if (map.day && map.month && map.year && map.hour && map.minute) {
+        return map.day + '/' + map.month + '/' + map.year + ' ' + map.hour + ':' + map.minute;
+      }
+    } catch (_e) {}
     var dd = String(d.getDate()).padStart(2, '0');
     var mm = String(d.getMonth() + 1).padStart(2, '0');
     var yyyy = d.getFullYear();
@@ -173,7 +192,7 @@
 
     sections.meta.push(isService ? 'INVOICE SERVICE' : 'STRUK PEMBELIAN');
     sections.meta.push(padLeftRight('No:', '#' + sanitizeAscii(data.number || '-'), cols));
-    sections.meta.push(padLeftRight('Tgl:', formatDateTime(data.date), cols));
+    sections.meta.push(padLeftRight('Tgl:', formatDateTime(data.date, data.timeZone), cols));
     if (data.statusLabel) {
       sections.meta.push(padLeftRight('Status:', data.statusLabel, cols));
     }
