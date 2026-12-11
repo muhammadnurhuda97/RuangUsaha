@@ -1,7 +1,7 @@
 import { Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { db } from '../db';
 import { orders, paymentConfirmations, products, productVariants, settings } from '../db/schema';
-import { eq, desc, and, like, lt, sql, SQL } from 'drizzle-orm';
+import { eq, desc, and, like, ilike, lt, sql, SQL } from 'drizzle-orm';
 import { SettingsService } from './settings.service';
 import { WhatsappGatewayService } from './whatsapp-gateway.service';
 
@@ -41,8 +41,9 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     const conditions: SQL[] = [];
     if (status) conditions.push(eq(orders.status, status as any));
-    if (search) {
-      conditions.push(like(orders.orderNumber, `%${search}%`));
+    if (search && search.trim()) {
+      const escaped = search.trim().replace(/[\\%_]/g, '\\$&');
+      conditions.push(ilike(orders.orderNumber, `%${escaped}%`));
     }
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;

@@ -1,7 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { db } from '../db';
 import { products, productImages, productVariants } from '../db/schema';
-import { eq, ne, like, desc, asc, gt, sql, and, SQL } from 'drizzle-orm';
+import { eq, ne, like, ilike, desc, asc, gt, sql, and, or, SQL } from 'drizzle-orm';
 import { normalizeProductCondition } from '../common/product-xlsx.helper';
 import { RedisService } from './redis.service';
 
@@ -19,7 +19,20 @@ export class ProductService {
     const offset = (page - 1) * limit;
 
     const conditions: SQL[] = [];
-    if (search) conditions.push(like(products.name, `%${search}%`));
+    if (search && search.trim()) {
+      const terms = search.trim().split(/\s+/).filter(Boolean);
+      for (const term of terms) {
+        const escaped = term.replace(/[\\%_]/g, '\\$&');
+        const pattern = `%${escaped}%`;
+        const termMatch = or(
+          ilike(products.name, pattern),
+          ilike(products.category, pattern),
+          ilike(products.sku, pattern),
+          ilike(products.description, pattern),
+        );
+        if (termMatch) conditions.push(termMatch);
+      }
+    }
     if (category && category.trim()) conditions.push(eq(products.category, category.trim()));
     if (activeOnly) conditions.push(eq(products.isActive, true));
     if (hideOutOfStock) conditions.push(gt(products.stock, 0));
