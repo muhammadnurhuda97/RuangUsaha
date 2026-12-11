@@ -85,9 +85,9 @@ var adminViewing = typeof isAdmin !== 'undefined' && isAdmin;
         <button type="button" class="btn btn-primary btn-sm" data-open-receipt-modal>Cetak Struk</button>
         <% } %>
         <a href="/invoice/service/<%= encodeURIComponent(s.invoiceNumber || '') %>/pdf" class="btn btn-secondary btn-sm">Download PDF</a>
-        <button type="button" onclick="window.print()" class="btn btn-ghost btn-sm">Print Halaman</button>
+        <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">Print Halaman</button>
         <% if (typeof isAdmin !== 'undefined' && isAdmin) { %>
-        <a href="/admin/services" class="btn btn-ghost btn-sm">Kembali ke Admin</a>
+        <a href="/admin/services" class="btn btn-secondary btn-sm">Kembali ke Admin</a>
         <% } %>
       </div>
     </div>
@@ -117,61 +117,66 @@ var adminViewing = typeof isAdmin !== 'undefined' && isAdmin;
     <% } %>
 
     <!-- Invoice Card -->
-    <div class="invoice-container" style="background: #fff; border-radius: var(--radius-xl, 16px); border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.04); padding: var(--space-8, 32px);">
+    <div class="invoice-container svc-inv-card">
       <!-- Header -->
-      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); padding-bottom: var(--space-6); border-bottom: 1px solid #e2e8f0; margin-bottom: var(--space-6);">
-        <div>
-          <h1 style="margin: 0 0 4px 0; font-size: 24px; font-weight: 700; color: #0f172a;"><%= st.name %></h1>
+      <div class="svc-inv-header">
+        <div class="svc-inv-brand">
+          <h1 class="svc-inv-store-name"><%= st.name %></h1>
           <% if (st.address) { %>
-          <p style="margin: 0 0 2px 0; font-size: 13px; color: #64748b;"><%= st.address %></p>
+          <p class="svc-inv-store-meta"><%= st.address %></p>
           <% } %>
           <% if (st.phone) { %>
-          <p style="margin: 0; font-size: 13px; color: #64748b;">Telp/WA: <%= st.phone %></p>
+          <p class="svc-inv-store-meta">Telp/WA: <%= st.phone %></p>
           <% } %>
         </div>
-        <div style="text-align: right;">
-          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; font-weight: 600;">INVOICE SERVICE</div>
-          <div style="font-size: 20px; font-weight: 700; color: var(--color-primary); margin: 2px 0 8px 0;">#<%= s.invoiceNumber %></div>
-          <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; <%= statusBadgeStyles[curStatus] || '' %>">
-            <%= statusLabels[curStatus] || curStatus %>
-          </span>
-          <div style="font-size: 12px; color: #64748b; margin-top: 6px;">
-            Tanggal: <%= s.createdAt ? new Date(s.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' %>
+        <div class="svc-inv-meta">
+          <div class="svc-inv-kicker">INVOICE SERVICE</div>
+          <div class="svc-inv-number">#<%= s.invoiceNumber %></div>
+          <div>
+            <span class="svc-inv-status-pill" style="<%= statusBadgeStyles[curStatus] || '' %>">
+              <%= statusLabels[curStatus] || curStatus %>
+            </span>
+          </div>
+          <div class="svc-inv-date">
+            Tanggal: <%= s.createdAt ? new Date(s.createdAt).toLocaleDateString('id-ID', { timeZone: (typeof appTimeZone !== 'undefined' && appTimeZone ? appTimeZone : 'Asia/Jakarta'), day: 'numeric', month: 'long', year: 'numeric' }) : '—' %>
           </div>
         </div>
       </div>
 
-      <!-- Customer & Notes -->
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); margin-bottom: var(--space-6);">
-        <div>
-          <div style="font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 600; margin-bottom: 6px;">Ditujukan Kepada</div>
-          <div style="font-size: 16px; font-weight: 600; color: #0f172a;"><%= s.customerName %></div>
-          <div style="font-size: 14px; color: #475569; margin-top: 2px;"><%= s.customerPhone %></div>
-          <% if (s.machineType) { %>
-          <div style="font-size: 13.5px; color: #0f172a; font-weight: 600; margin-top: 4px;">Jenis Mesin: <%= s.machineType %></div>
-          <% } %>
+      <!-- Customer & Machine / Notes Split -->
+      <div class="svc-inv-info-grid">
+        <div class="svc-inv-info-box">
+          <div class="svc-inv-section-label">Ditujukan Kepada</div>
+          <div class="svc-inv-customer-name"><%= s.customerName %></div>
+          <div class="svc-inv-customer-line"><%= s.customerPhone %></div>
           <% if (s.scheduledDate || s.scheduledTime) { %>
-          <div style="font-size: 13px; color: #1d4ed8; font-weight: 600; margin-top: 4px;">
+          <div class="svc-inv-schedule">
             Jadwal Kunjungan: <%= s.scheduledDate || '-' %><%= s.scheduledTime ? ' · ' + s.scheduledTime + ' WIB' : '' %>
           </div>
           <% } %>
           <% if (s.customerAddress) { %>
-          <div style="font-size: 14px; color: #475569; margin-top: 4px;"><%= s.customerAddress %></div>
+          <div class="svc-inv-customer-line" style="margin-top: 6px;"><%= s.customerAddress %></div>
           <% } %>
           <% if (s.customerLat && s.customerLng) { %>
-          <div style="margin-top: 4px;">
+          <div style="margin-top: 6px;">
             <a href="https://www.google.com/maps?q=<%= encodeURIComponent(s.customerLat + ',' + s.customerLng) %>" target="_blank" rel="noopener noreferrer" style="font-size: 12.5px; color: var(--color-primary); font-weight: 600; text-decoration: underline;">
               Lihat Lokasi GPS di Google Maps
             </a>
           </div>
           <% } %>
         </div>
-        <% if (s.serviceNotes) { %>
-        <div style="background: #f8fafc; padding: var(--space-4); border-radius: var(--radius-md); border: 1px solid #e2e8f0;">
-          <div style="font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 600; margin-bottom: 4px;">Keterangan / Keluhan Service</div>
-          <div style="font-size: 14px; color: #334155; white-space: pre-line;"><%= s.serviceNotes %></div>
+
+        <div class="svc-inv-detail-box">
+          <div class="svc-inv-section-label">Detail Mesin &amp; Keluhan</div>
+          <div class="svc-inv-machine-row">
+            <span class="svc-inv-detail-key">Jenis Mesin</span>
+            <span class="svc-inv-machine-val"><%= s.machineType ? s.machineType : '—' %></span>
+          </div>
+          <div class="svc-inv-notes-row">
+            <span class="svc-inv-detail-key">Keterangan / Keluhan</span>
+            <div class="svc-inv-notes-val"><%= s.serviceNotes ? s.serviceNotes : 'Tidak ada catatan keluhan tambahan.' %></div>
+          </div>
         </div>
-        <% } %>
       </div>
 
       <!-- Line Items Table -->
@@ -252,7 +257,7 @@ var adminViewing = typeof isAdmin !== 'undefined' && isAdmin;
           <button type="button" class="btn btn-primary btn-sm" data-open-receipt-modal>Cetak Struk</button>
           <% } %>
           <a href="/invoice/service/<%= encodeURIComponent(s.invoiceNumber || '') %>/pdf" class="btn btn-secondary btn-sm">Download PDF</a>
-          <button type="button" onclick="window.print()" class="btn btn-ghost btn-sm">Print Halaman</button>
+          <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm">Print Halaman</button>
           <% if (st.whatsappNumber) { %>
           <a href="https://wa.me/<%= st.whatsappNumber.replace(/\D/g, '') %>?text=<%= encodeURIComponent('Halo Admin, saya ingin menanyakan invoice service #' + s.invoiceNumber) %>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background: #16a34a; border-color: #16a34a;">
             Hubungi Toko via WA
@@ -314,5 +319,168 @@ document.querySelectorAll('[data-open-receipt-modal]').forEach(function(btn) {
 });
 </script>
 <% } %>
+<style>
+.svc-inv-card {
+  background: #ffffff;
+  border-radius: var(--radius-xl, 16px);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+  padding: 32px;
+}
+.svc-inv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 24px;
+}
+.svc-inv-brand {
+  flex: 1;
+  min-width: 0;
+}
+.svc-inv-store-name {
+  margin: 0 0 6px 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+}
+.svc-inv-store-meta {
+  margin: 0 0 3px 0;
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.45;
+}
+.svc-inv-meta {
+  flex-shrink: 0;
+  text-align: right;
+}
+.svc-inv-kicker {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  font-weight: 700;
+}
+.svc-inv-number {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-primary);
+  margin: 2px 0 8px 0;
+  white-space: nowrap;
+}
+.svc-inv-status-pill {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.svc-inv-date {
+  font-size: 12.5px;
+  color: #64748b;
+  margin-top: 8px;
+  white-space: nowrap;
+}
+.svc-inv-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.svc-inv-info-box {
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+.svc-inv-detail-box {
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.svc-inv-section-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.svc-inv-customer-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.svc-inv-customer-line {
+  font-size: 13.5px;
+  color: #475569;
+  margin-top: 3px;
+  line-height: 1.45;
+}
+.svc-inv-schedule {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.svc-inv-machine-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px dashed #cbd5e1;
+}
+.svc-inv-detail-key {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+.svc-inv-machine-val {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.svc-inv-notes-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.svc-inv-notes-val {
+  font-size: 13.5px;
+  color: #334155;
+  white-space: pre-line;
+  line-height: 1.45;
+}
+@media (max-width: 600px) {
+  .svc-inv-card {
+    padding: 20px 16px;
+  }
+  .svc-inv-header {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .svc-inv-meta {
+    text-align: left;
+  }
+  .svc-inv-info-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+@media print {
+  .no-print, .site-header, .site-footer, .mobile-menu { display: none !important; }
+  body { background: #fff !important; }
+  .invoice-container { box-shadow: none !important; border: none !important; padding: 0 !important; }
+}
+</style>
 </body>
 </html>

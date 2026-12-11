@@ -886,47 +886,56 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
   white-space: nowrap;
 }
 .sf-combo-label.is-placeholder {
-  color: var(--color-text-muted, #64748b);
+  color: var(--adm-ink-3, var(--color-text-muted, #64748b));
 }
 .sf-combo-panel {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   left: 0;
   right: 0;
-  z-index: 60;
-  background: var(--color-surface, #ffffff);
-  border: 1px solid var(--color-border, #cbd5e1);
-  border-radius: var(--radius-md, 8px);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  z-index: 80;
+  background: var(--adm-surface, var(--color-surface, #ffffff));
+  border: 1px solid var(--adm-border-strong, var(--color-border, #cbd5e1));
+  border-radius: 10px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
   overflow: hidden;
+  box-sizing: border-box;
 }
 .sf-combo-panel[hidden] {
   display: none;
 }
 .sf-combo-search-wrap {
   position: relative;
-  padding: 8px;
-  border-bottom: 1px solid var(--color-border-light, #e2e8f0);
-  background: var(--color-surface-alt, #f8fafc);
+  padding: 10px;
+  border-bottom: 1px solid var(--adm-border, var(--color-border-light, #e2e8f0));
+  background: var(--adm-surface-2, var(--color-gray-50, #f8fafc));
 }
 .sf-combo-search-icon {
   position: absolute;
-  left: 18px;
+  left: 20px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--color-text-muted, #64748b);
+  color: var(--adm-ink-3, var(--color-text-muted, #64748b));
   pointer-events: none;
 }
 .sf-combo-search {
   width: 100%;
-  padding-left: 32px !important;
-  min-height: 36px;
+  padding-left: 34px !important;
+  min-height: 38px;
   font-size: 13px;
+  background: var(--adm-surface, var(--color-surface, #ffffff)) !important;
+  color: var(--adm-ink, var(--color-text, #0f172a)) !important;
+  border-color: var(--adm-border-strong, var(--color-border, #cbd5e1)) !important;
+  box-sizing: border-box;
 }
 .sf-combo-list {
-  max-height: 250px;
+  max-height: 260px;
   overflow-y: auto;
-  padding: 4px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--adm-surface, var(--color-surface, #ffffff));
 }
 .sf-combo-option {
   width: 100%;
@@ -934,36 +943,38 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 8px 10px;
+  padding: 9px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
-  color: var(--color-text, #0f172a);
+  color: var(--adm-ink, var(--color-text, #0f172a));
   text-align: left;
   cursor: pointer;
   transition: background-color 0.12s ease;
 }
 .sf-combo-option:hover,
 .sf-combo-option.is-active {
-  background: var(--color-surface-alt, #f1f5f9);
+  background: var(--adm-surface-hover, var(--color-gray-100, #f1f5f9));
 }
 .sf-combo-option.is-selected {
-  background: rgba(37, 99, 235, 0.1);
+  background: rgba(59, 130, 246, 0.16);
 }
 .sf-combo-option-name {
   font-size: 13px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
+  color: var(--adm-ink, var(--color-text, #0f172a));
 }
 .sf-combo-option-meta {
   font-size: 12px;
-  color: var(--color-text-muted, #64748b);
+  color: var(--adm-ink-3, var(--color-text-muted, #64748b));
 }
 .sf-combo-empty {
-  padding: 14px 12px;
+  padding: 16px 12px;
   text-align: center;
   font-size: 13px;
-  color: var(--color-text-muted, #64748b);
+  color: var(--adm-ink-3, var(--color-text-muted, #64748b));
+  background: var(--adm-surface, var(--color-surface, #ffffff));
 }
 </style>
 </body>
