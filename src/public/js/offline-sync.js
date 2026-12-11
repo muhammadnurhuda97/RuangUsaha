@@ -312,14 +312,41 @@
     if (!isOrdersPage && !isServicesPage) return Promise.resolve();
 
     return getAllOutboxItems().then(function (items) {
+      var targetType = isOrdersPage ? 'in_store_order' : 'service_create';
+      var matching = items.filter(function (it) { return it && it.type === targetType; });
+
       var tbody = global.document.querySelector('.admin-table tbody');
+      if (!tbody && matching.length > 0) {
+        var emptyCard = global.document.querySelector('.admin-empty-state');
+        if (emptyCard && emptyCard.parentNode) {
+          var card = emptyCard.parentNode;
+          emptyCard.style.display = 'none';
+          var wrap = global.document.createElement('div');
+          wrap.className = 'admin-table-wrap';
+          var tbl = global.document.createElement('table');
+          tbl.className = 'admin-table';
+          var thead = global.document.createElement('thead');
+          var headRow = global.document.createElement('tr');
+          var headers = isOrdersPage
+            ? ['No. Order', 'Pelanggan', 'Total', 'Pembayaran', 'Status', 'Tanggal', '']
+            : ['No. Invoice', 'Pelanggan', 'Biaya Service', 'Sparepart', 'Total', 'Status', 'Tanggal', 'Aksi'];
+          headers.forEach(function (h) {
+            var th = global.document.createElement('th');
+            th.textContent = h;
+            headRow.appendChild(th);
+          });
+          thead.appendChild(headRow);
+          tbody = global.document.createElement('tbody');
+          tbl.appendChild(thead);
+          tbl.appendChild(tbody);
+          wrap.appendChild(tbl);
+          card.appendChild(wrap);
+        }
+      }
       if (!tbody) return;
 
       var oldRows = tbody.querySelectorAll('tr.js-offline-outbox-row');
       Array.prototype.forEach.call(oldRows, function (r) { r.remove(); });
-
-      var targetType = isOrdersPage ? 'in_store_order' : 'service_create';
-      var matching = items.filter(function (it) { return it && it.type === targetType; });
       if (matching.length === 0) return;
 
       matching.slice().reverse().forEach(function (item) {

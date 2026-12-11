@@ -1,5 +1,5 @@
-var STATIC_CACHE = 'ruangusaha-static-v3';
-var PAGE_CACHE = 'ruangusaha-pages-v3';
+var STATIC_CACHE = 'ruangusaha-static-v4';
+var PAGE_CACHE = 'ruangusaha-pages-v4';
 var CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
 var PRECACHE_ASSETS = [
   '/static/css/app.css',
@@ -235,10 +235,7 @@ self.addEventListener('fetch', function (event) {
   if (isStaticAsset(url)) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(function (cache) {
-        return cache.match(req, { ignoreSearch: true }).then(function (cached) {
-          if (cached && isResponseFresh(cached, CACHE_TTL_MS)) {
-            return cached;
-          }
+        return cache.match(req, { ignoreSearch: false }).then(function (cached) {
           var networkFetch = fetch(req).then(function (res) {
             if (res && res.ok && res.status === 200) {
               putStampedPage(cache, req, res.clone());
