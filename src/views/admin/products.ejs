@@ -34,6 +34,10 @@ function adminProductsUrl(overrides) {
         <p class="admin-page-subtitle"><%= t('admin.products_subtitle', 'Manage your product catalog.') %></p>
       </div>
       <div class="admin-topbar-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="openCatalogDisplayBtn" class="btn btn-secondary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          Atur Tampilan Katalog
+        </button>
         <a href="/admin/products/import/template" class="btn btn-secondary">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Template XLSX
@@ -48,6 +52,12 @@ function adminProductsUrl(overrides) {
         </a>
       </div>
     </div>
+
+    <% if (typeof catalogSaved !== 'undefined' && catalogSaved) { %>
+    <div class="admin-alert mb-4" style="background:var(--color-success-bg,#f0fdf4);color:var(--color-success,#15803d);border:1px solid #bbf7d0;padding:12px 16px;border-radius:var(--radius-md);">
+      <span>Pengaturan urutan kategori dan tampilan katalog berhasil disimpan.</span>
+    </div>
+    <% } %>
 
     <% if (typeof importError !== 'undefined' && importError) { %>
     <div class="admin-alert admin-alert-danger mb-4">
@@ -239,6 +249,72 @@ function adminProductsUrl(overrides) {
   </div>
 </div>
 
+<!-- Modal Atur Tampilan & Urutan Katalog -->
+<div id="catalogDisplayModal" role="dialog" aria-modal="true" aria-labelledby="catalogDisplayModalTitle" style="display:none;position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,0.55);align-items:center;justify-content:center;overflow-y:auto;padding:max(20px, env(safe-area-inset-top, 20px)) 16px max(20px, env(safe-area-inset-bottom, 20px));">
+  <div class="admin-card" style="width:100%;max-width:min(540px, 100%);max-height:calc(100dvh - 40px);overflow-y:auto;margin:auto;box-sizing:border-box;padding:24px;position:relative;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <h3 id="catalogDisplayModalTitle" style="margin:0;font-size:18px;font-weight:700;">Atur Urutan &amp; Tampilan Katalog</h3>
+      <button type="button" id="closeCatalogDisplayBtn" class="btn btn-ghost btn-sm" aria-label="Tutup">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--adm-ink-3,var(--color-text-muted));margin-bottom:16px;line-height:1.5;">
+      Atur urutan kategori (misal <strong>Mesin Jahit</strong> di atas sebelum <strong>Sparepart</strong>) serta urutan default produk yang tampil di Halaman Home &amp; Katalog Produk.
+    </p>
+    <form action="/admin/products/catalog-display" method="post" id="catalogDisplayForm">
+      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+      <input type="hidden" name="categoryOrderJson" id="categoryOrderJsonInput" value="[]">
+
+      <div class="form-group mb-4">
+        <label for="catalogDefaultSort" class="form-label">Urutan Produk Default (Home &amp; Katalog)</label>
+        <select id="catalogDefaultSort" name="defaultSort" class="select">
+          <option value="bestseller" <%= (typeof defaultSort !== 'undefined' && defaultSort === 'bestseller') ? 'selected' : '' %>>Terlaris / Unggulan Lebih Dulu</option>
+          <option value="newest" <%= (typeof defaultSort !== 'undefined' && defaultSort === 'newest') ? 'selected' : '' %>>Produk Terbaru Lebih Dulu</option>
+          <option value="price_asc" <%= (typeof defaultSort !== 'undefined' && defaultSort === 'price_asc') ? 'selected' : '' %>>Harga Terendah Lebih Dulu</option>
+          <option value="price_desc" <%= (typeof defaultSort !== 'undefined' && defaultSort === 'price_desc') ? 'selected' : '' %>>Harga Tertinggi Lebih Dulu</option>
+          <option value="name_asc" <%= (typeof defaultSort !== 'undefined' && defaultSort === 'name_asc') ? 'selected' : '' %>>Nama Produk A–Z</option>
+          <option value="name_desc" <%= (typeof defaultSort !== 'undefined' && defaultSort === 'name_desc') ? 'selected' : '' %>>Nama Produk Z–A</option>
+        </select>
+      </div>
+
+      <div class="form-group mb-4">
+        <label for="catalogHomeCategory" class="form-label">Kategori Produk yang Ditampilkan di Halaman Home</label>
+        <select id="catalogHomeCategory" name="homeCategory" class="select">
+          <option value="">Semua Kategori (Ikuti Urutan Default)</option>
+          <% categoryList.forEach(function(cat) { %>
+          <option value="<%= cat %>" <%= (typeof homeCategory !== 'undefined' && homeCategory === cat) ? 'selected' : '' %>><%= cat %></option>
+          <% }); %>
+        </select>
+      </div>
+
+      <div class="form-group mb-4">
+        <label class="form-label">Urutan Prioritas Kategori (Atas = Tampil Pertama)</label>
+        <% if (categoryList.length > 0) { %>
+        <div id="catalogCategoryOrderList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;padding:4px 2px;">
+          <% categoryList.forEach(function(cat, idx) { %>
+          <div class="js-cat-order-row" data-category="<%= cat %>" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:8px;border:1px solid var(--adm-border-strong,var(--color-border,#e2e8f0));background:var(--adm-surface-2,var(--color-gray-50,#f8fafc));">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span class="js-cat-rank" style="font-size:12px;font-weight:700;color:var(--adm-ink-3,#64748b);min-width:22px;">#<%= idx + 1 %></span>
+              <span style="font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><%= cat %></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+              <button type="button" class="btn btn-secondary btn-sm js-cat-move-up" title="Naikkan posisi" aria-label="Naikkan <%= cat %>" style="padding:4px 8px;min-height:30px;">↑</button>
+              <button type="button" class="btn btn-secondary btn-sm js-cat-move-down" title="Turunkan posisi" aria-label="Turunkan <%= cat %>" style="padding:4px 8px;min-height:30px;">↓</button>
+            </div>
+          </div>
+          <% }); %>
+        </div>
+        <% } else { %>
+        <p style="font-size:13px;color:var(--adm-ink-3,#64748b);margin:0;">Belum ada kategori produk.</p>
+        <% } %>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+        <button type="button" id="cancelCatalogDisplayBtn" class="btn btn-ghost">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Import XLSX Modal -->
 <div id="importXlsxModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle" style="display:none;position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,0.55);align-items:center;justify-content:center;overflow-y:auto;padding:max(20px, env(safe-area-inset-top, 20px)) 16px max(20px, env(safe-area-inset-bottom, 20px));">
   <div class="admin-card" style="width:100%;max-width:min(520px, 100%);max-height:calc(100dvh - 40px);overflow-y:auto;margin:auto;box-sizing:border-box;padding:24px;position:relative;">
@@ -353,6 +429,77 @@ function adminProductsUrl(overrides) {
       submitBtn.disabled = true;
       submitBtn.textContent = 'Mengimpor...';
     });
+  }
+})();
+</script>
+<script>
+(function() {
+  var modal = document.getElementById('catalogDisplayModal');
+  var openBtn = document.getElementById('openCatalogDisplayBtn');
+  var closeBtn = document.getElementById('closeCatalogDisplayBtn');
+  var cancelBtn = document.getElementById('cancelCatalogDisplayBtn');
+  var listEl = document.getElementById('catalogCategoryOrderList');
+  var hiddenOrderInput = document.getElementById('categoryOrderJsonInput');
+  var form = document.getElementById('catalogDisplayForm');
+  if (!modal || !openBtn) return;
+
+  function syncCategoryOrder() {
+    if (!listEl || !hiddenOrderInput) return;
+    var rows = listEl.querySelectorAll('.js-cat-order-row');
+    var order = [];
+    Array.prototype.forEach.call(rows, function(row, idx) {
+      var rankEl = row.querySelector('.js-cat-rank');
+      if (rankEl) rankEl.textContent = '#' + (idx + 1);
+      var upBtn = row.querySelector('.js-cat-move-up');
+      var downBtn = row.querySelector('.js-cat-move-down');
+      if (upBtn) upBtn.disabled = idx === 0;
+      if (downBtn) downBtn.disabled = idx === rows.length - 1;
+      var name = row.getAttribute('data-category');
+      if (name) order.push(name);
+    });
+    hiddenOrderInput.value = JSON.stringify(order);
+  }
+
+  if (listEl) {
+    listEl.addEventListener('click', function(e) {
+      var upBtn = e.target.closest ? e.target.closest('.js-cat-move-up') : null;
+      var downBtn = e.target.closest ? e.target.closest('.js-cat-move-down') : null;
+      if (upBtn) {
+        var row = upBtn.closest('.js-cat-order-row');
+        if (row && row.previousElementSibling) {
+          listEl.insertBefore(row, row.previousElementSibling);
+          syncCategoryOrder();
+        }
+      } else if (downBtn) {
+        var rowD = downBtn.closest('.js-cat-order-row');
+        if (rowD && rowD.nextElementSibling) {
+          listEl.insertBefore(rowD.nextElementSibling, rowD);
+          syncCategoryOrder();
+        }
+      }
+    });
+    syncCategoryOrder();
+  }
+
+  function openModal() {
+    syncCategoryOrder();
+    modal.style.display = 'flex';
+  }
+  function closeModal() {
+    modal.style.display = 'none';
+  }
+
+  openBtn.addEventListener('click', openModal);
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function(e) {
+    if (e.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+  });
+  if (form) {
+    form.addEventListener('submit', syncCategoryOrder);
   }
 })();
 </script>

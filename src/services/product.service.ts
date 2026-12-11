@@ -5,6 +5,26 @@ import { eq, ne, like, ilike, desc, asc, gt, sql, and, or, SQL } from 'drizzle-o
 import { normalizeProductCondition } from '../common/product-xlsx.helper';
 import { RedisService } from './redis.service';
 
+export function parseCatalogCategoryOrder(raw?: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of parsed) {
+      const clean = String(item || '').trim();
+      const key = clean.toLowerCase();
+      if (!clean || seen.has(key)) continue;
+      seen.add(key);
+      out.push(clean);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 @Injectable()
 export class ProductService {
   constructor(@Optional() private readonly redisService?: RedisService) {}
@@ -42,11 +62,14 @@ export class ProductService {
     // Determine sort order
     let orderByClauses;
     switch (sort) {
-      case 'price_asc': orderByClauses = [asc(products.price)]; break;
-      case 'price_desc': orderByClauses = [desc(products.price)]; break;
+      case 'newest': orderByClauses = [desc(products.createdAt)]; break;
+      case 'price_asc': orderByClauses = [asc(products.price), desc(products.createdAt)]; break;
+      case 'price_desc': orderByClauses = [desc(products.price), desc(products.createdAt)]; break;
       case 'name_asc': orderByClauses = [asc(products.name)]; break;
       case 'name_desc': orderByClauses = [desc(products.name)]; break;
-      default: orderByClauses = [desc(products.isBestseller), desc(products.createdAt)];
+      case 'bestseller':
+      default:
+        orderByClauses = [desc(products.isBestseller), desc(products.createdAt)];
     }
 
     const rows = await db.select()
@@ -69,7 +92,11 @@ export class ProductService {
   }
 
   /** Get distinct product categories with item counts and a preview image */
-  async getCategories(activeOnly = true, hideOutOfStock = false): Promise<Array<{ name: string; count: number; image: string | null }>> {
+  async getCategories(
+    activeOnly = true,
+    hideOutOfStock = false,
+    customOrder?: string[],
+  ): Promise<Array<{ name: string; count: number; image: string | null }>> {
     const conditions: SQL[] = [sql`TRIM(${products.category}) <> ''`];
     if (activeOnly) conditions.push(eq(products.isActive, true));
     if (hideOutOfStock) conditions.push(gt(products.stock, 0));
@@ -100,6 +127,21 @@ export class ProductService {
         image = primary?.url || null;
       }
       results.push({ name: row.category, count: Number(row.count), image });
+    }
+    if (Array.isArray(customOrder) && customOrder.length > 0) {
+      const rankMap = new Map<string, number>();
+      customOrder.forEach((catName, idx) => {
+        const key = String(catName || '').trim().toLowerCase();
+        if (key && !rankMap.has(key)) rankMap.set(key, idx);
+      });
+      results.sort((a, b) => {
+        const ra = rankMap.get(a.name.trim().toLowerCase());
+        const rb = rankMap.get(b.name.trim().toLowerCase());
+        if (ra !== undefined && rb !== undefined) return ra - rb;
+        if (ra !== undefined) return -1;
+        if (rb !== undefined) return 1;
+        return a.name.localeCompare(b.name, 'id');
+      });
     }
     return results;
   }

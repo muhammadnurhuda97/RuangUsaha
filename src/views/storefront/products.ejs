@@ -55,7 +55,9 @@ function buildQuery(overrides) {
           <input type="search" name="q" class="sf-cat-toolbar-input" placeholder="<%= t('storefront.search_placeholder', 'Cari nama produk...') %>" value="<%= currentSearch %>" aria-label="<%= t('storefront.search', 'Cari produk') %>">
           <span class="sf-cat-toolbar-sep" aria-hidden="true"></span>
           <select name="sort" class="sf-cat-toolbar-select" aria-label="Urutkan produk" onchange="this.form.submit()">
-            <option value="" <%= currentSort === '' ? 'selected' : '' %>>Urutan: Terbaru</option>
+            <option value="" <%= currentSort === '' ? 'selected' : '' %>>Urutan: Rekomendasi Toko</option>
+            <option value="newest" <%= currentSort === 'newest' ? 'selected' : '' %>>Produk Terbaru</option>
+            <option value="bestseller" <%= currentSort === 'bestseller' ? 'selected' : '' %>>Terlaris / Unggulan</option>
             <option value="price_asc" <%= currentSort === 'price_asc' ? 'selected' : '' %>>Harga Terendah</option>
             <option value="price_desc" <%= currentSort === 'price_desc' ? 'selected' : '' %>>Harga Tertinggi</option>
             <option value="name_asc" <%= currentSort === 'name_asc' ? 'selected' : '' %>>Nama A-Z</option>

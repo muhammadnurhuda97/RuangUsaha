@@ -1,7 +1,7 @@
 import { Controller, Get, Optional, Param, Post, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthService } from '../services/auth.service';
-import { ProductService } from '../services/product.service';
+import { ProductService, parseCatalogCategoryOrder } from '../services/product.service';
 import { SessionService } from '../services/session.service';
 import { SettingsService } from '../services/settings.service';
 import { FlashSaleService } from '../services/flash-sale.service';
@@ -178,15 +178,29 @@ export class StorefrontController {
       storeName,
     );
 
+    const catalogOrderRaw = await this.settingsService.get('catalog_category_order');
+    const catalogDefaultSort = (await this.settingsService.get('catalog_default_sort')) || 'bestseller';
+    const homeCategory = String((await this.settingsService.get('catalog_home_category')) || '').trim();
+    const categoryOrder = parseCatalogCategoryOrder(catalogOrderRaw);
+
     const hideOutOfStock = await this.isAutoHideOutOfStock();
     const categories = typeof this.productService.getCategories === 'function'
-      ? await this.productService.getCategories(true, hideOutOfStock)
+      ? await this.productService.getCategories(true, hideOutOfStock, categoryOrder)
       : [];
 
     const latestResult = typeof this.productService.list === 'function'
-      ? await this.productService.list({ activeOnly: true, hideOutOfStock, limit: 4 })
+      ? await this.productService.list({
+          activeOnly: true,
+          hideOutOfStock,
+          category: homeCategory || undefined,
+          sort: catalogDefaultSort,
+          limit: 8,
+        })
       : null;
     const latestRows = latestResult?.products || [];
+    const activeFlashRules = this.flashSaleService && typeof this.flashSaleService.getActiveRulesByProduct === 'function'
+      ? await this.flashSaleService.getActiveRulesByProduct()
+      : new Map();
     const featuredProducts = latestRows.length > 0
       ? await Promise.all(
           latestRows.map(async (p) => {
@@ -194,7 +208,10 @@ export class StorefrontController {
               ? await this.productService.getImages(p.id)
               : [];
             const primary = (images || []).find((i) => i.isPrimary) || (images || [])[0];
-            return { ...p, image: primary?.url || null };
+            const flashSale = this.flashSaleService
+              ? this.flashSaleService.resolveBestFlashSale(p.id, p.price, activeFlashRules)
+              : null;
+            return { ...p, image: primary?.url || null, flashSale };
           }),
         )
       : [];
@@ -220,6 +237,7 @@ export class StorefrontController {
       storeEmail: storeEmail || '',
       categories,
       featuredProducts,
+      homeCategory,
       cartCount: cart.reduce((sum, i) => sum + i.qty, 0),
       isLoggedIn: !!auth,
       isAdmin: auth?.role === 'seller',
@@ -578,13 +596,17 @@ export class StorefrontController {
     const limit = Math.max(1, parseInt(query.limit || '12', 10) || 12);
     const sort = query.sort || '';
 
+    const catalogOrderRaw = await this.settingsService.get('catalog_category_order');
+    const defaultSort = String((await this.settingsService.get('catalog_default_sort')) || 'bestseller').trim() || 'bestseller';
+    const categoryOrder = parseCatalogCategoryOrder(catalogOrderRaw);
+
     const hideOutOfStock = await this.isAutoHideOutOfStock();
     const categories = typeof this.productService.getCategories === 'function'
-      ? await this.productService.getCategories(true, hideOutOfStock)
+      ? await this.productService.getCategories(true, hideOutOfStock, categoryOrder)
       : [];
 
     const isGroupedView = !category && !search && !sort && page === 1 && categories.length > 0;
-    const effectiveLimit = isGroupedView ? Math.max(limit, 60) : limit;
+    const effectiveLimit = isGroupedView ? Math.max(limit, 120) : limit;
 
     const result = await this.productService.list({
       search: search || undefined,
@@ -593,7 +615,7 @@ export class StorefrontController {
       limit: effectiveLimit,
       activeOnly: true,
       hideOutOfStock,
-      sort,
+      sort: sort || defaultSort,
     });
 
     const activeFlashRules = this.flashSaleService && typeof this.flashSaleService.getActiveRulesByProduct === 'function'
@@ -651,6 +673,7 @@ export class StorefrontController {
       activeCategory: category,
       search,
       sort,
+      defaultSort,
       page: result.page,
       pages: result.pages,
       total: typeof result.total === 'number' ? result.total : productsWithImages.length,

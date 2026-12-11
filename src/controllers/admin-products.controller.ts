@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Param, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthService } from '../services/auth.service';
-import { ProductService } from '../services/product.service';
+import { ProductService, parseCatalogCategoryOrder } from '../services/product.service';
 import { UploadService } from '../services/upload.service';
 import { SettingsService } from '../services/settings.service';
 import { requireAdmin } from '../common/auth.helper';
@@ -111,7 +111,24 @@ export class AdminProductsController {
       if (!map.has(key)) map.set(key, clean);
     }
 
-    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'id'));
+    const rawOrder = typeof this.settingsService.get === 'function'
+      ? await this.settingsService.get('catalog_category_order')
+      : null;
+    const customOrder = parseCatalogCategoryOrder(rawOrder);
+    const rankMap = new Map<string, number>();
+    customOrder.forEach((c, idx) => {
+      const key = c.toLowerCase();
+      if (!rankMap.has(key)) rankMap.set(key, idx);
+    });
+
+    return Array.from(map.values()).sort((a, b) => {
+      const ra = rankMap.get(a.toLowerCase());
+      const rb = rankMap.get(b.toLowerCase());
+      if (ra !== undefined && rb !== undefined) return ra - rb;
+      if (ra !== undefined) return -1;
+      if (rb !== undefined) return 1;
+      return a.localeCompare(b, 'id');
+    });
   }
 
   private async saveCategoryName(name: string): Promise<string[]> {
@@ -183,7 +200,13 @@ export class AdminProductsController {
     const imported = (req.query as any).imported;
     const skipped = (req.query as any).skipped;
     const importError = (req.query as any).importError || '';
+    const catalogSaved = (req.query as any).catalogSaved === '1';
     const user = await this.authService.getUserById(auth.sub);
+    const catalogSettings = typeof this.settingsService.getMany === 'function'
+      ? await this.settingsService.getMany(['catalog_default_sort', 'catalog_home_category'])
+      : {};
+    const defaultSort = String(catalogSettings.catalog_default_sort || 'bestseller').trim() || 'bestseller';
+    const homeCategory = String(catalogSettings.catalog_home_category || '').trim();
     const result = await this.productService.list({
       search: q || undefined,
       category: category || undefined,
@@ -214,6 +237,9 @@ export class AdminProductsController {
       imported: imported !== undefined ? parseInt(imported, 10) : null,
       skipped: skipped !== undefined ? parseInt(skipped, 10) : 0,
       importError,
+      defaultSort,
+      homeCategory,
+      catalogSaved,
     });
   }
 
@@ -310,6 +336,25 @@ export class AdminProductsController {
       error: null,
       aiConfig: await this.getAiConfig(),
     });
+  }
+
+  @Post('/catalog-display')
+  async saveCatalogDisplay(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const body = (req.body as Record<string, any>) || {};
+    const parsedOrder = parseCatalogCategoryOrder(String(body.categoryOrderJson || '[]'));
+    const allowedSorts = ['bestseller', 'newest', 'price_asc', 'price_desc', 'name_asc', 'name_desc'];
+    const rawSort = String(body.defaultSort || 'bestseller').trim();
+    const defaultSort = allowedSorts.includes(rawSort) ? rawSort : 'bestseller';
+    const homeCategory = String(body.homeCategory || '').trim();
+
+    await this.settingsService.set('catalog_category_order', JSON.stringify(parsedOrder));
+    await this.settingsService.set('catalog_default_sort', defaultSort);
+    await this.settingsService.set('catalog_home_category', homeCategory);
+
+    return res.redirect('/admin/products?catalogSaved=1', 302);
   }
 
   @Post('/categories')
