@@ -95,7 +95,7 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
       <div class="grid" style="gap: var(--space-6); align-items: start;">
         <!-- Left Column: Customer, Service Price, Additional Products -->
         <div class="col-8">
-          <div class="admin-card mb-6">
+          <div class="admin-card mb-6" style="overflow: visible;">
             <h3 class="admin-card-title"><%= t('admin.customer_info', 'Data Pelanggan & Keluhan') %></h3>
 
             <div class="admin-form-row">
@@ -170,7 +170,7 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
             </div>
           </div>
 
-          <div class="admin-card mb-6">
+          <div class="admin-card mb-6" style="overflow: visible;">
             <h3 class="admin-card-title"><%= t('admin.service_fee_and_parts', 'Biaya Service & Additional Product (Sparepart)') %></h3>
 
             <div class="admin-form-row mb-4">
@@ -721,6 +721,37 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
     renderComboList('');
   }
 
+  function positionComboPanel() {
+    if (!productComboPanel || !productComboTrigger || productComboPanel.hidden) return;
+    var rect = productComboTrigger.getBoundingClientRect();
+    var vw = window.innerWidth || document.documentElement.clientWidth;
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var margin = 12;
+    var panelWidth = Math.min(Math.max(rect.width, 260), vw - margin * 2);
+    var left = Math.min(Math.max(rect.left, margin), vw - panelWidth - margin);
+
+    var spaceBelow = vh - rect.bottom - margin;
+    var spaceAbove = rect.top - margin;
+    var openUpward = spaceBelow < 240 && spaceAbove > spaceBelow;
+    var availHeight = Math.max(180, (openUpward ? spaceAbove : spaceBelow) - 8);
+    var listMaxHeight = Math.max(120, Math.min(280, availHeight - 66));
+
+    productComboPanel.style.left = left + 'px';
+    productComboPanel.style.width = panelWidth + 'px';
+    productComboPanel.style.right = 'auto';
+
+    if (openUpward) {
+      productComboPanel.style.top = 'auto';
+      productComboPanel.style.bottom = (vh - rect.top + 6) + 'px';
+    } else {
+      productComboPanel.style.bottom = 'auto';
+      productComboPanel.style.top = (rect.bottom + 6) + 'px';
+    }
+    if (productComboList) {
+      productComboList.style.maxHeight = listMaxHeight + 'px';
+    }
+  }
+
   function closeProductCombo() {
     if (!productComboPanel || !productComboTrigger) return;
     productComboPanel.hidden = true;
@@ -733,6 +764,7 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
     renderComboList(productComboSearch ? productComboSearch.value : '');
     productComboPanel.hidden = false;
     productComboTrigger.setAttribute('aria-expanded', 'true');
+    positionComboPanel();
     if (productComboSearch) {
       setTimeout(function() {
         productComboSearch.focus();
@@ -857,6 +889,16 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
         closeProductCombo();
       }
     });
+
+    window.addEventListener('resize', function() {
+      if (!productComboPanel.hidden) positionComboPanel();
+    });
+
+    window.addEventListener('scroll', function(e) {
+      if (productComboPanel.hidden) return;
+      if (productComboPanel.contains(e.target)) return;
+      positionComboPanel();
+    }, true);
   }
 
   renderComboList('');
@@ -889,15 +931,14 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
   color: var(--adm-ink-3, var(--color-text-muted, #64748b));
 }
 .sf-combo-panel {
-  position: absolute;
-  top: calc(100% + 6px);
+  position: fixed;
+  top: 0;
   left: 0;
-  right: 0;
-  z-index: 80;
+  z-index: 1200;
   background: var(--adm-surface, var(--color-surface, #ffffff));
   border: 1px solid var(--adm-border-strong, var(--color-border, #cbd5e1));
   border-radius: 10px;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.34);
   overflow: hidden;
   box-sizing: border-box;
 }
