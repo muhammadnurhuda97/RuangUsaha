@@ -1,5 +1,6 @@
-var STATIC_CACHE = 'ruangusaha-static-v2';
-var PAGE_CACHE = 'ruangusaha-pages-v2';
+var STATIC_CACHE = 'ruangusaha-static-v3';
+var PAGE_CACHE = 'ruangusaha-pages-v3';
+var CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
 var PRECACHE_ASSETS = [
   '/static/css/app.css',
   '/static/css/pages.css',
@@ -32,13 +33,41 @@ function shouldBypassUrl(url) {
   if (path.indexOf('/api/') === 0) return true;
   if (path.indexOf('/auth/') === 0) return true;
   if (path.indexOf('/xendit/') === 0) return true;
-  if (path.indexOf('/invoice/') === 0 && path.slice(-4) === '/pdf') return true;
+  if (path.indexOf('/cart') === 0 || path.indexOf('/checkout') === 0 || path.indexOf('/payment') === 0) return true;
+  if (path.indexOf('/invoice/') === 0) return true;
+  return false;
+}
+
+function isCacheFirstPage(url) {
+  var path = url.pathname || '/';
+  if (path === '/' || path === '/about' || path === '/service' || path === '/services') return true;
+  if (path === '/products' || path.indexOf('/product/') === 0) return true;
+  if (path === '/admin/services/new' || path === '/admin/orders/new') return true;
   return false;
 }
 
 function isStaticAsset(url) {
   var path = url.pathname || '';
   return path.indexOf('/static/') === 0 || path.indexOf('/uploads/') === 0;
+}
+
+function stampResponse(res) {
+  return res.clone().arrayBuffer().then(function (buf) {
+    var headers = new Headers(res.headers);
+    headers.set('x-sw-cached-at', String(Date.now()));
+    return new Response(buf, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: headers,
+    });
+  });
+}
+
+function isResponseFresh(res, ttlMs) {
+  if (!res) return false;
+  var ts = Number(res.headers.get('x-sw-cached-at') || '0');
+  if (!ts || isNaN(ts)) return false;
+  return (Date.now() - ts) < ttlMs;
 }
 
 function fetchWithTimeout(request, ms) {
@@ -94,6 +123,12 @@ function findCachedPage(cache, req, url) {
   });
 }
 
+function putStampedPage(cache, key, res) {
+  return stampResponse(res).then(function (stamped) {
+    return cache.put(key, stamped);
+  });
+}
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
     Promise.all([
@@ -110,7 +145,7 @@ self.addEventListener('install', function (event) {
             return fetch(pageUrl, { credentials: 'same-origin' })
               .then(function (res) {
                 if (res && res.ok && res.status === 200) {
-                  return cache.put(pageUrl, res.clone());
+                  return putStampedPage(cache, pageUrl, res);
                 }
               })
               .catch(function () { return null; });
@@ -151,7 +186,7 @@ self.addEventListener('message', function (event) {
             return fetch(pageUrl, { credentials: 'same-origin' })
               .then(function (res) {
                 if (res && res.ok && res.status === 200 && !res.redirected) {
-                  return cache.put(pageUrl, res.clone());
+                  return putStampedPage(cache, pageUrl, res);
                 }
               })
               .catch(function () { return null; });
@@ -201,9 +236,12 @@ self.addEventListener('fetch', function (event) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(function (cache) {
         return cache.match(req, { ignoreSearch: true }).then(function (cached) {
+          if (cached && isResponseFresh(cached, CACHE_TTL_MS)) {
+            return cached;
+          }
           var networkFetch = fetch(req).then(function (res) {
             if (res && res.ok && res.status === 200) {
-              cache.put(req, res.clone());
+              putStampedPage(cache, req, res.clone());
             }
             return res;
           }).catch(function () {
@@ -218,13 +256,38 @@ self.addEventListener('fetch', function (event) {
 
   var accept = req.headers.get('accept') || '';
   if (req.mode === 'navigate' || accept.indexOf('text/html') !== -1) {
+    var cacheKey = (url.pathname || '/') + (url.search || '');
     event.respondWith(
       caches.open(PAGE_CACHE).then(function (cache) {
+        if (isCacheFirstPage(url)) {
+          return cache.match(cacheKey, { ignoreVary: true }).then(function (exactCached) {
+            if (exactCached && isResponseFresh(exactCached, CACHE_TTL_MS)) {
+              return exactCached;
+            }
+            return fetchWithTimeout(req, 2800)
+              .then(function (res) {
+                if (res && res.ok && res.status === 200) {
+                  putStampedPage(cache, cacheKey, res.clone());
+                  return res;
+                }
+                if (res && res.status >= 500) {
+                  return findCachedPage(cache, req, url).then(function (fb) { return fb || res; });
+                }
+                return res;
+              })
+              .catch(function () {
+                return findCachedPage(cache, req, url).then(function (fb) {
+                  if (fb) return fb;
+                  return offlineFallbackResponse();
+                });
+              });
+          });
+        }
+
         return fetchWithTimeout(req, 2800)
           .then(function (res) {
             if (res && res.ok && res.status === 200) {
-              var cacheKey = (url.pathname || '/') + (url.search || '');
-              cache.put(cacheKey, res.clone());
+              putStampedPage(cache, cacheKey, res.clone());
               return res;
             }
             if (res && res.status >= 500) {
@@ -237,16 +300,20 @@ self.addEventListener('fetch', function (event) {
           .catch(function () {
             return findCachedPage(cache, req, url).then(function (cached) {
               if (cached) return cached;
-              return new Response(
-                '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title><style>body{font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px}.card{max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;text-align:center;box-shadow:0 8px 24px rgba(15,23,42,.06)}h1{font-size:18px;margin:0 0 8px}p{font-size:14px;color:#475569;margin:0 0 16px;line-height:1.5}button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer}</style></head><body><div class="card"><h1>Sedang Offline / Server Tidak Terjangkau</h1><p>Halaman ini belum tersimpan di cache lokal. Periksa koneksi Anda atau coba muat ulang beberapa saat lagi.</p><button onclick="location.reload()">Muat Ulang</button></div></body></html>',
-                { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-              );
+              return offlineFallbackResponse();
             });
           });
       }),
     );
   }
 });
+
+function offlineFallbackResponse() {
+  return new Response(
+    '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title><style>body{font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px}.card{max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;text-align:center;box-shadow:0 8px 24px rgba(15,23,42,.06)}h1{font-size:18px;margin:0 0 8px}p{font-size:14px;color:#475569;margin:0 0 16px;line-height:1.5}button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer}</style></head><body><div class="card"><h1>Sedang Offline / Server Tidak Terjangkau</h1><p>Halaman ini belum tersimpan di cache lokal. Periksa koneksi Anda atau coba muat ulang beberapa saat lagi.</p><button onclick="location.reload()">Muat Ulang</button></div></body></html>',
+    { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+  );
+}
 
 self.addEventListener('push', function (event) {
   var payload = {};
