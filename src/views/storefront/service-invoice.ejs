@@ -285,6 +285,7 @@ var adminViewing = typeof isAdmin !== 'undefined' && isAdmin;
     statusLabel: statusLabels[curStatus] || curStatus,
     customerName: s.customerName || '',
     customerPhone: s.customerPhone || '',
+    machineType: s.machineType || '',
     notes: s.serviceNotes || '',
     items: svcReceiptItems,
     subtotal: Number(s.subtotal || 0),

@@ -195,15 +195,20 @@
           sections.meta.push(l);
         });
       }
-    } else if (data.notes) {
+    } else {
       if (isDpOrder) {
         sections.meta.push(padLeftRight('Skema:', data.dpSettled ? 'DP (LUNAS)' : 'DP (Uang Muka)', cols));
       }
-      wrapText('Keluhan: ' + data.notes, cols).forEach(function (l) {
-        sections.meta.push(l);
-      });
-    } else if (isDpOrder) {
-      sections.meta.push(padLeftRight('Skema:', 'DP (Uang Muka)', cols));
+      if (data.machineType) {
+        wrapText('Mesin: ' + data.machineType, cols).forEach(function (l) {
+          sections.meta.push(l);
+        });
+      }
+      if (data.notes) {
+        wrapText('Keluhan: ' + data.notes, cols).forEach(function (l) {
+          sections.meta.push(l);
+        });
+      }
     }
 
     var items = Array.isArray(data.items) ? data.items : [];
