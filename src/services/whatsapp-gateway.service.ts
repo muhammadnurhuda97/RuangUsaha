@@ -1519,6 +1519,7 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
         customer_name: customerName,
         store_name: storeName,
         invoice_number: service?.invoiceNumber || '',
+        machine_type: String(service?.machineType || '-').trim() || '-',
         service_notes: service?.serviceNotes || '-',
         dp_summary: dpLines.join('\n'),
       });
@@ -1530,6 +1531,9 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
       '',
       `Layanan service Anda *#${service?.invoiceNumber || ''}* di *${storeName}* telah *dicatat* dan masuk antrean.`,
     ];
+    if (service?.machineType) {
+      lines.push(`Jenis Mesin: ${service.machineType}`);
+    }
     if (service?.serviceNotes) {
       lines.push(`Keluhan / Catatan: ${service.serviceNotes}`);
     }
@@ -1578,6 +1582,7 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
         customer_name: customerName,
         store_name: storeName,
         invoice_number: inv,
+        machine_type: String(service?.machineType || '-').trim() || '-',
         service_summary: this.buildServiceFeeSummaryLines({ ...service, transportFee: 0 }).join('\n'),
         service_price: this.formatRp(svcPrice),
         sparepart_total: this.formatRp(svcSparepartTotal),
@@ -1592,9 +1597,11 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
     const lines: string[] = [`Halo *${customerName}*,`, ''];
     if (status === 'in_progress') {
       lines.push(`Layanan service langsung Anda *#${inv}* di *${storeName}* saat ini *sedang dikerjakan* oleh teknisi kami di outlet. Silakan menunggu sebentar.`);
+      if (service?.machineType) lines.push(`Jenis Mesin: ${service.machineType}`);
       if (dpLines.length > 0) lines.push(...dpLines);
     } else {
       lines.push(`Layanan service langsung Anda *#${inv}* di *${storeName}* telah *selesai* dikerjakan!`);
+      if (service?.machineType) lines.push(`Jenis Mesin: ${service.machineType}`);
       if (dpLines.length > 0) {
         lines.push(...dpLines);
       } else {
@@ -1674,9 +1681,11 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
       } else {
         lines.push(`Layanan service Anda *#${inv}* di *${storeName}* saat ini sedang *dalam perjalanan / dikerjakan* oleh teknisi kami.`);
       }
+      if (service?.machineType) lines.push(`Jenis Mesin: ${service.machineType}`);
       if (dpLines.length > 0) lines.push(...dpLines);
     } else if (status === 'completed') {
       lines.push(`Layanan service Anda *#${inv}* di *${storeName}* telah *selesai*!`);
+      if (service?.machineType) lines.push(`Jenis Mesin: ${service.machineType}`);
       if (dpLines.length > 0) {
         lines.push(...dpLines);
       } else {
@@ -1691,6 +1700,7 @@ export class WhatsappGatewayService implements OnModuleInit, OnModuleDestroy {
       lines.push('Terima kasih telah menggunakan layanan kami!');
     } else if (status === 'cancelled') {
       lines.push(`Layanan service *#${inv}* di *${storeName}* telah *dibatalkan*. Jika ada pertanyaan, silakan hubungi admin kami.`);
+      if (service?.machineType) lines.push(`Jenis Mesin: ${service.machineType}`);
     }
 
     const res = await this.sendMessage(customerPhone, lines.join('\n'));

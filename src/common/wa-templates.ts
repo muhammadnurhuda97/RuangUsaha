@@ -331,12 +331,14 @@ Tim teknisi kami akan menghubungi Anda sebelum berangkat ke lokasi. Terima kasih
       { tag: '{customer_name}', desc: 'Nama pelanggan' },
       { tag: '{store_name}', desc: 'Nama toko' },
       { tag: '{invoice_number}', desc: 'Nomor service / invoice' },
+      { tag: '{machine_type}', desc: 'Jenis mesin jahit' },
       { tag: '{service_notes}', desc: 'Keluhan / catatan kerusakan' },
       { tag: '{dp_summary}', desc: 'Rincian DP (jika ada)' },
     ],
     defaultTemplate: `Halo *{customer_name}*,
 
 Layanan service Anda *#{invoice_number}* di *{store_name}* telah *dicatat* dan masuk antrean.
+Jenis Mesin: {machine_type}
 Keluhan / Catatan: {service_notes}
 {dp_summary}
 
@@ -351,11 +353,13 @@ Kami akan mengirimkan informasi dan link invoice setelah pengerjaan selesai.`,
       { tag: '{customer_name}', desc: 'Nama pelanggan' },
       { tag: '{store_name}', desc: 'Nama toko' },
       { tag: '{invoice_number}', desc: 'Nomor service / invoice' },
+      { tag: '{machine_type}', desc: 'Jenis mesin jahit' },
       { tag: '{dp_summary}', desc: 'Rincian DP (jika ada)' },
     ],
     defaultTemplate: `Halo *{customer_name}*,
 
 Layanan service langsung Anda *#{invoice_number}* di *{store_name}* saat ini *sedang dikerjakan* oleh teknisi kami di outlet. Silakan menunggu sebentar.
+Jenis Mesin: {machine_type}
 {dp_summary}`,
   },
   {
@@ -367,6 +371,7 @@ Layanan service langsung Anda *#{invoice_number}* di *{store_name}* saat ini *se
       { tag: '{customer_name}', desc: 'Nama pelanggan' },
       { tag: '{store_name}', desc: 'Nama toko' },
       { tag: '{invoice_number}', desc: 'Nomor service / invoice' },
+      { tag: '{machine_type}', desc: 'Jenis mesin jahit' },
       { tag: '{service_summary}', desc: 'Ringkasan biaya jasa, sparepart, & total' },
       { tag: '{service_price}', desc: 'Biaya jasa service' },
       { tag: '{sparepart_total}', desc: 'Total sparepart / produk' },
@@ -377,6 +382,7 @@ Layanan service langsung Anda *#{invoice_number}* di *{store_name}* saat ini *se
     defaultTemplate: `Halo *{customer_name}*,
 
 Layanan service langsung Anda *#{invoice_number}* di *{store_name}* telah *selesai* dikerjakan!
+Jenis Mesin: {machine_type}
 *Total Biaya: {total}*
 {dp_summary}
 
@@ -393,11 +399,13 @@ Terima kasih telah menunggu dan menggunakan layanan kami!`,
       { tag: '{customer_name}', desc: 'Nama pelanggan' },
       { tag: '{store_name}', desc: 'Nama toko' },
       { tag: '{invoice_number}', desc: 'Nomor service / invoice' },
+      { tag: '{machine_type}', desc: 'Jenis mesin jahit' },
       { tag: '{dp_summary}', desc: 'Rincian DP (jika ada)' },
     ],
     defaultTemplate: `Halo *{customer_name}*,
 
 Layanan service Anda *#{invoice_number}* di *{store_name}* saat ini sedang *dalam perjalanan / dikerjakan* oleh teknisi kami.
+Jenis Mesin: {machine_type}
 {dp_summary}`,
   },
   {
@@ -409,6 +417,7 @@ Layanan service Anda *#{invoice_number}* di *{store_name}* saat ini sedang *dala
       { tag: '{customer_name}', desc: 'Nama pelanggan' },
       { tag: '{store_name}', desc: 'Nama toko' },
       { tag: '{invoice_number}', desc: 'Nomor service / invoice' },
+      { tag: '{machine_type}', desc: 'Jenis mesin jahit' },
       { tag: '{service_summary}', desc: 'Ringkasan biaya jasa, transportasi, sparepart, & total' },
       { tag: '{service_price}', desc: 'Biaya jasa service' },
       { tag: '{transport_fee}', desc: 'Biaya transportasi' },
@@ -420,6 +429,7 @@ Layanan service Anda *#{invoice_number}* di *{store_name}* saat ini sedang *dala
     defaultTemplate: `Halo *{customer_name}*,
 
 Layanan service Anda *#{invoice_number}* di *{store_name}* telah *selesai*!
+Jenis Mesin: {machine_type}
 *Total Biaya: {total}*
 {dp_summary}
 
