@@ -39,8 +39,10 @@ export class ProductService {
     const offset = (page - 1) * limit;
 
     const conditions: SQL[] = [];
+    const searchTerms: string[] = [];
     if (search && search.trim()) {
       const terms = search.trim().split(/\s+/).filter(Boolean);
+      searchTerms.push(...terms);
       for (const term of terms) {
         const escaped = term.replace(/[\\%_]/g, '\\$&');
         const pattern = `%${escaped}%`;
@@ -60,16 +62,36 @@ export class ProductService {
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
     // Determine sort order
-    let orderByClauses;
+    let baseOrderByClauses;
     switch (sort) {
-      case 'newest': orderByClauses = [desc(products.createdAt)]; break;
-      case 'price_asc': orderByClauses = [asc(products.price), desc(products.createdAt)]; break;
-      case 'price_desc': orderByClauses = [desc(products.price), desc(products.createdAt)]; break;
-      case 'name_asc': orderByClauses = [asc(products.name)]; break;
-      case 'name_desc': orderByClauses = [desc(products.name)]; break;
+      case 'newest': baseOrderByClauses = [desc(products.createdAt)]; break;
+      case 'price_asc': baseOrderByClauses = [asc(products.price), desc(products.createdAt)]; break;
+      case 'price_desc': baseOrderByClauses = [desc(products.price), desc(products.createdAt)]; break;
+      case 'name_asc': baseOrderByClauses = [asc(products.name)]; break;
+      case 'name_desc': baseOrderByClauses = [desc(products.name)]; break;
       case 'bestseller':
       default:
-        orderByClauses = [desc(products.isBestseller), desc(products.createdAt)];
+        baseOrderByClauses = [desc(products.isBestseller), desc(products.createdAt)];
+    }
+
+    let orderByClauses = baseOrderByClauses;
+    const isExplicitSort = sort === 'price_asc' || sort === 'price_desc' || sort === 'name_asc' || sort === 'name_desc';
+    if (searchTerms.length > 0 && !isExplicitSort) {
+      const escapedFull = search!.trim().replace(/[\\%_]/g, '\\$&');
+      const fullPattern = `%${escapedFull}%`;
+      const fullPrefixPattern = `${escapedFull}%`;
+      const firstPrefixPattern = `${searchTerms[0].replace(/[\\%_]/g, '\\$&')}%`;
+
+      const scoreParts: SQL[] = [
+        sql`CASE WHEN ${products.name} ILIKE ${fullPrefixPattern} THEN 200 WHEN ${products.name} ILIKE ${firstPrefixPattern} THEN 120 WHEN COALESCE(${products.category}, '') ILIKE ${firstPrefixPattern} THEN 70 WHEN ${products.name} ILIKE ${fullPattern} THEN 40 ELSE 0 END`,
+      ];
+      for (const term of searchTerms) {
+        const termPattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+        scoreParts.push(sql`CASE WHEN ${products.name} ILIKE ${termPattern} THEN 15 ELSE 0 END`);
+        scoreParts.push(sql`CASE WHEN COALESCE(${products.category}, '') ILIKE ${termPattern} THEN 10 ELSE 0 END`);
+      }
+      const relevanceScore = sql`(${sql.join(scoreParts, sql` + `)})`;
+      orderByClauses = [desc(relevanceScore), ...baseOrderByClauses];
     }
 
     const rows = await db.select()
