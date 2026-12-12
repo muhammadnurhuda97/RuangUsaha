@@ -33,7 +33,7 @@ var displayName = pUser.name || (typeof userName !== 'undefined' ? userName : 'A
     </div>
     <% } %>
 
-    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start;">
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 20px; align-items: start;">
       <section class="admin-card">
         <h3 class="admin-card-title" style="margin-bottom: 16px;">Informasi Profil &amp; Foto</h3>
         <form action="/admin/profile" method="post" enctype="multipart/form-data">

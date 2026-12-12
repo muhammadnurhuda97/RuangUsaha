@@ -2521,6 +2521,11 @@ html[data-admin-theme="dark"] .status-shipped {
   align-items: start;
 }
 
+.admin-order-detail-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .admin-order-summary-box {
   padding: 1.25rem 1.5rem;
   border-top: 1px solid var(--adm-border);
@@ -3189,6 +3194,25 @@ body.has-admin-topbar .dashboard-main {
 }
 
 @media (max-width: 1024px) {
+  .admin-order-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .admin-card {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-topbar-left {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-page-title {
+    overflow-wrap: anywhere;
+  }
+
   .admin-global-topbar {
     left: 0;
     padding: 0 1rem;

@@ -8,7 +8,7 @@
       <span class="toggle-label"><%= t('admin.enabled', 'Enabled') %></span>
     </label>
   </div>
-  <div class="grid" style="grid-template-columns: 2fr 1fr; gap: var(--space-4);">
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--space-4);">
     <div class="form-group">
       <label for="smtpHost" class="form-label"><%= t('admin.f_smtp_host', 'SMTP Host') %></label>
       <input type="text" id="smtpHost" name="smtpHost" class="input" value="<%= s.smtpHost || '' %>" placeholder="smtp.gmail.com">

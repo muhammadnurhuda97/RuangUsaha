@@ -33,7 +33,7 @@ var displayName = pUser.name || (typeof userName !== 'undefined' ? userName : 'C
     </div>
     <% } %>
 
-    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start;">
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 20px; align-items: start;">
       <section style="background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: var(--space-6);">
         <h3 style="margin-bottom: var(--space-4); font-size: 18px;">Informasi Profil &amp; Foto</h3>
         <form action="/dashboard/profile" method="post" enctype="multipart/form-data">
