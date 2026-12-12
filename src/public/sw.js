@@ -1,5 +1,5 @@
-var STATIC_CACHE = 'ruangusaha-static-v4';
-var PAGE_CACHE = 'ruangusaha-pages-v4';
+var STATIC_CACHE = 'ruangusaha-static-v5';
+var PAGE_CACHE = 'ruangusaha-pages-v5';
 var CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
 var PRECACHE_ASSETS = [
   '/static/css/app.css',
@@ -42,7 +42,6 @@ function isCacheFirstPage(url) {
   var path = url.pathname || '/';
   if (path === '/' || path === '/about' || path === '/service' || path === '/services') return true;
   if (path === '/products' || path.indexOf('/product/') === 0) return true;
-  if (path === '/admin/services/new' || path === '/admin/orders/new') return true;
   return false;
 }
 
