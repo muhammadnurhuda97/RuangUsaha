@@ -72,8 +72,9 @@ export function buildIndonesianPhoneVariants(raw?: string | null): string[] {
   if (!wa62) return [];
   if (wa62.includes('@')) return [wa62];
   if (wa62.startsWith('62') && wa62.length >= 9) {
-    const local0 = `0${wa62.slice(2)}`;
-    return Array.from(new Set([`+${wa62}`, wa62, local0]));
+    const bare8 = wa62.slice(2);
+    const local0 = `0${bare8}`;
+    return Array.from(new Set([`+${wa62}`, wa62, local0, bare8]));
   }
   return [wa62];
 }
