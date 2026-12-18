@@ -61,3 +61,19 @@ export function normalizeIndonesianPhone(phone?: string | null): string | null {
   const formatted = formatPhonePlus62(phone);
   return formatted || null;
 }
+
+/**
+ * Builds all Indonesian lookup variants (`+628...`, `628...`, `08...`) from any
+ * user input (`08xxx`, `628xxx`, `+628xxx`, `8xxx`) so login/lookup matches
+ * regardless of whether the stored phone uses `+62`, WA Gateway `62`, or legacy `08`.
+ */
+export function buildIndonesianPhoneVariants(raw?: string | null): string[] {
+  const wa62 = normalizeSinglePhoneTo62(raw);
+  if (!wa62) return [];
+  if (wa62.includes('@')) return [wa62];
+  if (wa62.startsWith('62') && wa62.length >= 9) {
+    const local0 = `0${wa62.slice(2)}`;
+    return Array.from(new Set([`+${wa62}`, wa62, local0]));
+  }
+  return [wa62];
+}

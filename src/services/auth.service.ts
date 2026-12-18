@@ -3,9 +3,9 @@ import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
 import { db } from '../db';
 import { users, passwordResetTokens } from '../db/schema';
-import { and, eq, ne, or } from 'drizzle-orm';
+import { and, eq, inArray, ne, or } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
-import { normalizeIndonesianPhone } from '../common/phone.helper';
+import { buildIndonesianPhoneVariants, normalizeIndonesianPhone } from '../common/phone.helper';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'opencode-secret';
 const SALT_ROUNDS = 10;
@@ -57,9 +57,10 @@ export class AuthService {
     }
 
     if (cleanPhone) {
+      const phoneVariants = buildIndonesianPhoneVariants(cleanPhone);
       const [byPhone] = await db.select()
         .from(users)
-        .where(eq(users.phone, cleanPhone))
+        .where(phoneVariants.length > 1 ? inArray(users.phone, phoneVariants) : eq(users.phone, cleanPhone))
         .limit(1);
       if (byPhone) return byPhone;
     }
@@ -83,9 +84,11 @@ export class AuthService {
 
   async login(identifier: string, password: string) {
     const cleanIdentifier = (identifier || '').trim();
-    const normalizedPhone = !cleanIdentifier.includes('@') ? normalizeIndonesianPhone(cleanIdentifier) : null;
-    const whereClause = normalizedPhone
-      ? or(eq(users.phone, normalizedPhone), eq(users.email, cleanIdentifier.toLowerCase()))
+    const phoneVariants = !cleanIdentifier.includes('@')
+      ? buildIndonesianPhoneVariants(cleanIdentifier)
+      : [];
+    const whereClause = phoneVariants.length > 0
+      ? or(inArray(users.phone, phoneVariants), eq(users.email, cleanIdentifier.toLowerCase()))
       : eq(users.email, cleanIdentifier.toLowerCase());
 
     const [user] = await db.select()
