@@ -106,6 +106,7 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
               <div class="form-group">
                 <label for="customerPhone" class="form-label form-label-required"><%= t('admin.customer_phone', 'Nomor HP / WhatsApp') %></label>
                 <input type="tel" id="customerPhone" name="customerPhone" class="input" required value="<%= svc.customerPhone || '' %>" placeholder="+62822xxxxxxxx">
+                <div id="customerLookupBadge" class="mt-1.5" style="font-size:12px;color:#15803d;" hidden></div>
               </div>
             </div>
 
@@ -1120,5 +1121,16 @@ var todayIsoSafe = (typeof todayIso !== 'undefined' && todayIso) ? todayIso : (w
   background: var(--adm-surface, var(--color-surface, #ffffff));
 }
 </style>
+<script src="/static/js/admin-customer-lookup.js"></script>
+<script>
+  if (typeof window.initAdminCustomerLookup === 'function') {
+    window.initAdminCustomerLookup({
+      phoneInputId: 'customerPhone',
+      nameInputId: 'customerName',
+      addressInputId: 'customerAddress',
+      badgeId: 'customerLookupBadge',
+    });
+  }
+</script>
 </body>
 </html>

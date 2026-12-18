@@ -1,10 +1,11 @@
-import { Controller, Get, Param, Post, Req, Res } from '@nestjs/common';
+import { Controller, Get, Param, Post, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthService } from '../services/auth.service';
 import { requireAdmin } from '../common/auth.helper';
+import { buildIndonesianPhoneVariants } from '../common/phone.helper';
 import { db } from '../db';
 import { customerAddresses, orders, passwordResetTokens, sessions, users } from '../db/schema';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 
 @Controller('/admin/customers')
 export class AdminCustomersController {
@@ -75,6 +76,66 @@ export class AdminCustomersController {
       memberCount,
       customerCount,
     });
+  }
+
+  @Get('/lookup')
+  async lookupCustomerByPhone(
+    @Query('phone') phone: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) res: FastifyReply,
+  ) {
+    const auth = await this.guardAdmin(req, res);
+    if (!auth) return;
+
+    const variants = buildIndonesianPhoneVariants(phone);
+    if (variants.length === 0) {
+      return { found: false };
+    }
+
+    const phoneCond = variants.length > 1
+      ? inArray(users.phone, variants)
+      : eq(users.phone, variants[0]);
+
+    const [customer] = await db.select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      phone: users.phone,
+      customerType: users.customerType,
+    })
+      .from(users)
+      .where(and(eq(users.role, 'customer'), phoneCond))
+      .limit(1);
+
+    if (!customer) {
+      return { found: false };
+    }
+
+    const [addr] = await db.select({
+      addressLine: customerAddresses.addressLine,
+      city: customerAddresses.city,
+      province: customerAddresses.province,
+      postalCode: customerAddresses.postalCode,
+    })
+      .from(customerAddresses)
+      .where(eq(customerAddresses.userId, customer.id))
+      .orderBy(desc(customerAddresses.isDefault), desc(customerAddresses.createdAt))
+      .limit(1);
+
+    const formattedAddress = addr
+      ? [addr.addressLine, addr.city, addr.province, addr.postalCode].filter(Boolean).join(', ')
+      : null;
+
+    return {
+      found: true,
+      customer: {
+        id: customer.id,
+        name: customer.name,
+        phone: customer.phone,
+        customerType: this.resolveCustomerTier(customer),
+        address: formattedAddress,
+      },
+    };
   }
 
   @Post('/:id/type')
