@@ -227,6 +227,18 @@ export class AdminServicesController {
         : 'in_progress'
       : 'pending';
 
+    if (typeof this.authService.upsertGuestCustomer === 'function') {
+      try {
+        await this.authService.upsertGuestCustomer({
+          name: customerName,
+          phone: customerPhone,
+          defaultPassword: '12345678',
+        });
+      } catch (err) {
+        console.warn('[admin-services] Failed to upsert service customer:', err);
+      }
+    }
+
     const created = await this.serviceOrderService.create({
       customerName,
       customerPhone,

@@ -1,11 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
 import { db } from '../db';
-import { users, passwordResetTokens } from '../db/schema';
-import { and, eq, inArray, ne, or } from 'drizzle-orm';
+import { orders, passwordResetTokens, serviceOrders, users } from '../db/schema';
+import { and, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
-import { buildIndonesianPhoneVariants, normalizeIndonesianPhone } from '../common/phone.helper';
+import { buildIndonesianPhoneVariants, formatPhonePlus62, normalizeIndonesianPhone } from '../common/phone.helper';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'opencode-secret';
 const SALT_ROUNDS = 10;
@@ -17,7 +17,78 @@ export interface JwtPayload {
 }
 
 @Injectable()
-export class AuthService {
+export class AuthService implements OnModuleInit {
+  onModuleInit() {
+    void this.backfillLegacyOrderAndServiceCustomers().catch((err) => {
+      console.warn('[auth] Legacy customer backfill failed:', err);
+    });
+  }
+
+  /**
+   * Idempotent startup backfill:
+   * - Menautkan order lama yang customerId-nya masih NULL (jika punya nomor HP/email) ke tabel users.
+   * - Memastikan nomor HP dari riwayat service lama juga tercatat di users tanpa duplikat.
+   */
+  async backfillLegacyOrderAndServiceCustomers(): Promise<{ linkedOrders: number; syncedServices: number }> {
+    let linkedOrders = 0;
+    let syncedServices = 0;
+
+    const unlinkedOrders = await db.select({
+      id: orders.id,
+      shippingAddress: orders.shippingAddress,
+    })
+      .from(orders)
+      .where(isNull(orders.customerId));
+
+    for (const row of unlinkedOrders) {
+      const addr = (row.shippingAddress || {}) as Record<string, unknown>;
+      const rawPhone = String(addr.phone || '').trim();
+      const rawEmail = String(addr.email || '').trim().toLowerCase();
+      const rawName = String(addr.recipientName || addr.name || '').trim() || 'Pelanggan';
+      const normalizedPhone = formatPhonePlus62(rawPhone);
+      if (!normalizedPhone && !rawEmail) continue;
+
+      const customer = await this.upsertGuestCustomer({
+        name: rawName,
+        email: rawEmail || undefined,
+        phone: normalizedPhone || undefined,
+        defaultPassword: '12345678',
+      });
+      if (customer?.id) {
+        await db.update(orders)
+          .set({ customerId: customer.id, updatedAt: new Date() })
+          .where(and(eq(orders.id, row.id), isNull(orders.customerId)));
+        linkedOrders++;
+      }
+    }
+
+    const legacyServices = await db.select({
+      customerName: serviceOrders.customerName,
+      customerPhone: serviceOrders.customerPhone,
+    })
+      .from(serviceOrders)
+      .orderBy(desc(serviceOrders.createdAt));
+
+    const seenPhones = new Set<string>();
+    for (const svc of legacyServices) {
+      const normalizedPhone = formatPhonePlus62(svc.customerPhone);
+      if (!normalizedPhone || seenPhones.has(normalizedPhone)) continue;
+      seenPhones.add(normalizedPhone);
+
+      const cleanName = String(svc.customerName || '').trim() || 'Pelanggan';
+      await this.upsertGuestCustomer({
+        name: cleanName,
+        phone: normalizedPhone,
+        defaultPassword: '12345678',
+      });
+      syncedServices++;
+    }
+
+    if (linkedOrders > 0) {
+      console.log(`[auth] Backfill linked ${linkedOrders} legacy order(s) and checked ${syncedServices} unique service phone(s).`);
+    }
+    return { linkedOrders, syncedServices };
+  }
   async register(data: { email: string; password: string; name: string; phone?: string }) {
     const existing = await db.select({ id: users.id })
       .from(users)
