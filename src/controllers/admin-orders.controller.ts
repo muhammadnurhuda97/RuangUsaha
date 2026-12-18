@@ -171,7 +171,22 @@ export class AdminOrdersController {
     const status: 'completed' | 'paid' = isDp ? 'paid' : 'completed';
     const changeAmount = rawCash !== null ? Math.max(0, cashReceived - targetPay) : 0;
 
+    let linkedCustomerId: string | undefined;
+    if (customerPhone && typeof this.authService.upsertGuestCustomer === 'function') {
+      try {
+        const linkedCustomer = await this.authService.upsertGuestCustomer({
+          name: customerName,
+          phone: customerPhone,
+          defaultPassword: '12345678',
+        });
+        if (linkedCustomer?.id) linkedCustomerId = linkedCustomer.id;
+      } catch (err) {
+        console.warn('[admin-orders] Failed to link in-store customer:', err);
+      }
+    }
+
     const created = await this.orderService.create({
+      customerId: linkedCustomerId,
       paymentMethod: 'manual_transfer',
       subtotal,
       taxTotal: 0,

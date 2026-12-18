@@ -49,7 +49,7 @@ export class AuthController {
     if (!email || !password) {
       return res.view('auth/login.ejs', {
         pageTitle: 'Login',
-        error: 'Email and password are required.', formData, redirect: safeRedirect, ...this.ctx(req),
+        error: 'Email / No. WhatsApp dan kata sandi wajib diisi.', formData, redirect: safeRedirect, ...this.ctx(req),
       });
     }
 

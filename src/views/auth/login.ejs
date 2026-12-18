@@ -54,7 +54,7 @@ const fd = typeof formData !== 'undefined' && formData ? formData : {};
 
       <div class="auth-form-header">
         <h1><%= t('auth.welcome_back', 'Selamat Datang Kembali') %></h1>
-        <p><%= t('auth.login_subtitle', 'Masuk dengan email dan kata sandi akun Anda.') %></p>
+        <p><%= t('auth.login_subtitle', 'Masuk dengan email atau nomor WhatsApp dan kata sandi akun Anda.') %></p>
       </div>
 
       <% if (typeof error !== 'undefined' && error) { %>
@@ -67,8 +67,8 @@ const fd = typeof formData !== 'undefined' && formData ? formData : {};
       <form action="/auth/login" method="post" novalidate>
         <input type="hidden" name="redirect" value="<%= typeof redirect !== 'undefined' ? redirect : '' %>">
         <div class="form-group">
-          <label for="email" class="form-label form-label-required"><%= t('auth.email') %></label>
-          <input type="email" id="email" name="email" class="auth-input" placeholder="you@example.com" value="<%= fd.email || '' %>" required autocomplete="email" autofocus>
+          <label for="email" class="form-label form-label-required">Email / No. WhatsApp</label>
+          <input type="text" id="email" name="email" class="auth-input" placeholder="you@example.com atau 08xxxxxxxxxx" value="<%= fd.email || '' %>" required autocomplete="username" autofocus>
         </div>
 
         <div class="form-group">

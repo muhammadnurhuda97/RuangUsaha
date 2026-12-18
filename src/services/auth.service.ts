@@ -3,7 +3,7 @@ import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
 import { db } from '../db';
 import { users, passwordResetTokens } from '../db/schema';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, or } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { normalizeIndonesianPhone } from '../common/phone.helper';
 
@@ -43,7 +43,7 @@ export class AuthService {
   }
 
   /** Find existing customer by email/phone or create a guest customer record so all orders appear in Admin Customer */
-  async upsertGuestCustomer(data: { name: string; email?: string; phone?: string }) {
+  async upsertGuestCustomer(data: { name: string; email?: string; phone?: string; defaultPassword?: string }) {
     const cleanEmail = (data.email || '').trim().toLowerCase();
     const cleanPhone = normalizeIndonesianPhone(data.phone) || '';
     const cleanName = (data.name || '').trim() || 'Pelanggan';
@@ -66,7 +66,8 @@ export class AuthService {
 
     const digits = cleanPhone.replace(/[^0-9]/g, '');
     const guestEmail = cleanEmail || `guest-${digits || uuidv4().slice(0, 8)}-${uuidv4().slice(0, 4)}@guest.local`;
-    const hash = await bcrypt.hash(uuidv4(), SALT_ROUNDS);
+    const rawPassword = data.defaultPassword && data.defaultPassword.length > 0 ? data.defaultPassword : uuidv4();
+    const hash = await bcrypt.hash(rawPassword, SALT_ROUNDS);
 
     const [created] = await db.insert(users).values({
       email: guestEmail,
@@ -80,16 +81,22 @@ export class AuthService {
     return created;
   }
 
-  async login(email: string, password: string) {
+  async login(identifier: string, password: string) {
+    const cleanIdentifier = (identifier || '').trim();
+    const normalizedPhone = !cleanIdentifier.includes('@') ? normalizeIndonesianPhone(cleanIdentifier) : null;
+    const whereClause = normalizedPhone
+      ? or(eq(users.phone, normalizedPhone), eq(users.email, cleanIdentifier.toLowerCase()))
+      : eq(users.email, cleanIdentifier.toLowerCase());
+
     const [user] = await db.select()
       .from(users)
-      .where(eq(users.email, email.toLowerCase()))
+      .where(whereClause)
       .limit(1);
 
-    if (!user) return { error: 'Invalid email or password.' };
+    if (!user) return { error: 'Email / No. WhatsApp atau kata sandi salah.' };
 
     const valid = await bcrypt.compare(password, user.passwordHash);
-    if (!valid) return { error: 'Invalid email or password.' };
+    if (!valid) return { error: 'Email / No. WhatsApp atau kata sandi salah.' };
 
     const token = this.signToken(user);
     return { user, token };
